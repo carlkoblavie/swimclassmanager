@@ -145,7 +145,7 @@ test.group('Curriculum banks', (group) => {
     )
     await activitiesPage.assertVisible('text=Bubble Trail')
     await activitiesPage.assertVisible('text=Tread and Talk')
-    await activitiesPage.getByRole('button', { name: 'Manage' }).click()
+    await activitiesPage.getByRole('button', { name: 'Manage categories' }).click()
     await activitiesPage.getByRole('button', { name: 'Rename Warm Up' }).click()
     await activitiesPage.getByRole('textbox', { name: 'Category name Warm Up' }).fill('Activation')
     await activitiesPage.getByRole('button', { name: 'Save' }).click()
@@ -257,6 +257,85 @@ test.group('Curriculum banks', (group) => {
       display_name: 'Water Comfort / Orientation',
       is_active: false,
     })
+  })
+
+  test('program managers can add a new activity category', async ({
+    visit,
+    route,
+    browserContext,
+    db,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    await browserContext.loginAs(manager)
+
+    const activitiesPage = await visit(route('activity_bank.index'))
+    await activitiesPage.assertVisible(activitiesPage.getByRole('heading', { name: 'Activity bank' }))
+
+    await activitiesPage.getByRole('button', { name: 'Manage categories' }).click()
+    await activitiesPage.getByRole('textbox', { name: 'Add category' }).fill('Cooldown games')
+    await activitiesPage.getByRole('button', { name: 'Add category' }).click()
+
+    await activitiesPage.assertVisible('text=Activity category added.')
+    await db.assertHas('school_activity_categories', {
+      school_id: school.id,
+      name: 'Cooldown games',
+      is_active: true,
+    })
+  })
+
+  test('program managers can add tags and apply them to activities', async ({
+    visit,
+    route,
+    browserContext,
+    db,
+    assert,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    await browserContext.loginAs(manager)
+
+    const activitiesPage = await visit(route('activity_bank.index'))
+    await activitiesPage.assertVisible(activitiesPage.getByRole('heading', { name: 'Activity bank' }))
+
+    // Add a tag via the Tags manage panel.
+    await activitiesPage.getByRole('button', { name: 'Manage tags' }).click()
+    await activitiesPage.getByRole('textbox', { name: 'Add tag' }).fill('Fun')
+    await activitiesPage.getByRole('button', { name: 'Add tag' }).click()
+    await activitiesPage.assertVisible('text=Activity tag added.')
+    await db.assertHas('school_activity_tags', {
+      school_id: school.id,
+      name: 'Fun',
+      color: 'blue',
+      is_active: true,
+    })
+
+    const tag = await dbService
+      .from('school_activity_tags')
+      .where('school_id', school.id)
+      .where('name', 'Fun')
+      .firstOrFail()
+
+    // Create an activity and apply the tag.
+    await activitiesPage.getByRole('button', { name: 'New activity' }).click()
+    await activitiesPage.getByLabel('Activity name').fill('Splash relay')
+    await activitiesPage.getByRole('combobox', { name: 'Tags' }).click()
+    await activitiesPage.getByRole('option', { name: 'Fun' }).click()
+    await activitiesPage.getByRole('button', { name: 'Add activity' }).click()
+    await activitiesPage.assertVisible('text=Activity added to the bank.')
+
+    const activity = await dbService
+      .from('school_activities')
+      .where('school_id', school.id)
+      .where('name', 'Splash relay')
+      .firstOrFail()
+    const links = await dbService
+      .from('school_activity_tag_links')
+      .where('school_activity_id', activity.id)
+      .where('school_activity_tag_id', tag.id)
+    assert.lengthOf(links, 1)
   })
 
   test('legacy stage skills appear in the skills bank as school skills', async ({

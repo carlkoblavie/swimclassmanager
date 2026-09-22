@@ -2,6 +2,7 @@ import db from '@adonisjs/lucid/services/db'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import SchoolActivity from '#models/school_activity'
+import SchoolActivityTag from '#models/school_activity_tag'
 import BankPackService from '#services/bank_pack_service'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
 import SchoolAgeGroupService from '#services/school_age_group_service'
@@ -9,6 +10,7 @@ import SkillBankFamilyService from '#services/skill_bank_family_service'
 import SkillBankService from '#services/skill_bank_service'
 import SchoolActivityCategoryTransformer from '#transformers/school_activity_category_transformer'
 import { lessonActivityLeaderLabel } from '#values/lesson_activity_leader'
+import { ACTIVITY_TAG_COLORS } from '#values/activity_tag_color'
 import { storeSchoolActivityValidator, updateSchoolActivityValidator } from '#validators/bank'
 
 type ActivityPayload = Awaited<ReturnType<typeof storeSchoolActivityValidator.validate>>
@@ -23,16 +25,18 @@ async function nextActivityPosition(categoryId: number) {
 
 async function syncActivityTags(
   activity: SchoolActivity,
-  payload: Pick<ActivityPayload, 'ageGroupIds' | 'skillBankSkillIds'>
+  payload: Pick<ActivityPayload, 'ageGroupIds' | 'skillBankSkillIds' | 'tagIds'>
 ) {
   const ageGroupIds = payload.ageGroupIds ?? []
   const skillBankSkillIds = payload.skillBankSkillIds ?? []
+  const tagIds = payload.tagIds ?? []
 
   await db.from('school_activity_age_groups').where('school_activity_id', activity.id).delete()
   await db
     .from('school_activity_skill_bank_skills')
     .where('school_activity_id', activity.id)
     .delete()
+  await db.from('school_activity_tag_links').where('school_activity_id', activity.id).delete()
 
   if (ageGroupIds.length > 0) {
     await db.table('school_activity_age_groups').multiInsert(
@@ -51,14 +55,36 @@ async function syncActivityTags(
       }))
     )
   }
+
+  if (tagIds.length > 0) {
+    await db.table('school_activity_tag_links').multiInsert(
+      tagIds.map((schoolActivityTagId) => ({
+        school_activity_id: activity.id,
+        school_activity_tag_id: schoolActivityTagId,
+      }))
+    )
+  }
 }
 
 async function assertActivityTagsBelongToBank(
   schoolId: number,
-  payload: Pick<ActivityPayload, 'ageGroupIds' | 'skillBankSkillIds'>
+  payload: Pick<ActivityPayload, 'ageGroupIds' | 'skillBankSkillIds' | 'tagIds'>
 ) {
   const ageGroupIds = payload.ageGroupIds ?? []
   const skillBankSkillIds = payload.skillBankSkillIds ?? []
+  const tagIds = payload.tagIds ?? []
+
+  if (tagIds.length > 0) {
+    const validTags = await db
+      .from('school_activity_tags')
+      .where('school_id', schoolId)
+      .where('is_active', true)
+      .whereIn('id', tagIds)
+      .select('id')
+    if (validTags.length !== tagIds.length) {
+      throw new Error('Choose tags from this school.')
+    }
+  }
 
   if (ageGroupIds.length > 0) {
     const validAgeGroups = await db
@@ -117,10 +143,16 @@ export default class ActivityBankActivitiesController {
       activeFamilyKeys.has(skill.family)
     )
 
+    const activityTagOptions = await SchoolActivityTag.query()
+      .where('schoolId', schoolId)
+      .where('isActive', true)
+      .orderBy('position')
+      .orderBy('name')
+
     const activityIds = categories.flatMap((category) =>
       category.activities.map((activity) => activity.id)
     )
-    const [ageTags, skillTags] =
+    const [ageTags, skillTags, tagLinks] =
       activityIds.length > 0
         ? await Promise.all([
             db
@@ -131,11 +163,16 @@ export default class ActivityBankActivitiesController {
               .from('school_activity_skill_bank_skills')
               .whereIn('school_activity_id', activityIds)
               .select('school_activity_id', 'skill_bank_skill_id'),
+            db
+              .from('school_activity_tag_links')
+              .whereIn('school_activity_id', activityIds)
+              .select('school_activity_id', 'school_activity_tag_id'),
           ])
-        : [[], []]
+        : [[], [], []]
 
     const ageTagsByActivity = new Map<number, number[]>()
     const skillTagsByActivity = new Map<number, number[]>()
+    const tagsByActivity = new Map<number, number[]>()
     for (const row of ageTags) {
       const activityId = Number(row.school_activity_id)
       ageTagsByActivity.set(activityId, [
@@ -148,6 +185,13 @@ export default class ActivityBankActivitiesController {
       skillTagsByActivity.set(activityId, [
         ...(skillTagsByActivity.get(activityId) ?? []),
         Number(row.skill_bank_skill_id),
+      ])
+    }
+    for (const row of tagLinks) {
+      const activityId = Number(row.school_activity_id)
+      tagsByActivity.set(activityId, [
+        ...(tagsByActivity.get(activityId) ?? []),
+        Number(row.school_activity_tag_id),
       ])
     }
 
@@ -166,12 +210,19 @@ export default class ActivityBankActivitiesController {
         name: skill.name,
         sourceType: skill.sourceType,
       })),
+      activityTagOptions: activityTagOptions.map((tag) => ({
+        id: tag.id,
+        name: tag.name,
+        color: tag.color,
+      })),
+      tagColorOptions: [...ACTIVITY_TAG_COLORS],
       activityTags: Object.fromEntries(
         activityIds.map((id) => [
           id,
           {
             ageGroupIds: ageTagsByActivity.get(id) ?? [],
             skillBankSkillIds: skillTagsByActivity.get(id) ?? [],
+            tagIds: tagsByActivity.get(id) ?? [],
           },
         ])
       ),

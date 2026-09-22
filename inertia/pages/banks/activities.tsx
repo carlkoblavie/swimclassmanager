@@ -2,9 +2,11 @@ import { Fragment, type FormEvent, useEffect, useMemo, useRef, useState } from '
 import { router } from '@inertiajs/react'
 import {
   ActionIcon,
+  Badge,
   Box,
   Button,
   Card,
+  ColorSwatch,
   Container,
   Divider,
   Group,
@@ -50,14 +52,23 @@ type ActivityTags = Record<
   {
     ageGroupIds: number[]
     skillBankSkillIds: number[]
+    tagIds: number[]
   }
 >
+
+type TagOption = {
+  id: number
+  name: string
+  color: string
+}
 
 type PageProps = InertiaProps<{
   categories: Data.SchoolActivityCategory[]
   ageGroups: AgeGroup[]
   skills: SkillOption[]
   activityTags: ActivityTags
+  activityTagOptions: TagOption[]
+  tagColorOptions: string[]
   leaderOptions: { value: number; label: string }[]
 }>
 
@@ -97,6 +108,38 @@ function copyName(baseName: string, existingNames: string[]) {
   return candidate
 }
 
+function TagColorPicker({
+  value,
+  colors,
+  onChange,
+}: {
+  value: string
+  colors: string[]
+  onChange: (color: string) => void
+}) {
+  return (
+    <Group gap={6}>
+      {colors.map((color) => (
+        <ColorSwatch
+          key={color}
+          component="button"
+          type="button"
+          color={`var(--mantine-color-${color}-6)`}
+          size={20}
+          onClick={() => onChange(color)}
+          aria-label={`Colour ${color}`}
+          style={{
+            cursor: 'pointer',
+            outline:
+              value === color ? '2px solid var(--mantine-color-dark-4)' : '2px solid transparent',
+            outlineOffset: 2,
+          }}
+        />
+      ))}
+    </Group>
+  )
+}
+
 function hiddenArray(name: string, values: string[]) {
   return values.map((value, index) => (
     <input
@@ -112,6 +155,7 @@ function ActivityForm({
   categories,
   ageGroups,
   skills,
+  tagOptions,
   leaderOptions,
   activity,
   draft,
@@ -121,14 +165,16 @@ function ActivityForm({
   categories: Data.SchoolActivityCategory[]
   ageGroups: AgeGroup[]
   skills: SkillOption[]
+  tagOptions: TagOption[]
   leaderOptions: { value: number; label: string }[]
   activity?: Activity
   draft?: ActivityFormValues
-  tags?: { ageGroupIds: number[]; skillBankSkillIds: number[] }
+  tags?: { ageGroupIds: number[]; skillBankSkillIds: number[]; tagIds: number[] }
   onCancel: () => void
 }) {
   const [ageGroupIds, setAgeGroupIds] = useState((tags?.ageGroupIds ?? []).map(String))
   const [skillIds, setSkillIds] = useState((tags?.skillBankSkillIds ?? []).map(String))
+  const [tagIds, setTagIds] = useState((tags?.tagIds ?? []).map(String))
   const isEdit = Boolean(activity)
   const values = activity ?? draft
 
@@ -144,15 +190,14 @@ function ActivityForm({
             <Text size="xs" tt="uppercase" fw={800} c="aqua.7">
               {isEdit ? 'Edit activity' : 'New activity'}
             </Text>
+            <TextInput
+              name="name"
+              label="Activity name"
+              defaultValue={values?.name ?? ''}
+              error={errors.name}
+              autoFocus
+            />
             <Group align="flex-start" gap="sm">
-              <TextInput
-                name="name"
-                label="Activity name"
-                defaultValue={values?.name ?? ''}
-                error={errors.name}
-                flex={1}
-                autoFocus
-              />
               <Select
                 name="schoolActivityCategoryId"
                 label="Category"
@@ -162,7 +207,7 @@ function ActivityForm({
                 }))}
                 defaultValue={String(values?.schoolActivityCategoryId ?? categories[0]?.id ?? '')}
                 error={errors.schoolActivityCategoryId}
-                w={190}
+                flex={1}
                 allowDeselect={false}
               />
               <Select
@@ -218,6 +263,17 @@ function ActivityForm({
                 flex={1}
               />
             </Group>
+            <MultiSelect
+              label="Tags"
+              data={tagOptions.map((tag) => ({
+                value: String(tag.id),
+                label: tag.name,
+              }))}
+              value={tagIds}
+              onChange={setTagIds}
+              placeholder={tagOptions.length ? 'Add tags' : 'No tags yet — add some in Manage'}
+              searchable
+            />
             <Group align="flex-start" gap="sm">
               <TextInput
                 name="equipment"
@@ -244,6 +300,7 @@ function ActivityForm({
             />
             {hiddenArray('ageGroupIds', ageGroupIds)}
             {hiddenArray('skillBankSkillIds', skillIds)}
+            {hiddenArray('tagIds', tagIds)}
             <Group justify="flex-end">
               <Button type="button" variant="default" onClick={onCancel}>
                 Cancel
@@ -264,6 +321,8 @@ export default function ActivityBank({
   ageGroups,
   skills,
   activityTags,
+  activityTagOptions,
+  tagColorOptions,
   leaderOptions,
 }: PageProps) {
   const [activeCategoryId, setActiveCategoryId] = useState<number | 'all'>('all')
@@ -272,6 +331,14 @@ export default function ActivityBank({
   const [managingCategories, setManagingCategories] = useState(false)
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null)
   const [pendingCategoryId, setPendingCategoryId] = useState<number | null>(null)
+  const [managingTags, setManagingTags] = useState(false)
+  const [editingTagId, setEditingTagId] = useState<number | null>(null)
+  const [pendingTagId, setPendingTagId] = useState<number | null>(null)
+  const usedTagColors = new Set(activityTagOptions.map((tag) => tag.color))
+  const availableAddColors = tagColorOptions.filter((color) => !usedTagColors.has(color))
+  const addColorChoices = availableAddColors.length > 0 ? availableAddColors : tagColorOptions
+  const [newTagColor, setNewTagColor] = useState(addColorChoices[0] ?? 'blue')
+  const [editTagColor, setEditTagColor] = useState('blue')
   const formRef = useRef<HTMLDivElement | null>(null)
   const allActivities: Activity[] = categories.flatMap((category) =>
     category.activities.map((activity) => ({ ...activity, categoryName: category.name }))
@@ -297,18 +364,25 @@ export default function ActivityBank({
 
     return matchesCategory && matchesSearch
   })
-  const grouped = useMemo(
-    () =>
-      categories
-        .map((category) => ({
-          category,
-          activities: filtered.filter(
-            (activity) => activity.schoolActivityCategoryId === category.id
+  const grouped = useMemo(() => {
+    // Sort activities within each category by their first tag (untagged last),
+    // so activities sharing a tag sit together.
+    const tagSortKey = new Map(activityTagOptions.map((tag) => [tag.id, tag.name.toLowerCase()]))
+    const sortKeyFor = (activity: Activity) => {
+      const firstTagId = (activityTags[activity.id]?.tagIds ?? [])[0]
+      return (firstTagId != null ? tagSortKey.get(firstTagId) : undefined) ?? '￿'
+    }
+    return categories
+      .map((category) => ({
+        category,
+        activities: filtered
+          .filter((activity) => activity.schoolActivityCategoryId === category.id)
+          .sort(
+            (a, b) => sortKeyFor(a).localeCompare(sortKeyFor(b)) || a.name.localeCompare(b.name)
           ),
-        }))
-        .filter((group) => group.activities.length > 0),
-    [categories, filtered]
-  )
+      }))
+      .filter((group) => group.activities.length > 0)
+  }, [categories, filtered, activityTags, activityTagOptions])
   const editActivity =
     formMode?.type === 'edit'
       ? allActivities.find((activity) => activity.id === formMode.id)
@@ -319,6 +393,7 @@ export default function ActivityBank({
   )
   const skillById = new Map(skills.map((skill) => [skill.id, skill]))
   const ageGroupById = new Map(ageGroups.map((group) => [group.id, group]))
+  const tagById = new Map(activityTagOptions.map((tag) => [tag.id, tag]))
   const renameCategory = (event: FormEvent<HTMLFormElement>, categoryId: number) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
@@ -328,6 +403,26 @@ export default function ActivityBank({
       onStart: () => setPendingCategoryId(categoryId),
       onFinish: () => setPendingCategoryId(null),
       onSuccess: () => setEditingCategoryId(null),
+    })
+  }
+
+  const renameTag = (event: FormEvent<HTMLFormElement>, tagId: number) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+
+    router.patch(`/activity-bank-tags/${tagId}`, formData, {
+      preserveScroll: true,
+      onStart: () => setPendingTagId(tagId),
+      onFinish: () => setPendingTagId(null),
+      onSuccess: () => setEditingTagId(null),
+    })
+  }
+
+  const disableTag = (tagId: number) => {
+    router.delete(`/activity-bank-tags/${tagId}`, {
+      preserveScroll: true,
+      onStart: () => setPendingTagId(tagId),
+      onFinish: () => setPendingTagId(null),
     })
   }
 
@@ -377,6 +472,7 @@ export default function ActivityBank({
                 <Button
                   variant="subtle"
                   size="xs"
+                  aria-label="Manage categories"
                   onClick={() => {
                     setManagingCategories(true)
                     setFormMode(null)
@@ -490,7 +586,211 @@ export default function ActivityBank({
                   </Button>
                 )
               )}
+              {managingCategories && (
+                <Form route="activity_bank_categories.store">
+                  {({ processing, errors }) => (
+                    <Group
+                      gap={6}
+                      wrap="nowrap"
+                      bg="gray.0"
+                      p={8}
+                      style={{
+                        border: '1px dashed var(--mantine-color-gray-4)',
+                        borderRadius: 'var(--mantine-radius-md)',
+                      }}
+                    >
+                      <TextInput
+                        name="name"
+                        aria-label="Add category"
+                        placeholder="Add category"
+                        error={errors.name}
+                        size="xs"
+                        style={{ flex: 1 }}
+                      />
+                      <ActionIcon
+                        type="submit"
+                        loading={processing}
+                        variant="light"
+                        aria-label="Add category"
+                      >
+                        <IconPlus size={16} />
+                      </ActionIcon>
+                    </Group>
+                  )}
+                </Form>
+              )}
             </Stack>
+
+            <Group justify="space-between">
+              <Text size="xs" tt="uppercase" fw={800} c="dimmed">
+                Tags
+              </Text>
+              {managingTags ? (
+                <Button
+                  variant="subtle"
+                  size="xs"
+                  onClick={() => {
+                    setManagingTags(false)
+                    setEditingTagId(null)
+                  }}
+                >
+                  Done
+                </Button>
+              ) : (
+                <Button
+                  variant="subtle"
+                  size="xs"
+                  aria-label="Manage tags"
+                  onClick={() => setManagingTags(true)}
+                >
+                  Manage
+                </Button>
+              )}
+            </Group>
+            {managingTags ? (
+              <Stack gap={4}>
+                {activityTagOptions.map((tag) =>
+                  editingTagId === tag.id ? (
+                    <Box component="form" key={tag.id} onSubmit={(event) => renameTag(event, tag.id)}>
+                      <Stack
+                        gap={8}
+                        bg="gray.0"
+                        p={8}
+                        style={{
+                          border: '1px solid var(--mantine-color-gray-2)',
+                          borderRadius: 'var(--mantine-radius-md)',
+                        }}
+                      >
+                        <Group gap={6} wrap="nowrap">
+                          <TextInput
+                            name="name"
+                            aria-label={`Tag name ${tag.name}`}
+                            defaultValue={tag.name}
+                            size="xs"
+                            style={{ flex: 1 }}
+                            autoFocus
+                          />
+                          <Button type="submit" size="xs" loading={pendingTagId === tag.id}>
+                            Save
+                          </Button>
+                        </Group>
+                        <TagColorPicker
+                          value={editTagColor}
+                          colors={tagColorOptions.filter(
+                            (color) =>
+                              !activityTagOptions.some(
+                                (other) => other.id !== tag.id && other.color === color
+                              )
+                          )}
+                          onChange={setEditTagColor}
+                        />
+                        <input type="hidden" name="color" value={editTagColor} />
+                      </Stack>
+                    </Box>
+                  ) : (
+                    <Group
+                      key={tag.id}
+                      gap="xs"
+                      wrap="nowrap"
+                      bg="gray.0"
+                      p="xs"
+                      style={{
+                        border: '1px solid var(--mantine-color-gray-2)',
+                        borderRadius: 'var(--mantine-radius-md)',
+                      }}
+                    >
+                      <Box
+                        w={10}
+                        h={10}
+                        style={{
+                          borderRadius: '50%',
+                          background: `var(--mantine-color-${tag.color}-6)`,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Text fw={700} c="dark.7" style={{ flex: 1 }}>
+                        {tag.name}
+                      </Text>
+                      <Tooltip label="Rename tag">
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          aria-label={`Rename ${tag.name}`}
+                          onClick={() => {
+                            setEditingTagId(tag.id)
+                            setEditTagColor(tag.color)
+                          }}
+                        >
+                          <IconPencil size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                      <Tooltip label="Disable tag">
+                        <ActionIcon
+                          type="button"
+                          variant="subtle"
+                          color="gray"
+                          loading={pendingTagId === tag.id}
+                          aria-label={`Disable ${tag.name}`}
+                          onClick={() => disableTag(tag.id)}
+                        >
+                          <IconEyeOff size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </Group>
+                  )
+                )}
+                <Form route="activity_bank_tags.store">
+                  {({ processing, errors }) => (
+                    <Stack
+                      gap={8}
+                      bg="gray.0"
+                      p={8}
+                      style={{
+                        border: '1px dashed var(--mantine-color-gray-4)',
+                        borderRadius: 'var(--mantine-radius-md)',
+                      }}
+                    >
+                      <Group gap={6} wrap="nowrap">
+                        <TextInput
+                          name="name"
+                          aria-label="Add tag"
+                          placeholder="Add tag"
+                          error={errors.name}
+                          size="xs"
+                          style={{ flex: 1 }}
+                        />
+                        <ActionIcon
+                          type="submit"
+                          loading={processing}
+                          variant="light"
+                          aria-label="Add tag"
+                        >
+                          <IconPlus size={16} />
+                        </ActionIcon>
+                      </Group>
+                      <TagColorPicker
+                        value={newTagColor}
+                        colors={addColorChoices}
+                        onChange={setNewTagColor}
+                      />
+                      <input type="hidden" name="color" value={newTagColor} />
+                    </Stack>
+                  )}
+                </Form>
+              </Stack>
+            ) : activityTagOptions.length > 0 ? (
+              <Group gap={6}>
+                {activityTagOptions.map((tag) => (
+                  <Badge key={tag.id} color={tag.color} variant="light" radius="sm">
+                    {tag.name}
+                  </Badge>
+                ))}
+              </Group>
+            ) : (
+              <Text c="dimmed" size="sm">
+                No tags yet.
+              </Text>
+            )}
           </Stack>
         </Box>
 
@@ -530,6 +830,7 @@ export default function ActivityBank({
                   categories={categories}
                   ageGroups={ageGroups}
                   skills={skills}
+                  tagOptions={activityTagOptions}
                   leaderOptions={leaderOptions}
                   activity={editActivity}
                   draft={draftActivity}
@@ -553,11 +854,12 @@ export default function ActivityBank({
                     </Text>
                     <Divider style={{ flex: 1 }} />
                   </Group>
-                  <Card withBorder padding={0} radius="md">
-                    {group.activities.map((activity, index) => {
+                  <Stack gap="sm">
+                    {group.activities.map((activity) => {
                       const tags = activityTags[activity.id] ?? {
                         ageGroupIds: [],
                         skillBankSkillIds: [],
+                        tagIds: [],
                       }
                       const ageLabels = tags.ageGroupIds
                         .map((id) => ageGroupById.get(id)?.displayName)
@@ -565,14 +867,20 @@ export default function ActivityBank({
                       const skillLabels = tags.skillBankSkillIds
                         .map((id) => skillById.get(id)?.name)
                         .filter(Boolean)
+                      const activityTagList = tags.tagIds
+                        .map((id) => tagById.get(id))
+                        .filter((tag): tag is TagOption => Boolean(tag))
 
                       return (
-                        <Box
+                        <Card
                           key={activity.id}
+                          withBorder
+                          radius="md"
                           p="md"
                           style={{
-                            borderTop:
-                              index === 0 ? undefined : '1px solid var(--mantine-color-gray-2)',
+                            borderLeft: activityTagList[0]
+                              ? `4px solid var(--mantine-color-${activityTagList[0].color}-6)`
+                              : undefined,
                           }}
                         >
                           <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -600,6 +908,20 @@ export default function ActivityBank({
                                     ? skillLabels.join(', ')
                                     : 'No linked skills'}
                                 </Text>
+                                {activityTagList.length > 0 && (
+                                  <Group gap={6} mt="xs">
+                                    {activityTagList.map((tag) => (
+                                      <Badge
+                                        key={tag.id}
+                                        color={tag.color}
+                                        variant="light"
+                                        radius="sm"
+                                      >
+                                        {tag.name}
+                                      </Badge>
+                                    ))}
+                                  </Group>
+                                )}
                               </div>
                             </Group>
                             <Group gap={4} wrap="nowrap">
@@ -663,10 +985,10 @@ export default function ActivityBank({
                               </Form>
                             </Group>
                           </Group>
-                        </Box>
+                        </Card>
                       )
                     })}
-                  </Card>
+                  </Stack>
                 </Stack>
               ))
             )}

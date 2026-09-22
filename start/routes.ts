@@ -266,8 +266,14 @@ router
 
     router
       .resource('activity-bank-categories', controllers.ActivityBankCategories)
-      .only(['update', 'destroy'])
+      .only(['store', 'update', 'destroy'])
       .as('activity_bank_categories')
+      .where('id', router.matchers.number())
+
+    router
+      .resource('activity-bank-tags', controllers.ActivityBankTags)
+      .only(['store', 'update', 'destroy'])
+      .as('activity_bank_tags')
       .where('id', router.matchers.number())
   })
   .use(middleware.auth())
