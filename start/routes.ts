@@ -294,6 +294,22 @@ router
       .only(['show', 'update', 'destroy'])
       .as('curriculum_stages')
       .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-stages/:stageId/placements', [controllers.CurriculumPlacements, 'store'])
+      .as('curriculum_placements.store')
+      .where('stageId', router.matchers.number())
+    router
+      .resource('curriculum-placements', controllers.CurriculumPlacements)
+      .only(['show', 'update', 'destroy'])
+      .as('curriculum_placements')
+      .where('id', router.matchers.number())
+
+    router
+      .resource('curriculum-classes', controllers.CurriculumClasses)
+      .only(['update', 'destroy'])
+      .as('curriculum_classes')
+      .where('id', router.matchers.number())
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

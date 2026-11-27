@@ -97,6 +97,44 @@ export class CurriculumSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CurriculumClassSchema extends BaseModel {
+  static $columns = ['createdAt', 'durationMinutes', 'id', 'mainObjective', 'name', 'organisationId', 'updatedAt'] as const
+  $columns = CurriculumClassSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare durationMinutes: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare mainObjective: string | null
+  @column()
+  declare name: string
+  @column()
+  declare organisationId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CurriculumStageClassSchema extends BaseModel {
+  static $columns = ['createdAt', 'curriculumClassId', 'curriculumId', 'curriculumStageId', 'id', 'position', 'updatedAt'] as const
+  $columns = CurriculumStageClassSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare curriculumClassId: number
+  @column()
+  declare curriculumId: number
+  @column()
+  declare curriculumStageId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare position: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class CurriculumStageSchema extends BaseModel {
   static $columns = ['createdAt', 'curriculumId', 'id', 'name', 'position', 'updatedAt'] as const
   $columns = CurriculumStageSchema.$columns

@@ -18,3 +18,19 @@ export const updateCurriculumStageValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120).optional(),
   move: vine.enum(['earlier', 'later'] as const).optional(),
 })
+
+export const storeCurriculumPlacementValidator = vine.create({
+  classId: vine.number().positive().optional(),
+  name: vine.string().trim().minLength(1).maxLength(120).optional(),
+  durationMinutes: vine.number().withoutDecimals().min(1).max(600).optional(),
+})
+
+export const updateCurriculumPlacementValidator = vine.create({
+  move: vine.enum(['up', 'down'] as const),
+})
+
+export const updateCurriculumClassValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(120).optional(),
+  durationMinutes: vine.number().withoutDecimals().min(1).max(600).optional(),
+  mainObjective: vine.string().trim().maxLength(2000).nullable().optional(),
+})

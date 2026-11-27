@@ -14,6 +14,7 @@ import {
   Textarea,
   TextInput,
   Title,
+  UnstyledButton,
 } from '@mantine/core'
 import {
   IconChevronRight,
@@ -45,6 +46,10 @@ function formatMinutes(total: number) {
   const hours = Math.floor(total / 60)
   const minutes = total % 60
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`
+}
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`
 }
 
 function LadderEnd({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
@@ -148,30 +153,55 @@ export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
               text="New learners start at stage 1"
             />
             {stages.map((stage) => (
-              <Card
-                key={stage.id}
-                component={Link}
-                href={urlFor('curriculum_stages.show', { id: stage.id })}
-                withBorder
-                radius="md"
-                padding="md"
-              >
-                <Group justify="space-between" wrap="nowrap">
-                  <Group gap="md" wrap="nowrap">
-                    <Text size="xs" fw={800} c="blue" style={{ letterSpacing: 1.4 }}>
-                      STAGE {stage.num}
-                    </Text>
-                    <Text fw={700}>{stage.name}</Text>
-                  </Group>
-                  <Group gap="xs" wrap="nowrap">
-                    <Text size="sm" c="dimmed">
-                      {stage.classCount === 0
-                        ? 'No classes yet'
-                        : `${stage.classCount} ${stage.classCount === 1 ? 'class' : 'classes'}`}
-                    </Text>
-                    <IconChevronRight size={16} />
-                  </Group>
-                </Group>
+              <Card key={stage.id} withBorder radius="md" padding="md">
+                <Stack gap="xs">
+                  <UnstyledButton
+                    component={Link}
+                    href={urlFor('curriculum_stages.show', { id: stage.id })}
+                  >
+                    <Group justify="space-between" wrap="nowrap">
+                      <Group gap="md" wrap="nowrap">
+                        <Text size="xs" fw={800} c="blue" style={{ letterSpacing: 1.4 }}>
+                          STAGE {stage.num}
+                        </Text>
+                        <Text fw={700}>{stage.name}</Text>
+                      </Group>
+                      <Group gap="xs" wrap="nowrap">
+                        <Text size="sm" c="dimmed">
+                          {stage.classCount === 0
+                            ? 'No classes yet'
+                            : `${stage.classCount} ${stage.classCount === 1 ? 'class' : 'classes'}`}
+                        </Text>
+                        <IconChevronRight size={16} />
+                      </Group>
+                    </Group>
+                  </UnstyledButton>
+                  {stage.classes.map((entry) => (
+                    <UnstyledButton
+                      key={entry.placementId}
+                      component={Link}
+                      href={urlFor('curriculum_placements.show', { id: entry.placementId })}
+                      px="sm"
+                      py={6}
+                      style={{
+                        borderRadius: 'var(--mantine-radius-md)',
+                        border: '1px solid var(--mantine-color-gray-3)',
+                      }}
+                    >
+                      <Group justify="space-between" wrap="nowrap">
+                        <Text size="sm" fw={600}>
+                          <Text span c="blue" fw={800}>
+                            {entry.code}
+                          </Text>{' '}
+                          {entry.name}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {plural(entry.lessonCount, 'lesson', 'lessons')}
+                        </Text>
+                      </Group>
+                    </UnstyledButton>
+                  ))}
+                </Stack>
               </Card>
             ))}
             <Button

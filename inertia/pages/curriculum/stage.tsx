@@ -1,16 +1,64 @@
 import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
-import { Button, Group, Modal, Paper, Stack, Text, Title } from '@mantine/core'
-import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react'
+import { Link } from '@inertiajs/react'
+import { ActionIcon, Button, Group, Modal, Paper, Stack, Text, Title } from '@mantine/core'
+import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
+import AddClassModal, { type LibraryClass } from '~/components/curriculum/add_class_modal'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 
 type PageProps = InertiaProps<{
   tree: CurriculumTreeNode[]
   curriculum: { id: number; name: string }
   stage: { id: number; name: string; num: number; total: number }
+  placements: {
+    id: number
+    code: string
+    name: string
+    mainObjective: string | null
+    durationMinutes: number
+    lessonCount: number
+    goalCount: number
+    skillCount: number
+  }[]
+  library: LibraryClass[]
 }>
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+function PlacementMove({
+  id,
+  label,
+  direction,
+  disabled,
+}: {
+  id: number
+  label: string
+  direction: 'up' | 'down'
+  disabled: boolean
+}) {
+  return (
+    <Form route="curriculum_placements.update" routeParams={{ id }}>
+      {({ processing }) => (
+        <>
+          <input type="hidden" name="move" value={direction} />
+          <ActionIcon
+            type="submit"
+            variant="default"
+            aria-label={`Move ${label} ${direction}`}
+            disabled={disabled}
+            loading={processing}
+          >
+            {direction === 'up' ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />}
+          </ActionIcon>
+        </>
+      )}
+    </Form>
+  )
+}
 
 function MoveButton({
   stageId,
@@ -44,8 +92,16 @@ function MoveButton({
   )
 }
 
-export default function CurriculumStagePage({ tree, curriculum, stage }: PageProps) {
+export default function CurriculumStagePage({
+  tree,
+  curriculum,
+  stage,
+  placements,
+  library,
+}: PageProps) {
   const [deleting, setDeleting] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const nextCode = `${stage.num}.${placements.length + 1}`
 
   return (
     <CurriculumShell
@@ -85,12 +141,74 @@ export default function CurriculumStagePage({ tree, curriculum, stage }: PagePro
             <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
               Classes in order
             </Text>
-            <Text size="sm" c="dimmed">
-              No classes yet
-            </Text>
+            {placements.length === 0 && (
+              <Text size="sm" c="dimmed">
+                No classes yet
+              </Text>
+            )}
+            {placements.map((entry, index) => (
+              <Paper key={entry.id} withBorder radius="md" p="md">
+                <Group justify="space-between" align="flex-start" wrap="nowrap">
+                  <div style={{ minWidth: 0 }}>
+                    <Text fw={700}>
+                      <Text span c="blue" fw={800}>
+                        {entry.code}
+                      </Text>{' '}
+                      {entry.name}
+                    </Text>
+                    {entry.mainObjective && (
+                      <Text size="sm" c="dimmed">
+                        {entry.mainObjective}
+                      </Text>
+                    )}
+                    <Text size="xs" c="dimmed" mt={4}>
+                      {`${entry.durationMinutes} min · ${plural(entry.lessonCount, 'lesson', 'lessons')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
+                    </Text>
+                  </div>
+                  <Group gap={6} wrap="nowrap">
+                    <PlacementMove
+                      id={entry.id}
+                      label={`${entry.code} ${entry.name}`}
+                      direction="up"
+                      disabled={index === 0}
+                    />
+                    <PlacementMove
+                      id={entry.id}
+                      label={`${entry.code} ${entry.name}`}
+                      direction="down"
+                      disabled={index === placements.length - 1}
+                    />
+                    <Button
+                      component={Link}
+                      href={urlFor('curriculum_placements.show', { id: entry.id })}
+                      variant="light"
+                      size="xs"
+                    >
+                      Open
+                    </Button>
+                  </Group>
+                </Group>
+              </Paper>
+            ))}
+            <Button
+              variant="light"
+              leftSection={<IconPlus size={16} />}
+              w="fit-content"
+              onClick={() => setAdding(true)}
+            >
+              Add class {nextCode}
+            </Button>
           </Stack>
         </Paper>
       </Stack>
+
+      <AddClassModal
+        opened={adding}
+        onClose={() => setAdding(false)}
+        stageId={stage.id}
+        code={nextCode}
+        library={library}
+      />
 
       <Modal opened={deleting} onClose={() => setDeleting(false)} title="Delete stage" centered>
         <Form route="curriculum_stages.destroy" routeParams={{ id: stage.id }}>

@@ -2,7 +2,9 @@ import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type { HttpContext } from '@adonisjs/core/http'
 import Curriculum from '#models/curriculum'
+import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
+import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import PositionService from '#services/position_service'
 import {
@@ -53,9 +55,40 @@ export default class CurriculumStagesController {
       .first()
       .then((row) => Number(row?.$extras.total ?? 0))
     const tree = await outline.treeFor(organisationId)
+    const placements = await CurriculumStageClass.query()
+      .where('curriculumStageId', stage.id)
+      .orderBy('position')
+      .preload('stage')
+      .preload('curriculumClass')
+    // Library classes not yet in this curriculum, offered by "Pick from library".
+    const placedIds = await CurriculumStageClass.query()
+      .where('curriculumId', stage.curriculumId)
+      .select('curriculumClassId')
+    const library = await CurriculumClass.query()
+      .where('organisationId', organisationId)
+      .whereNotIn(
+        'id',
+        placedIds.map((row) => row.curriculumClassId)
+      )
+      .orderBy('name')
 
     return inertia.render('curriculum/stage', {
       tree,
+      placements: placements.map((placement) => ({
+        id: placement.id,
+        code: outline.codeFor(placement),
+        name: placement.curriculumClass.name,
+        mainObjective: placement.curriculumClass.mainObjective,
+        durationMinutes: placement.curriculumClass.durationMinutes,
+        lessonCount: 0,
+        goalCount: 0,
+        skillCount: 0,
+      })),
+      library: library.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        durationMinutes: entry.durationMinutes,
+      })),
       curriculum: { id: stage.curriculum.id, name: stage.curriculum.name },
       stage: { id: stage.id, name: stage.name, num: stage.position, total },
     })

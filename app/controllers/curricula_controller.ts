@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Curriculum from '#models/curriculum'
+import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import { storeCurriculumValidator, updateCurriculumValidator } from '#validators/curriculum'
 
@@ -53,6 +54,10 @@ export default class CurriculaController {
       .firstOrFail()
     const tree = await outline.treeFor(organisationId)
     const node = tree.find((entry) => entry.id === curriculum.id)
+    const placed = await CurriculumStageClass.query()
+      .where('curriculumId', curriculum.id)
+      .preload('curriculumClass')
+    const totalMinutes = placed.reduce((sum, row) => sum + row.curriculumClass.durationMinutes, 0)
 
     return inertia.render('curriculum/show', {
       tree,
@@ -66,7 +71,7 @@ export default class CurriculaController {
         stages: node?.stageCount ?? 0,
         classes: node?.classCount ?? 0,
         lessons: 0,
-        totalMinutes: 0,
+        totalMinutes,
       },
     })
   }

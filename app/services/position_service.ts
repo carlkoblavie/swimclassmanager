@@ -1,10 +1,14 @@
 import type { LucidRow, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
-type PositionedRow = LucidRow & { position: number }
+type PositionedRow = LucidRow & { id: number; position: number }
 // The query is matched to its own model by the caller, so it carries any type here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SiblingsQuery = ModelQueryBuilderContract<any, any>
+
+function tableOf(row: PositionedRow): string {
+  return (row.constructor as unknown as { table: string }).table
+}
 
 /**
  * Keeps the `position` column of an ordered list of sibling rows (rows that
@@ -13,8 +17,8 @@ type SiblingsQuery = ModelQueryBuilderContract<any, any>
 export default class PositionService {
   /**
    * Swaps `row` with the sibling just before ('earlier') or after ('later') it.
-   * Does nothing at either end of the list. Binds `row` to `trx`, so callers
-   * must not save the same instance again once the transaction has committed.
+   * Does nothing at either end of the list. `row` is not bound to `trx`; its
+   * in-memory position is updated to match.
    */
   async move(
     row: PositionedRow,
@@ -34,12 +38,12 @@ export default class PositionService {
     }
 
     const own = row.position
-    row.useTransaction(trx)
-    neighbour.useTransaction(trx)
+    // Written by id through the transaction, so neither instance is bound to it.
+    const table = tableOf(row)
+    await trx.from(table).where('id', row.id).update({ position: neighbour.position })
+    await trx.from(table).where('id', neighbour.id).update({ position: own })
     row.position = neighbour.position
     neighbour.position = own
-    await row.save()
-    await neighbour.save()
   }
 
   /**
@@ -51,9 +55,11 @@ export default class PositionService {
 
     for (const [index, row] of rows.entries()) {
       if (row.position !== index + 1) {
-        row.useTransaction(trx)
+        await trx
+          .from(tableOf(row))
+          .where('id', row.id)
+          .update({ position: index + 1 })
         row.position = index + 1
-        await row.save()
       }
     }
   }
