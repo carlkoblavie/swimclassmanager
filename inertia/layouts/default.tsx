@@ -96,6 +96,9 @@ function SidebarLink({
   )
 }
 
+// The sidebar school switcher is hidden for now (2026-11-27). Flip to bring it back.
+const SHOW_SCHOOL_SWITCHER = false
+
 function SidebarSection({ label }: { label: string }) {
   return (
     <Text size="xs" tt="uppercase" c="dimmed" fw={800} mt="md" mb={4} style={{ letterSpacing: 1 }}>
@@ -168,7 +171,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   Starter
                 </Badge>
               </Box>
-              {availableSchools.length > 1 && (
+              {SHOW_SCHOOL_SWITCHER && availableSchools.length > 1 && (
                 <Form route="active_schools.update">
                   {({ processing }) => (
                     <Group gap="xs" align="end" mb="sm">
