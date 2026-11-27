@@ -66,10 +66,14 @@ test.group('Curricula', (group) => {
     await page.assertVisible(page.getByText('Curriculum 1', { exact: true }))
     await page.assertVisible(page.getByTestId('stat-stages').getByText('0', { exact: true }))
     await page.assertVisible(page.getByTestId('stat-classes').getByText('0', { exact: true }))
-    await page.assertVisible(page.getByTestId('stat-total-time').getByText('Time', { exact: true }))
-    await page.assertVisible(
-      page.getByTestId('stat-total-time').getByText('0.0 h', { exact: true })
-    )
+    await page.assertVisible(page.getByTestId('stat-skills').getByText('Skills', { exact: true }))
+    await page.assertVisible(page.getByTestId('stat-skills').getByText('0', { exact: true }))
+    await page.assertVisible(page.getByTestId('stat-goals').getByText('Goals', { exact: true }))
+    await page.assertVisible(page.getByTestId('stat-goals').getByText('0', { exact: true }))
+    // lessons belong to Programs, not the curriculum
+    await page.assertNotVisible(page.getByTestId('stat-lessons'))
+    await page.assertNotVisible(page.getByTestId('stat-total-time'))
+    await page.assertNotVisible(page.getByRole('main').getByText('Lessons', { exact: true }))
     await page.assertVisible('text=New learners start at stage 1')
     await page.assertVisible('text=Learners who clear the final class finish this curriculum')
     await page.assertVisible(page.getByRole('button', { name: 'Add stage 1' }))

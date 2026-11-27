@@ -3,7 +3,6 @@ import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relat
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { CurriculumClassSchema } from '#database/schema'
 import CurriculumClassGoal from '#models/curriculum_class_goal'
-import CurriculumClassLesson from '#models/curriculum_class_lesson'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import Organisation from '#models/organisation'
 import SkillBankSkill from '#models/skill_bank_skill'
@@ -22,12 +21,6 @@ export default class CurriculumClass extends CurriculumClassSchema {
     onQuery: (query) => query.orderBy('position'),
   })
   declare goals: HasMany<typeof CurriculumClassGoal>
-
-  @hasMany(() => CurriculumClassLesson, {
-    foreignKey: 'curriculumClassId',
-    onQuery: (query) => query.orderBy('position'),
-  })
-  declare lessons: HasMany<typeof CurriculumClassLesson>
 
   @manyToMany(() => SkillBankSkill, {
     pivotTable: 'curriculum_class_skills',

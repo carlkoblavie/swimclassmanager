@@ -14,10 +14,6 @@ import {
 } from '@mantine/core'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
-import ClassLessons, {
-  type ActivityOption,
-  type Lesson,
-} from '~/components/curriculum/class_lessons'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import FactStrip from '~/components/curriculum/fact_strip'
 import SkillSearch, {
@@ -53,10 +49,7 @@ type PageProps = InertiaProps<{
     name: string
     durationMinutes: number
     mainObjective: string | null
-    lessonMinutes: number
   }
-  lessons: Lesson[]
-  activityOptions: ActivityOption[]
   goals: { id: number; text: string }[]
   skills: SkillOption[]
   /** The stage's skills this class doesn't cover yet, offered first. */
@@ -235,8 +228,6 @@ export default function CurriculumClassPage({
   stage,
   placement,
   curriculumClass,
-  lessons,
-  activityOptions,
   goals,
   skills,
   stageSkills,
@@ -330,14 +321,7 @@ export default function CurriculumClassPage({
           minWidth={150}
           facts={[
             { label: 'Duration', value: `${minutes} min`, note: 'per lesson' },
-            {
-              label: 'Lessons',
-              value: String(lessons.length),
-              note:
-                lessons.length === 0
-                  ? 'No lessons yet'
-                  : `${lessons.length} × ${minutes} min = ${curriculumClass.lessonMinutes} min`,
-            },
+            { label: 'Goals', value: String(goals.length), note: 'goals set' },
             { label: 'Skills', value: String(skills.length), note: 'skills covered' },
           ]}
         />
@@ -700,13 +684,6 @@ export default function CurriculumClassPage({
             </div>
           </div>
         </div>
-
-        <ClassLessons
-          classId={curriculumClass.id}
-          lessons={lessons}
-          activityOptions={activityOptions}
-          accent={accent}
-        />
       </Panel>
 
       <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

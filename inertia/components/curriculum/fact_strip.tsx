@@ -13,7 +13,7 @@ export type Fact = {
 
 /**
  * The grey strip of figures along the bottom of a header card: the curriculum's
- * stages, classes, lessons and time, or a class's duration, lessons and skills.
+ * stages, classes, skills and goals, or a class's duration, goals and skills.
  */
 export default function FactStrip({ facts, minWidth = 140 }: { facts: Fact[]; minWidth?: number }) {
   return (

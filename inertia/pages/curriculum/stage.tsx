@@ -34,7 +34,6 @@ type PageProps = InertiaProps<{
     name: string
     mainObjective: string | null
     durationMinutes: number
-    lessonCount: number
     goalCount: number
     skillCount: number
   }[]
@@ -210,7 +209,6 @@ export default function CurriculumStagePage({
   const coveredCount = stageSkills.filter((skill) => skill.covered).length
   const warned = new Set(warnings.map((warning) => warning.placementId))
   const accent = stageAccent(stage.num)
-  const lessons = placements.reduce((sum, entry) => sum + entry.lessonCount, 0)
   const [deleting, setDeleting] = useState(false)
   const [adding, setAdding] = useState(false)
 
@@ -325,7 +323,7 @@ export default function CurriculumStagePage({
           Classes in order
         </SmallLabel>
         <span style={{ fontSize: 12.5, color: ui.faint }}>
-          {`${plural(placements.length, 'class', 'classes')} · ${plural(lessons, 'lesson', 'lessons')} · each builds on the one before`}
+          {`${plural(placements.length, 'class', 'classes')} · each builds on the one before`}
         </span>
       </div>
 
@@ -377,7 +375,7 @@ export default function CurriculumStagePage({
                 {entry.mainObjective || 'No objective set'}
               </div>
               <div style={{ fontSize: 11.5, color: ui.faint, marginTop: 5 }}>
-                {`${entry.durationMinutes} min · ${plural(entry.lessonCount, 'lesson', 'lessons')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
+                {`${entry.durationMinutes} min · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
               </div>
             </div>
             <div style={{ flex: 'none', display: 'flex', gap: 1 }}>

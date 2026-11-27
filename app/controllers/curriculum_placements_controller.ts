@@ -5,7 +5,6 @@ import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
-import SchoolActivityBankService from '#services/school_activity_bank_service'
 import SkillBankService from '#services/skill_bank_service'
 import PositionService from '#services/position_service'
 import {
@@ -102,8 +101,7 @@ export default class CurriculumPlacementsController {
   async show(
     { auth, params, inertia }: HttpContext,
     outline: CurriculumOutlineService,
-    skillBank: SkillBankService,
-    activityBank: SchoolActivityBankService
+    skillBank: SkillBankService
   ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const placement = await ownedPlacement(params.id, organisationId)
@@ -111,10 +109,6 @@ export default class CurriculumPlacementsController {
     await curriculumClass.load('goals')
     await curriculumClass.load('skills', (query) => query.orderBy('name'))
     await curriculumClass.load('prerequisites', (query) => query.orderBy('name'))
-    await curriculumClass.load('lessons', (lessons) =>
-      lessons.preload('activities', (activities) => activities.preload('schoolActivity'))
-    )
-    const categories = await activityBank.forOrganisation(organisationId)
     const bank = await skillBank.forOrganisation(organisationId)
     const coveredIds = new Set(curriculumClass.skills.map((skill) => skill.id))
     await placement.stage.load('skills', (query) =>
@@ -146,24 +140,7 @@ export default class CurriculumPlacementsController {
         name: curriculumClass.name,
         durationMinutes: curriculumClass.durationMinutes,
         mainObjective: curriculumClass.mainObjective,
-        lessonMinutes: curriculumClass.lessons.length * curriculumClass.durationMinutes,
       },
-      lessons: curriculumClass.lessons.map((lesson) => ({
-        id: lesson.id,
-        title: lesson.title,
-        activities: lesson.activities.map((entry) => ({
-          id: entry.id,
-          name: entry.schoolActivity.name,
-          durationMinutes: entry.schoolActivity.durationMinutes,
-        })),
-      })),
-      activityOptions: categories.flatMap((category) =>
-        category.activities.map((activity) => ({
-          id: activity.id,
-          name: activity.name,
-          category: category.name,
-        }))
-      ),
       goals: curriculumClass.goals.map((goal) => ({ id: goal.id, text: goal.text })),
       skills: curriculumClass.skills.map((skill) => ({
         id: skill.id,

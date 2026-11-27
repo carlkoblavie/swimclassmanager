@@ -26,8 +26,7 @@ export type CurriculumTreeNode = {
     num: number
     name: string
     classCount: number
-    lessonCount: number
-    classes: { placementId: number; code: string; name: string; lessonCount: number }[]
+    classes: { placementId: number; code: string; name: string; skillCount: number }[]
   }[]
 }
 

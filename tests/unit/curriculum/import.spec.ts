@@ -84,7 +84,6 @@ test.group('Curriculum import from a Program Level', (group) => {
       .where('organisationId', org.id)
       .withCount('skills')
       .withCount('goals')
-      .withCount('lessons')
       .orderBy('name')
     assert.deepEqual(
       library.map((entry) => [
@@ -92,12 +91,11 @@ test.group('Curriculum import from a Program Level', (group) => {
         entry.durationMinutes,
         Number(entry.$extras.skills_count),
         Number(entry.$extras.goals_count),
-        Number(entry.$extras.lessons_count),
       ]),
       [
-        ['Aquatic therapy · Floating · Class 1', 30, 0, 0, 0],
-        ['Aquatic therapy · Water entry · Class 1', 30, 0, 0, 0],
-        ['Aquatic therapy · Water entry · Class 2', 30, 0, 0, 0],
+        ['Aquatic therapy · Floating · Class 1', 30, 0, 0],
+        ['Aquatic therapy · Water entry · Class 1', 30, 0, 0],
+        ['Aquatic therapy · Water entry · Class 2', 30, 0, 0],
       ]
     )
 

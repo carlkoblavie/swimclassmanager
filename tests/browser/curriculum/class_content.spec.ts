@@ -298,6 +298,6 @@ test.group('Curriculum class content', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('curriculum_stages.show', { id: stage.id }))
-    await page.assertVisible('text=30 min · 0 lessons · 2 goals · 1 skill')
+    await page.assertVisible('text=30 min · 2 goals · 1 skill')
   })
 })

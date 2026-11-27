@@ -174,7 +174,7 @@ function StageStep({
                 whiteSpace: 'nowrap',
               }}
             >
-              {`${plural(stage.classCount, 'class', 'classes')} · ${plural(stage.lessonCount, 'lesson', 'lessons')}`}
+              {plural(stage.classCount, 'class', 'classes')}
             </span>
             <PathIcon d={paths.chevronRight} size={15} strokeWidth={2.4} color="#9aa8bd" />
           </UnstyledButton>
@@ -292,7 +292,7 @@ function StageStep({
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {plural(entry.lessonCount, 'lesson', 'lessons')}
+                      {plural(entry.skillCount, 'skill', 'skills')}
                     </span>
                   </UnstyledButton>
                 </li>

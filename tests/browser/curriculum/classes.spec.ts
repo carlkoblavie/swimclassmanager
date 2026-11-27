@@ -89,7 +89,7 @@ test.group('Curriculum classes and placements', (group) => {
     await page.getByRole('button', { name: 'Add class', exact: true }).click()
 
     await page.assertVisible(page.getByText('1.1 Floating basics', { exact: true }).first())
-    await page.assertVisible('text=30 min · 0 lessons · 0 goals · 0 skills')
+    await page.assertVisible('text=30 min · 0 goals · 0 skills')
     // the tree lists it as well
     await page.assertVisible(page.getByText('1.1 Floating basics', { exact: true }).nth(1))
 
@@ -135,9 +135,11 @@ test.group('Curriculum classes and placements', (group) => {
     await page.assertVisible(page.getByRole('heading', { name: '1.1 Floating basics' }))
     await page.assertVisible(page.getByText('30 min', { exact: true }).first())
     await page.assertVisible(page.getByRole('main').getByText('Duration', { exact: true }))
-    await page.assertVisible(page.getByRole('main').getByText('Lessons', { exact: true }))
-    await page.assertVisible('text=No lessons yet')
-    await page.assertVisible(page.getByRole('main').getByText('Skills', { exact: true }))
+    await page.assertVisible(page.getByRole('main').getByText('Goals', { exact: true }).first())
+    await page.assertVisible(page.getByRole('main').getByText('Skills', { exact: true }).first())
+    // lessons belong to Programs, not the curriculum
+    await page.assertNotVisible(page.getByRole('main').getByText('Lessons', { exact: true }))
+    await page.assertNotVisible('text=No lessons yet')
     await page.assertVisible('text=Main objective')
     await page.assertVisible('text=No pre-requisite')
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })

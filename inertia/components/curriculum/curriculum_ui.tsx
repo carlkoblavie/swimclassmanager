@@ -42,8 +42,8 @@ export const paths = {
     stages: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
     classes:
       'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.5a3 3 0 0 1 0 5.5M18 14.3c1.8.8 3 2.6 3 4.7',
-    lessons: 'M4 5h16v14H4zM4 9h16M9 5v4',
-    time: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2',
+    skills: 'M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z',
+    goals: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
   },
   flag: 'M4 21V4M4 4h11l-2 4 2 4H4',
   plus: 'M12 5v14M5 12h14',
@@ -263,9 +263,4 @@ export const truncate: CSSProperties = {
 
 export function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`
-}
-
-/** Teaching time in hours with one decimal, e.g. "9.8 h". */
-export function formatHours(totalMinutes: number) {
-  return `${(Math.round(totalMinutes / 6) / 10).toFixed(1)} h`
 }

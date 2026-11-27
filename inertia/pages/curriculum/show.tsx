@@ -11,7 +11,6 @@ import ProgressionLadder from '~/components/curriculum/progression_ladder'
 import {
   classes,
   curriculumIcon,
-  formatHours,
   IconTile,
   Panel,
   PathIcon,
@@ -38,7 +37,7 @@ type PageProps = InertiaProps<{
     prerequisiteName: string | null
     reason: 'placed_later' | 'missing' | 'no_skills'
   }[]
-  stats: { stages: number; classes: number; lessons: number; totalMinutes: number }
+  stats: { stages: number; classes: number; skills: number; goals: number }
 }>
 
 function warningText(warning: PageProps['warnings'][number]) {
@@ -169,16 +168,16 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
               testId: 'stat-classes',
             },
             {
-              label: 'Lessons',
-              value: stats.lessons,
-              icon: paths.stat.lessons,
-              testId: 'stat-lessons',
+              label: 'Skills',
+              value: stats.skills,
+              icon: paths.stat.skills,
+              testId: 'stat-skills',
             },
             {
-              label: 'Time',
-              value: formatHours(stats.totalMinutes),
-              icon: paths.stat.time,
-              testId: 'stat-total-time',
+              label: 'Goals',
+              value: stats.goals,
+              icon: paths.stat.goals,
+              testId: 'stat-goals',
             },
           ]}
         />

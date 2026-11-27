@@ -74,8 +74,8 @@ export default class CurriculaController {
       stats: {
         stages: node?.stageCount ?? 0,
         classes: node?.classCount ?? 0,
-        lessons: totals.lessons,
-        totalMinutes: totals.totalMinutes,
+        skills: totals.skills,
+        goals: totals.goals,
       },
     })
   }

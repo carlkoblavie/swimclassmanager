@@ -76,6 +76,8 @@ test.group('Curriculum stages', (group) => {
     await page.assertVisible('text=Stage 2 of 2')
     await page.assertVisible(page.getByRole('heading', { name: 'Floating' }))
     await page.assertVisible('text=No classes yet')
+    // lessons belong to Programs, not the curriculum
+    await page.assertNotVisible(page.getByRole('main').getByText(/lessons?\b/i))
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
     await page.assertVisible(crumbs.getByRole('link', { name: 'Learn to Swim', exact: true }))
     await page.assertVisible(crumbs.getByText('Stage 2 · Floating', { exact: true }))

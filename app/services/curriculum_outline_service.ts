@@ -12,9 +12,7 @@ export type CurriculumTreeNode = {
     num: number
     name: string
     classCount: number
-    /** Lessons over every class placed in this stage. */
-    lessonCount: number
-    classes: { placementId: number; code: string; name: string; lessonCount: number }[]
+    classes: { placementId: number; code: string; name: string; skillCount: number }[]
   }[]
 }
 
@@ -98,20 +96,21 @@ export default class CurriculumOutlineService {
       .sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
   }
 
-  /** Lessons and teaching time over the classes placed in a curriculum (lessons x class duration). */
-  async totalsFor(curriculumId: number): Promise<{ lessons: number; totalMinutes: number }> {
+  /** Distinct skills and total goals over the classes placed in a curriculum. */
+  async totalsFor(curriculumId: number): Promise<{ skills: number; goals: number }> {
     const placements = await CurriculumStageClass.query()
       .where('curriculumId', curriculumId)
-      .preload('curriculumClass', (query) => query.withCount('lessons'))
+      .preload('curriculumClass', (query) => query.withCount('goals').preload('skills'))
 
-    let lessons = 0
-    let totalMinutes = 0
+    const skillIds = new Set<number>()
+    let goals = 0
     for (const placement of placements) {
-      const count = Number(placement.curriculumClass.$extras.lessons_count ?? 0)
-      lessons += count
-      totalMinutes += count * placement.curriculumClass.durationMinutes
+      goals += Number(placement.curriculumClass.$extras.goals_count ?? 0)
+      for (const skill of placement.curriculumClass.skills) {
+        skillIds.add(skill.id)
+      }
     }
-    return { lessons, totalMinutes }
+    return { skills: skillIds.size, goals }
   }
 
   /** The side tree shown beside every curriculum page. */
@@ -123,7 +122,7 @@ export default class CurriculumOutlineService {
         stages.preload('placements', (placements) =>
           placements
             .preload('stage')
-            .preload('curriculumClass', (query) => query.withCount('lessons'))
+            .preload('curriculumClass', (query) => query.withCount('skills'))
         )
       )
 
@@ -133,14 +132,13 @@ export default class CurriculumOutlineService {
           placementId: placement.id,
           code: this.codeFor(placement),
           name: placement.curriculumClass.name,
-          lessonCount: Number(placement.curriculumClass.$extras.lessons_count ?? 0),
+          skillCount: Number(placement.curriculumClass.$extras.skills_count ?? 0),
         }))
         return {
           id: stage.id,
           num: stage.position,
           name: stage.name,
           classCount: classes.length,
-          lessonCount: classes.reduce((sum, entry) => sum + entry.lessonCount, 0),
           classes,
         }
       })
