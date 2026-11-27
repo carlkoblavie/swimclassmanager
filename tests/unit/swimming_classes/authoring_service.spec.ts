@@ -490,7 +490,7 @@ test.group('Class series authoring service', (group) => {
     await lesson.load('lessonActivities')
     const activity = await SchoolActivity.findByOrFail('name', 'Wall balance float')
 
-    assert.equal(activity.schoolId, school.id)
+    assert.equal(activity.organisationId, school.organisationId)
     assert.equal(activity.schoolActivityCategoryId, category.id)
     assert.equal(activity.durationMinutes, 7)
     assert.equal(lesson.lessonActivities[0].schoolActivityId, activity.id)
@@ -546,7 +546,7 @@ test.group('Class series authoring service', (group) => {
       activity: 'Adult Deep Water Tread',
     })
     const adultActivity = await SchoolActivity.create({
-      schoolId: school.id,
+      organisationId: school.organisationId,
       schoolActivityCategoryId: category.id,
       levelId: otherCurriculum.level.id,
       levelStageId: otherCurriculum.stage.id,
