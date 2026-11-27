@@ -30,27 +30,6 @@ export class BankPackSchema extends BaseModel {
   declare version: string
 }
 
-export class StageInstructorSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'invitationId', 'levelStageId', 'membershipId', 'role', 'schoolId', 'updatedAt'] as const
-  $columns = StageInstructorSchema.$columns
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column({ isPrimary: true })
-  declare id: number
-  @column()
-  declare invitationId: number | null
-  @column()
-  declare levelStageId: number
-  @column()
-  declare membershipId: number | null
-  @column()
-  declare role: number
-  @column()
-  declare schoolId: number
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
-}
-
 export class ClassLessonSchema extends BaseModel {
   static $columns = ['concludedAt', 'createdAt', 'date', 'durationMinutes', 'equipment', 'id', 'notes', 'objectives', 'observation', 'skills', 'startTime', 'swimmingClassId', 'updatedAt'] as const
   $columns = ClassLessonSchema.$columns
@@ -234,23 +213,6 @@ export class LearnerSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
-export class LessonAttendanceSchema extends BaseModel {
-  static $columns = ['classLessonId', 'createdAt', 'id', 'learnerId', 'status', 'updatedAt'] as const
-  $columns = LessonAttendanceSchema.$columns
-  @column()
-  declare classLessonId: number
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column({ isPrimary: true })
-  declare id: number
-  @column()
-  declare learnerId: number
-  @column()
-  declare status: string
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
-}
-
 export class LessonActivitySchema extends BaseModel {
   static $columns = ['activityDescription', 'activityName', 'categoryName', 'classLessonId', 'createdAt', 'durationMinutes', 'id', 'ledBy', 'levelStageActivityId', 'position', 'schoolActivityId', 'successCue', 'updatedAt'] as const
   $columns = LessonActivitySchema.$columns
@@ -278,6 +240,23 @@ export class LessonActivitySchema extends BaseModel {
   declare schoolActivityId: number | null
   @column()
   declare successCue: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class LessonAttendanceSchema extends BaseModel {
+  static $columns = ['classLessonId', 'createdAt', 'id', 'learnerId', 'status', 'updatedAt'] as const
+  $columns = LessonAttendanceSchema.$columns
+  @column()
+  declare classLessonId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare learnerId: number
+  @column()
+  declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -400,6 +379,27 @@ export class MembershipSchema extends BaseModel {
   declare updatedAt: DateTime | null
   @column()
   declare userId: number
+}
+
+export class OrganisationBankPackSchema extends BaseModel {
+  static $columns = ['bankPackId', 'createdAt', 'enabledVersion', 'id', 'isEnabled', 'lastSyncedVersion', 'organisationId', 'updatedAt'] as const
+  $columns = OrganisationBankPackSchema.$columns
+  @column()
+  declare bankPackId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabledVersion: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isEnabled: boolean
+  @column()
+  declare lastSyncedVersion: string | null
+  @column()
+  declare organisationId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
 }
 
 export class OrganisationSchema extends BaseModel {
@@ -551,7 +551,7 @@ export class RoleSchema extends BaseModel {
 }
 
 export class SchoolActivitySchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'durationMinutes', 'equipment', 'focusArea', 'id', 'isActive', 'ledBy', 'levelId', 'levelStageActivityId', 'levelStageId', 'levelStageSkillId', 'name', 'position', 'progressionEasier', 'progressionHarder', 'safetyNotes', 'schoolActivityCategoryId', 'schoolId', 'sourceKey', 'sourceType', 'sourceVersion', 'successCue', 'updatedAt'] as const
+  static $columns = ['createdAt', 'description', 'durationMinutes', 'equipment', 'focusArea', 'id', 'isActive', 'ledBy', 'levelId', 'levelStageActivityId', 'levelStageId', 'levelStageSkillId', 'name', 'organisationId', 'position', 'progressionEasier', 'progressionHarder', 'safetyNotes', 'schoolActivityCategoryId', 'sourceKey', 'sourceType', 'sourceVersion', 'successCue', 'updatedAt'] as const
   $columns = SchoolActivitySchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -580,6 +580,8 @@ export class SchoolActivitySchema extends BaseModel {
   @column()
   declare name: string
   @column()
+  declare organisationId: number
+  @column()
   declare position: number
   @column()
   declare progressionEasier: string | null
@@ -589,8 +591,6 @@ export class SchoolActivitySchema extends BaseModel {
   declare safetyNotes: string | null
   @column()
   declare schoolActivityCategoryId: number
-  @column()
-  declare schoolId: number
   @column()
   declare sourceKey: string | null
   @column()
@@ -615,7 +615,7 @@ export class SchoolActivityAgeGroupSchema extends BaseModel {
 }
 
 export class SchoolActivityCategorySchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'isActive', 'name', 'position', 'purpose', 'schoolId', 'updatedAt'] as const
+  static $columns = ['createdAt', 'id', 'isActive', 'name', 'organisationId', 'position', 'purpose', 'updatedAt'] as const
   $columns = SchoolActivityCategorySchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -626,11 +626,11 @@ export class SchoolActivityCategorySchema extends BaseModel {
   @column()
   declare name: string
   @column()
+  declare organisationId: number
+  @column()
   declare position: number
   @column()
   declare purpose: number
-  @column()
-  declare schoolId: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -647,7 +647,7 @@ export class SchoolActivitySkillBankSkillSchema extends BaseModel {
 }
 
 export class SchoolAgeGroupSchema extends BaseModel {
-  static $columns = ['ageGroupKey', 'createdAt', 'displayName', 'id', 'isActive', 'maxAgeYear', 'minAgeYear', 'position', 'schoolId', 'updatedAt'] as const
+  static $columns = ['ageGroupKey', 'createdAt', 'displayName', 'id', 'isActive', 'maxAgeYear', 'minAgeYear', 'organisationId', 'position', 'updatedAt'] as const
   $columns = SchoolAgeGroupSchema.$columns
   @column()
   declare ageGroupKey: string
@@ -664,30 +664,9 @@ export class SchoolAgeGroupSchema extends BaseModel {
   @column()
   declare minAgeYear: number | null
   @column()
+  declare organisationId: number
+  @column()
   declare position: number
-  @column()
-  declare schoolId: number
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
-}
-
-export class SchoolBankPackSchema extends BaseModel {
-  static $columns = ['bankPackId', 'createdAt', 'enabledVersion', 'id', 'isEnabled', 'lastSyncedVersion', 'schoolId', 'updatedAt'] as const
-  $columns = SchoolBankPackSchema.$columns
-  @column()
-  declare bankPackId: number
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column()
-  declare enabledVersion: string
-  @column({ isPrimary: true })
-  declare id: number
-  @column()
-  declare isEnabled: boolean
-  @column()
-  declare lastSyncedVersion: string | null
-  @column()
-  declare schoolId: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -714,7 +693,7 @@ export class SchoolLevelSettingSchema extends BaseModel {
 }
 
 export class SchoolSkillBankFamilySchema extends BaseModel {
-  static $columns = ['createdAt', 'displayName', 'familyKey', 'id', 'isActive', 'position', 'schoolId', 'updatedAt'] as const
+  static $columns = ['createdAt', 'displayName', 'familyKey', 'id', 'isActive', 'organisationId', 'position', 'updatedAt'] as const
   $columns = SchoolSkillBankFamilySchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -727,9 +706,9 @@ export class SchoolSkillBankFamilySchema extends BaseModel {
   @column()
   declare isActive: boolean
   @column()
-  declare position: number
+  declare organisationId: number
   @column()
-  declare schoolId: number
+  declare position: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -783,7 +762,7 @@ export class SignupSchema extends BaseModel {
 }
 
 export class SkillBankSkillSchema extends BaseModel {
-  static $columns = ['createdAt', 'createdByUserId', 'description', 'family', 'id', 'isActive', 'name', 'passCriteria', 'position', 'schoolId', 'sourceKey', 'sourceType', 'sourceVersion', 'updatedAt'] as const
+  static $columns = ['createdAt', 'createdByUserId', 'description', 'family', 'id', 'isActive', 'name', 'organisationId', 'passCriteria', 'position', 'sourceKey', 'sourceType', 'sourceVersion', 'updatedAt'] as const
   $columns = SkillBankSkillSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -800,17 +779,38 @@ export class SkillBankSkillSchema extends BaseModel {
   @column()
   declare name: string
   @column()
+  declare organisationId: number | null
+  @column()
   declare passCriteria: string | null
   @column()
   declare position: number
-  @column()
-  declare schoolId: number | null
   @column()
   declare sourceKey: string | null
   @column()
   declare sourceType: string
   @column()
   declare sourceVersion: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class StageInstructorSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'invitationId', 'levelStageId', 'membershipId', 'role', 'schoolId', 'updatedAt'] as const
+  $columns = StageInstructorSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare invitationId: number | null
+  @column()
+  declare levelStageId: number
+  @column()
+  declare membershipId: number | null
+  @column()
+  declare role: number
+  @column()
+  declare schoolId: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
