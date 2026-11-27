@@ -1,43 +1,36 @@
 import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
-import {
-  Anchor,
-  Badge,
-  Button,
-  Card,
-  Group,
-  Modal,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-  Title,
-  UnstyledButton,
-} from '@mantine/core'
-import {
-  IconAlertTriangle,
-  IconChevronRight,
-  IconClock,
-  IconFlag,
-  IconLayersSubtract,
-  IconListDetails,
-  IconPencil,
-  IconPlayerPlay,
-  IconPlus,
-  IconSchool,
-  IconTrash,
-} from '@tabler/icons-react'
+import { Badge, Button, Group, Modal, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
-import StatCard from '~/components/stat_card'
+import FactStrip from '~/components/curriculum/fact_strip'
+import ProgressionLadder from '~/components/curriculum/progression_ladder'
+import {
+  classes,
+  curriculumIcon,
+  formatHours,
+  IconTile,
+  Panel,
+  PathIcon,
+  paths,
+  plural,
+  SmallLabel,
+  textAction,
+  ui,
+} from '~/components/curriculum/curriculum_ui'
 
 type PageProps = InertiaProps<{
   tree: CurriculumTreeNode[]
-  curriculum: { id: number; name: string; description: string | null; status: string }
+  curriculum: {
+    id: number
+    ordinal: number
+    name: string
+    description: string | null
+    status: string
+  }
   warnings: {
     placementId: number
     code: string
@@ -47,37 +40,6 @@ type PageProps = InertiaProps<{
   }[]
   stats: { stages: number; classes: number; lessons: number; totalMinutes: number }
 }>
-
-function formatMinutes(total: number) {
-  if (total < 60) {
-    return `${total} min`
-  }
-  const hours = Math.floor(total / 60)
-  const minutes = total % 60
-  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`
-}
-
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
-}
-
-function LadderEnd({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
-  return (
-    <Card withBorder radius="md" padding="md">
-      <Group gap="sm" wrap="nowrap" align="flex-start">
-        {icon}
-        <div>
-          <Text fw={800} size="sm">
-            {title}
-          </Text>
-          <Text size="sm" c="dimmed">
-            {text}
-          </Text>
-        </div>
-      </Group>
-    </Card>
-  )
-}
 
 function warningText(warning: PageProps['warnings'][number]) {
   const who = `${warning.code} ${warning.className}`
@@ -102,27 +64,55 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
     <CurriculumShell
       tree={tree}
       selected={{ curriculumId: curriculum.id }}
-      breadcrumbs={[
-        { label: 'Curriculum', href: urlFor('curricula.index') },
-        { label: curriculum.name },
-      ]}
+      breadcrumbs={[{ label: curriculum.name }]}
     >
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <div>
-            <Group gap="sm">
-              <Title order={1}>{curriculum.name}</Title>
-              <Badge variant="light" color={curriculum.status === 'published' ? 'green' : 'gray'}>
-                {curriculum.status === 'published' ? 'Published' : 'Draft'}
+      <Panel>
+        <div
+          style={{
+            padding: '20px 22px 16px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 15,
+            flexWrap: 'wrap',
+          }}
+        >
+          <IconTile size={46} radius={13} bg={ui.tile} fg="#5c6b82">
+            <PathIcon
+              d={curriculumIcon(Math.max(curriculum.ordinal - 1, 0))}
+              size={22}
+              strokeWidth={1.9}
+            />
+          </IconTile>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <Group gap={8}>
+              <SmallLabel>{`Curriculum ${curriculum.ordinal}`}</SmallLabel>
+              <Badge size="xs" variant="light" color={published ? 'green' : 'gray'}>
+                {published ? 'Published' : 'Draft'}
               </Badge>
             </Group>
-            {curriculum.description && (
-              <Text c="dimmed" size="sm" mt={4}>
-                {curriculum.description}
-              </Text>
-            )}
+            <h2
+              style={{
+                margin: '3px 0 0',
+                fontSize: 22,
+                fontWeight: 800,
+                letterSpacing: '-0.022em',
+                lineHeight: 1.3,
+              }}
+            >
+              {curriculum.name}
+            </h2>
+            <Text
+              mt={2}
+              style={{
+                fontSize: 13.5,
+                lineHeight: 1.45,
+                color: curriculum.description ? ui.muted : ui.faint,
+              }}
+            >
+              {curriculum.description ?? 'What this curriculum sets out to achieve'}
+            </Text>
           </div>
-          <Group gap="xs" wrap="nowrap" align="flex-start">
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'flex-start', gap: 4 }}>
             <Form route="curricula.update" routeParams={{ id: curriculum.id }}>
               {({ processing }) => (
                 <Stack gap={4} align="flex-end">
@@ -130,172 +120,118 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
                   <input type="hidden" name="status" value={published ? 'draft' : 'published'} />
                   <Button
                     type="submit"
+                    size="xs"
+                    radius="md"
+                    variant={published ? 'default' : 'filled'}
                     loading={processing}
                     disabled={!published && warnings.length > 0}
                   >
                     {published ? 'Unpublish' : 'Publish'}
                   </Button>
                   {!published && warnings.length > 0 && (
-                    <Text size="xs" c="dimmed">
+                    <span style={{ fontSize: 11.5, color: ui.faint }}>
                       {`Resolve ${plural(warnings.length, 'warning', 'warnings')} to publish.`}
-                    </Text>
+                    </span>
                   )}
                 </Stack>
               )}
             </Form>
-            <Button
-              variant="default"
-              leftSection={<IconPencil size={16} />}
+            <button
+              type="button"
+              className={classes.row}
+              style={textAction}
               onClick={() => setEditing(true)}
             >
               Edit details
-            </Button>
-            <Button
-              variant="light"
-              color="red"
-              leftSection={<IconTrash size={16} />}
+            </button>
+            <button
+              type="button"
+              className={classes.danger}
+              style={textAction}
               onClick={() => setDeleting(true)}
             >
               Delete
-            </Button>
+            </button>
+          </div>
+        </div>
+        <FactStrip
+          facts={[
+            {
+              label: 'Stages',
+              value: stats.stages,
+              icon: paths.stat.stages,
+              testId: 'stat-stages',
+            },
+            {
+              label: 'Classes',
+              value: stats.classes,
+              icon: paths.stat.classes,
+              testId: 'stat-classes',
+            },
+            {
+              label: 'Lessons',
+              value: stats.lessons,
+              icon: paths.stat.lessons,
+              testId: 'stat-lessons',
+            },
+            {
+              label: 'Time',
+              value: formatHours(stats.totalMinutes),
+              icon: paths.stat.time,
+              testId: 'stat-total-time',
+            },
+          ]}
+        />
+      </Panel>
+
+      {warnings.length > 0 && (
+        <Panel
+          testId="warnings"
+          style={{
+            marginTop: 14,
+            padding: '14px 20px',
+            background: '#fffbeb',
+            borderColor: '#fde68a',
+          }}
+        >
+          <Group gap={8} mb={6}>
+            <IconAlertTriangle size={15} color="#b45309" aria-hidden="true" />
+            <SmallLabel color="#92400e" size={10}>{`Warnings · ${warnings.length}`}</SmallLabel>
           </Group>
-        </Group>
-
-        <SimpleGrid cols={{ base: 2, sm: 4 }}>
-          <StatCard
-            label="Stages"
-            value={stats.stages}
-            icon={<IconLayersSubtract size={20} stroke={1.6} />}
-          />
-          <StatCard
-            label="Classes"
-            value={stats.classes}
-            icon={<IconSchool size={20} stroke={1.6} />}
-          />
-          <div data-testid="stat-lessons">
-            <StatCard
-              label="Lessons"
-              value={stats.lessons}
-              icon={<IconListDetails size={20} stroke={1.6} />}
-            />
-          </div>
-          <div data-testid="stat-total-time">
-            <StatCard
-              label="Total time"
-              value={formatMinutes(stats.totalMinutes)}
-              icon={<IconClock size={20} stroke={1.6} />}
-            />
-          </div>
-        </SimpleGrid>
-
-        {warnings.length > 0 && (
-          <Paper withBorder radius="md" p="lg" data-testid="warnings">
-            <Stack gap="xs">
-              <Group gap="xs">
-                <IconAlertTriangle size={18} color="var(--mantine-color-yellow-7)" />
-                <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-                  {`Warnings · ${warnings.length}`}
-                </Text>
-              </Group>
-              {warnings.map((warning) => (
-                <Anchor
-                  key={`${warning.placementId}-${warning.reason}-${warning.prerequisiteName}`}
-                  component={Link}
-                  size="sm"
-                  href={urlFor('curriculum_placements.show', { id: warning.placementId })}
-                >
-                  {warningText(warning)}
-                </Anchor>
-              ))}
-            </Stack>
-          </Paper>
-        )}
-
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="md">
-            <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-              Progression
-            </Text>
-            <LadderEnd
-              icon={<IconPlayerPlay size={20} stroke={1.8} />}
-              title="Entry"
-              text="New learners start at stage 1"
-            />
-            {stages.map((stage) => (
-              <Card key={stage.id} withBorder radius="md" padding="md">
-                <Stack gap="xs">
-                  <UnstyledButton
-                    component={Link}
-                    href={urlFor('curriculum_stages.show', { id: stage.id })}
-                  >
-                    <Group justify="space-between" wrap="nowrap">
-                      <Group gap="md" wrap="nowrap">
-                        <Text size="xs" fw={800} c="blue" style={{ letterSpacing: 1.4 }}>
-                          STAGE {stage.num}
-                        </Text>
-                        <Text fw={700}>{stage.name}</Text>
-                      </Group>
-                      <Group gap="xs" wrap="nowrap">
-                        <Text size="sm" c="dimmed">
-                          {stage.classCount === 0
-                            ? 'No classes yet'
-                            : `${stage.classCount} ${stage.classCount === 1 ? 'class' : 'classes'}`}
-                        </Text>
-                        <IconChevronRight size={16} />
-                      </Group>
-                    </Group>
-                  </UnstyledButton>
-                  {stage.classes.map((entry) => (
-                    <UnstyledButton
-                      key={entry.placementId}
-                      component={Link}
-                      href={urlFor('curriculum_placements.show', { id: entry.placementId })}
-                      px="sm"
-                      py={6}
-                      style={{
-                        borderRadius: 'var(--mantine-radius-md)',
-                        border: '1px solid var(--mantine-color-gray-3)',
-                      }}
-                    >
-                      <Group justify="space-between" wrap="nowrap">
-                        <Text size="sm" fw={600}>
-                          <Text span c="blue" fw={800}>
-                            {entry.code}
-                          </Text>{' '}
-                          {entry.name}
-                        </Text>
-                        {warned.has(entry.placementId) && (
-                          <IconAlertTriangle
-                            size={16}
-                            aria-label="Needs attention"
-                            color="var(--mantine-color-yellow-7)"
-                          />
-                        )}
-                        <Text size="xs" c="dimmed">
-                          {plural(entry.lessonCount, 'lesson', 'lessons')}
-                        </Text>
-                      </Group>
-                    </UnstyledButton>
-                  ))}
-                </Stack>
-              </Card>
+          <Stack gap={4}>
+            {warnings.map((warning) => (
+              <Link
+                key={`${warning.placementId}-${warning.reason}-${warning.prerequisiteName}`}
+                href={urlFor('curriculum_placements.show', { id: warning.placementId })}
+                className={classes.link}
+                style={{ fontSize: 13, fontWeight: 600, color: '#92400e', textDecoration: 'none' }}
+              >
+                {warningText(warning)}
+              </Link>
             ))}
-            <Button
-              variant="light"
-              leftSection={<IconPlus size={16} />}
-              w="fit-content"
-              onClick={() => setAdding(true)}
-            >
-              Add stage {stats.stages + 1}
-            </Button>
-            <LadderEnd
-              icon={<IconFlag size={20} stroke={1.8} />}
-              title="Complete"
-              text="Learners who clear the final class finish this curriculum"
-            />
           </Stack>
-        </Paper>
-      </Stack>
+        </Panel>
+      )}
+
+      <div
+        style={{
+          marginTop: 22,
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <SmallLabel size={11} color={ui.label}>
+          Progression
+        </SmallLabel>
+        <span style={{ fontSize: 12.5, color: ui.faint }}>
+          Learners work down through each stage, and each class within it, in order
+        </span>
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <ProgressionLadder stages={stages} warned={warned} onAddStage={() => setAdding(true)} />
+      </div>
 
       <Modal opened={editing} onClose={() => setEditing(false)} title="Edit curriculum" centered>
         <Form

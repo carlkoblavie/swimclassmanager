@@ -12,6 +12,8 @@ export type CurriculumTreeNode = {
     num: number
     name: string
     classCount: number
+    /** Lessons over every class placed in this stage. */
+    lessonCount: number
     classes: { placementId: number; code: string; name: string; lessonCount: number }[]
   }[]
 }
@@ -126,18 +128,22 @@ export default class CurriculumOutlineService {
       )
 
     return curricula.map((curriculum) => {
-      const stages = curriculum.stages.map((stage) => ({
-        id: stage.id,
-        num: stage.position,
-        name: stage.name,
-        classCount: stage.placements.length,
-        classes: stage.placements.map((placement) => ({
+      const stages = curriculum.stages.map((stage) => {
+        const classes = stage.placements.map((placement) => ({
           placementId: placement.id,
           code: this.codeFor(placement),
           name: placement.curriculumClass.name,
           lessonCount: Number(placement.curriculumClass.$extras.lessons_count ?? 0),
-        })),
-      }))
+        }))
+        return {
+          id: stage.id,
+          num: stage.position,
+          name: stage.name,
+          classCount: classes.length,
+          lessonCount: classes.reduce((sum, entry) => sum + entry.lessonCount, 0),
+          classes,
+        }
+      })
 
       return {
         id: curriculum.id,

@@ -1,0 +1,52 @@
+/* Hover and focus states for the curriculum views (inline styles cannot express them). */
+
+.row {
+  transition: background-color 120ms ease;
+}
+.row:hover {
+  background-color: #f5f8fc;
+}
+
+.card {
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.card:hover {
+  border-color: #b9d4f1 !important;
+  box-shadow: 0 4px 14px rgba(16, 32, 56, 0.05);
+}
+
+.dashed:hover {
+  border-color: #0b6fd0 !important;
+  background-color: #fff;
+}
+
+.link:hover {
+  color: #08549e !important;
+  text-decoration: underline;
+}
+
+.danger:hover {
+  color: #991b1b !important;
+  background-color: #fff7f7 !important;
+}
+
+.row:focus-visible,
+.card:focus-visible,
+.dashed:focus-visible,
+.link:focus-visible {
+  outline: 2px solid #0b6fd0;
+  outline-offset: 2px;
+}
+
+.chipInput::placeholder,
+.quietInput::placeholder {
+  color: #627087;
+}
+
+.number::-webkit-inner-spin-button,
+.number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

@@ -1,30 +1,17 @@
-import { useState } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
 import {
-  ActionIcon,
-  Anchor,
   Button,
-  Card,
   Group,
   Modal,
   NumberInput,
-  Paper,
-  SimpleGrid,
   Stack,
   Text,
   Textarea,
   TextInput,
-  Title,
+  VisuallyHidden,
 } from '@mantine/core'
-import {
-  IconChevronLeft,
-  IconChevronRight,
-  IconPencil,
-  IconPlus,
-  IconTrash,
-  IconX,
-} from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import ClassLessons, {
@@ -32,6 +19,20 @@ import ClassLessons, {
   type Lesson,
 } from '~/components/curriculum/class_lessons'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
+import FactStrip from '~/components/curriculum/fact_strip'
+import { stageAccent } from '~/components/curriculum/stage_accent'
+import {
+  addAction,
+  classes,
+  IconTile,
+  Panel,
+  PathIcon,
+  paths,
+  plural,
+  SmallLabel,
+  textAction,
+  ui,
+} from '~/components/curriculum/curriculum_ui'
 
 type SkillOption = { id: number; name: string; family: string }
 
@@ -61,27 +62,99 @@ type PageProps = InertiaProps<{
   usedIn: { curriculumId: number; curriculumName: string; placementId: number; code: string }[]
 }>
 
-function SectionLabel({ children }: { children: string }) {
+const section: CSSProperties = { padding: '16px 20px', borderTop: `1px solid ${ui.divider}` }
+
+const iconButton: CSSProperties = {
+  flex: 'none',
+  display: 'flex',
+  padding: 6,
+  borderRadius: 7,
+  border: 0,
+  background: 'transparent',
+  color: '#8592a6',
+  cursor: 'pointer',
+}
+
+const quietInput: CSSProperties = {
+  font: 'inherit',
+  flex: 1,
+  minWidth: 0,
+  border: '1px dashed #cdd8e6',
+  borderRadius: 8,
+  padding: '6px 10px',
+  fontSize: 13,
+  background: '#fff',
+  color: ui.ink,
+  outline: 'none',
+}
+
+function SectionHead({ icon, label, count }: { icon: string; label: string; count?: string }) {
   return (
-    <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-      {children}
-    </Text>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+      <PathIcon d={icon} size={13} strokeWidth={2.2} color="#6b7a90" />
+      <SmallLabel size={10} color={ui.muted}>
+        {label}
+      </SmallLabel>
+      {count && <span style={{ marginLeft: 'auto', fontSize: 12, color: ui.faint }}>{count}</span>}
+    </div>
   )
 }
 
-function FactTile({ label, value, note }: { label: string; value: string; note?: string }) {
+/** Search results shown under a search box, each a button that adds the match. */
+function MatchList({ children }: { children: ReactNode }) {
   return (
-    <Card withBorder radius="md" padding="md">
-      <SectionLabel>{label}</SectionLabel>
-      <Text fz={24} fw={700} lh={1.3}>
-        {value}
-      </Text>
-      {note && (
-        <Text size="xs" c="dimmed">
-          {note}
-        </Text>
-      )}
-    </Card>
+    <div
+      style={{
+        marginTop: 8,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        border: `1px solid ${ui.border}`,
+        borderRadius: 10,
+        padding: 6,
+        background: '#fff',
+        boxShadow: '0 4px 14px rgba(16,32,56,0.06)',
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+function MatchButton({
+  label,
+  ariaLabel,
+  processing,
+}: {
+  label: string
+  ariaLabel: string
+  processing: boolean
+}) {
+  return (
+    <button
+      type="submit"
+      aria-label={ariaLabel}
+      disabled={processing}
+      className={classes.row}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        width: '100%',
+        border: 0,
+        background: 'transparent',
+        borderRadius: 7,
+        padding: '7px 9px',
+        fontSize: 13,
+        color: ui.ink,
+        textAlign: 'left',
+        cursor: 'pointer',
+      }}
+    >
+      {label}
+      <PathIcon d={paths.plus} size={12} strokeWidth={2.6} color={ui.link} />
+    </button>
   )
 }
 
@@ -89,36 +162,123 @@ function NeighbourLink({
   neighbour,
   direction,
 }: {
-  neighbour: NonNullable<Neighbour>
+  neighbour: Neighbour
   direction: 'previous' | 'next'
 }) {
+  const isNext = direction === 'next'
+  const box: CSSProperties = {
+    background: '#fff',
+    border: `1px solid ${ui.border}`,
+    borderRadius: 13,
+    padding: '12px 16px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: isNext ? 'flex-end' : 'flex-start',
+    gap: 11,
+    textAlign: isNext ? 'right' : 'left',
+    textDecoration: 'none',
+    color: ui.ink,
+    minWidth: 0,
+  }
+
+  if (!neighbour) {
+    return (
+      <div style={{ ...box, opacity: 0.6, fontSize: 13, color: ui.faint }}>
+        {isNext ? 'End of curriculum' : 'Start of curriculum'}
+      </div>
+    )
+  }
+
+  const chevron = (
+    <PathIcon
+      d={isNext ? paths.chevronRight : paths.chevronLeft}
+      size={15}
+      strokeWidth={2.4}
+      color="#8592a6"
+    />
+  )
   return (
-    <Card
-      component={Link}
+    <Link
       href={urlFor('curriculum_placements.show', { id: neighbour.placementId })}
-      withBorder
-      radius="md"
-      padding="sm"
-      style={{ flex: 1 }}
+      className={classes.card}
+      style={box}
     >
-      <Group
-        gap="xs"
-        wrap="nowrap"
-        justify={direction === 'next' ? 'flex-end' : 'flex-start'}
-        ta={direction === 'next' ? 'right' : 'left'}
-      >
-        {direction === 'previous' && <IconChevronLeft size={16} />}
-        <div>
-          <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-            {direction === 'previous' ? 'Previous' : 'Next'}
-          </Text>
-          <Text size="sm" fw={700}>
-            {neighbour.code} {neighbour.name}
-          </Text>
+      {!isNext && chevron}
+      <div style={{ minWidth: 0 }}>
+        <SmallLabel size={10} style={{ letterSpacing: '0.13em' }}>
+          {isNext ? 'Next' : 'Previous'}
+        </SmallLabel>
+        <div
+          style={{
+            fontSize: 13.5,
+            fontWeight: 700,
+            marginTop: 2,
+            lineHeight: 1.35,
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {`${neighbour.code} ${neighbour.name}`}
         </div>
-        {direction === 'next' && <IconChevronRight size={16} />}
-      </Group>
-    </Card>
+      </div>
+      {isNext && chevron}
+    </Link>
+  )
+}
+
+/** The editable minutes pill: saves the class duration on Enter or when it loses focus. */
+function DurationPill({ classId, minutes }: { classId: number; minutes: number }) {
+  return (
+    <Form key={minutes} route="curriculum_classes.update" routeParams={{ id: classId }}>
+      {({ processing }) => (
+        <label
+          style={{
+            flex: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            border: '1px solid #e2e8f0',
+            borderRadius: 9,
+            padding: '0 10px',
+            background: '#fff',
+            opacity: processing ? 0.6 : 1,
+          }}
+        >
+          <PathIcon d={paths.clock} size={13} strokeWidth={2.2} color="#8592a6" />
+          <input
+            name="durationMinutes"
+            type="number"
+            min={1}
+            max={600}
+            required
+            defaultValue={minutes}
+            aria-label="Duration in minutes"
+            className={classes.number}
+            onBlur={(event) => {
+              const input = event.currentTarget
+              if (input.value !== String(minutes) && input.checkValidity()) {
+                input.form?.requestSubmit()
+              }
+            }}
+            style={{
+              width: 34,
+              border: 0,
+              outline: 'none',
+              padding: '8px 0',
+              fontSize: 13.5,
+              fontWeight: 700,
+              textAlign: 'right',
+              background: 'transparent',
+              color: ui.ink,
+              MozAppearance: 'textfield',
+            }}
+          />
+          <span style={{ fontSize: 12, color: ui.faint }}>min</span>
+        </label>
+      )}
+    </Form>
   )
 }
 
@@ -139,6 +299,7 @@ export default function CurriculumClassPage({
   prerequisiteOptions,
   usedIn,
 }: PageProps) {
+  const accent = stageAccent(stage.num)
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [editingGoalId, setEditingGoalId] = useState<number | null>(null)
@@ -157,13 +318,13 @@ export default function CurriculumClassPage({
         .slice(0, 8)
     : []
   const title = `${placement.code} ${curriculumClass.name}`
+  const minutes = curriculumClass.durationMinutes
 
   return (
     <CurriculumShell
       tree={tree}
       selected={{ curriculumId: curriculum.id, stageId: stage.id, placementId: placement.id }}
       breadcrumbs={[
-        { label: 'Curriculum', href: urlFor('curricula.index') },
         { label: curriculum.name, href: urlFor('curricula.show', { id: curriculum.id }) },
         {
           label: `Stage ${stage.num} · ${stage.name}`,
@@ -172,323 +333,454 @@ export default function CurriculumClassPage({
         { label: title },
       ]}
     >
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <div>
-            <Text size="xs" tt="uppercase" fw={800} c="blue" style={{ letterSpacing: 1.4 }}>
-              Class
-            </Text>
-            <Title order={1}>{title}</Title>
-            <Text c="dimmed">{curriculumClass.durationMinutes} min</Text>
+      <Panel>
+        <div
+          style={{
+            padding: '18px 20px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <IconTile size={46} radius={12} bg={accent.tint} fg={accent.text} fontSize={15} hidden>
+            {placement.code}
+          </IconTile>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <SmallLabel>{`Class ${placement.code} · Stage ${stage.num} ${stage.name}`}</SmallLabel>
+            <h2
+              style={{
+                margin: '2px 0 0',
+                fontSize: 21,
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+                lineHeight: 1.3,
+                textWrap: 'pretty',
+              }}
+            >
+              <VisuallyHidden>{`${placement.code} `}</VisuallyHidden>
+              {curriculumClass.name}
+            </h2>
           </div>
-          <Group gap="xs" wrap="nowrap">
-            <Button
-              variant="default"
-              leftSection={<IconPencil size={16} />}
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+            <DurationPill classId={curriculumClass.id} minutes={minutes} />
+            <button
+              type="button"
+              className={classes.row}
+              style={{ ...textAction, marginLeft: 6 }}
               onClick={() => setEditing(true)}
             >
               Edit details
-            </Button>
-            <Button
-              variant="light"
-              color="red"
-              leftSection={<IconTrash size={16} />}
+            </button>
+            <button
+              type="button"
+              aria-label="Remove from stage"
+              className={classes.danger}
+              style={textAction}
               onClick={() => setRemoving(true)}
             >
-              Remove from stage
-            </Button>
-          </Group>
-        </Group>
+              Remove
+            </button>
+          </div>
+        </div>
 
-        <SimpleGrid cols={{ base: 1, sm: 4 }}>
-          <FactTile label="Duration" value={`${curriculumClass.durationMinutes} min`} />
-          <FactTile
-            label="Lessons"
-            value={lessons.length === 1 ? '1 lesson' : `${lessons.length} lessons`}
-            note={`${curriculumClass.lessonMinutes} min total`}
-          />
-          <FactTile label="Goals" value={String(goals.length)} />
-          <FactTile label="Skills" value={String(skills.length)} />
-        </SimpleGrid>
-
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="xs">
-            <SectionLabel>Main objective</SectionLabel>
-            <Text size="sm" c={curriculumClass.mainObjective ? undefined : 'dimmed'}>
-              {curriculumClass.mainObjective ?? 'Nothing written yet'}
-            </Text>
-          </Stack>
-        </Paper>
-
-        <ClassLessons
-          classId={curriculumClass.id}
-          lessons={lessons}
-          activityOptions={activityOptions}
+        <FactStrip
+          minWidth={150}
+          facts={[
+            { label: 'Duration', value: `${minutes} min`, note: 'per lesson' },
+            {
+              label: 'Lessons',
+              value: String(lessons.length),
+              note:
+                lessons.length === 0
+                  ? 'No lessons yet'
+                  : `${lessons.length} × ${minutes} min = ${curriculumClass.lessonMinutes} min`,
+            },
+            { label: 'Skills', value: String(skills.length), note: 'skills covered' },
+          ]}
         />
 
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="sm">
-            <SectionLabel>{`Assessment goals · ${goals.length}`}</SectionLabel>
-            {goals.length === 0 && (
-              <Text size="sm" c="dimmed">
-                No goals yet
-              </Text>
-            )}
-            {goals.map((goal, index) =>
-              editingGoalId === goal.id ? (
-                <Form
-                  key={goal.id}
-                  route="curriculum_class_goals.update"
-                  routeParams={{ id: goal.id }}
-                  onSuccess={() => setEditingGoalId(null)}
+        <div style={{ ...section, paddingBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <PathIcon d={paths.target} size={13} strokeWidth={2.2} color={ui.muted} />
+            <SmallLabel size={10} color={ui.muted}>
+              Main objective
+            </SmallLabel>
+          </div>
+          <p
+            style={{
+              margin: '8px 0 0',
+              fontSize: 17,
+              fontWeight: curriculumClass.mainObjective ? 800 : 500,
+              letterSpacing: '-0.015em',
+              lineHeight: 1.35,
+              color: curriculumClass.mainObjective ? ui.ink : ui.faint,
+            }}
+          >
+            {curriculumClass.mainObjective ?? 'Nothing written yet'}
+          </p>
+        </div>
+
+        <div style={{ ...section, padding: '12px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <SmallLabel size={10} color={ui.muted}>
+              Entry
+            </SmallLabel>
+            <div
+              data-testid="prerequisites"
+              style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
+            >
+              {prerequisites.length === 0 && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{ width: 8, height: 8, borderRadius: '50%', background: '#e3b36a' }}
+                  />
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: '#8a5a14' }}>
+                    No pre-requisite
+                  </span>
+                </span>
+              )}
+              {prerequisites.map((entry) => (
+                <span
+                  key={entry.id}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
                 >
-                  {({ processing, errors }) => (
-                    <Group gap="xs" align="flex-end" wrap="nowrap">
-                      <TextInput
-                        name="text"
-                        label="Goal text"
-                        defaultValue={goal.text}
-                        required
-                        error={errors.text}
-                        style={{ flex: 1 }}
+                  <span
+                    aria-hidden="true"
+                    style={{ width: 8, height: 8, borderRadius: '50%', background: '#9db7d6' }}
+                  />
+                  {entry.placementId ? (
+                    <Link
+                      href={urlFor('curriculum_placements.show', { id: entry.placementId })}
+                      className={classes.link}
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        color: '#3d6ea5',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      {`Completes ${entry.code} ${entry.name}`}
+                    </Link>
+                  ) : (
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: ui.body }}>
+                      {`Completes ${entry.name} `}
+                      <span style={{ fontSize: 12, fontWeight: 500, color: ui.faint }}>
+                        (not in this curriculum)
+                      </span>
+                    </span>
+                  )}
+                  <Form
+                    route="curriculum_class_prerequisites.destroy"
+                    routeParams={{ classId: curriculumClass.id, id: entry.id }}
+                  >
+                    <button
+                      type="submit"
+                      aria-label={`Remove pre-requisite ${entry.name}`}
+                      className={classes.danger}
+                      style={{ ...iconButton, padding: 4 }}
+                    >
+                      <PathIcon d={paths.close} size={10} strokeWidth={2.6} />
+                    </button>
+                  </Form>
+                </span>
+              ))}
+            </div>
+            <input
+              aria-label="Search classes"
+              placeholder="+ Add pre-requisite"
+              value={prerequisiteQuery}
+              onChange={(event) => setPrerequisiteQuery(event.currentTarget.value)}
+              className={classes.chipInput}
+              style={{
+                ...quietInput,
+                flex: 'none',
+                width: 180,
+                borderRadius: 20,
+                padding: '5px 12px',
+              }}
+            />
+          </div>
+          {prerequisiteQuery.trim() && (
+            <MatchList>
+              {prerequisiteMatches.length === 0 && (
+                <span style={{ fontSize: 13, color: ui.faint, padding: '6px 9px' }}>
+                  No matching classes
+                </span>
+              )}
+              {prerequisiteMatches.map((option) => (
+                <Form
+                  key={option.id}
+                  route="curriculum_class_prerequisites.store"
+                  routeParams={{ classId: curriculumClass.id }}
+                  onSuccess={() => setPrerequisiteQuery('')}
+                >
+                  {({ processing }) => (
+                    <>
+                      <input type="hidden" name="prerequisiteClassId" value={option.id} />
+                      <MatchButton
+                        label={option.name}
+                        ariaLabel={`Add pre-requisite ${option.name}`}
+                        processing={processing}
                       />
-                      <Button type="submit" loading={processing}>
-                        Save goal
-                      </Button>
-                      <Button variant="default" onClick={() => setEditingGoalId(null)}>
-                        Cancel
-                      </Button>
-                    </Group>
+                    </>
                   )}
                 </Form>
-              ) : (
-                <Group key={goal.id} justify="space-between" wrap="nowrap">
-                  <Text size="sm">
-                    <Text span c="dimmed">
-                      {index + 1}.
-                    </Text>{' '}
-                    {goal.text}
-                  </Text>
-                  <Group gap={4} wrap="nowrap">
-                    <ActionIcon
-                      variant="subtle"
-                      color="gray"
+              ))}
+            </MatchList>
+          )}
+        </div>
+
+        <div
+          style={{
+            ...section,
+            padding: '10px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <SmallLabel size={10} color={ui.muted}>
+            Used in
+          </SmallLabel>
+          {usedIn.map((usage) => (
+            <Link
+              key={usage.placementId}
+              href={urlFor('curriculum_placements.show', { id: usage.placementId })}
+              className={classes.link}
+              style={{ fontSize: 13, fontWeight: 600, color: ui.link, textDecoration: 'none' }}
+            >
+              {`${usage.curriculumName} · ${usage.code}`}
+            </Link>
+          ))}
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
+            borderTop: `1px solid ${ui.divider}`,
+          }}
+        >
+          <div
+            style={{ padding: '16px 20px', borderRight: `1px solid ${ui.divider}`, minWidth: 0 }}
+          >
+            <SectionHead
+              icon={paths.goals}
+              label="Assessment goals"
+              count={plural(goals.length, 'goal', 'goals')}
+            />
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {goals.length === 0 && (
+                <span style={{ fontSize: 13, color: ui.faint }}>No goals yet</span>
+              )}
+              {goals.map((goal, index) =>
+                editingGoalId === goal.id ? (
+                  <Form
+                    key={goal.id}
+                    route="curriculum_class_goals.update"
+                    routeParams={{ id: goal.id }}
+                    onSuccess={() => setEditingGoalId(null)}
+                  >
+                    {({ processing, errors }) => (
+                      <Group gap="xs" align="flex-end" wrap="nowrap">
+                        <TextInput
+                          name="text"
+                          label="Goal text"
+                          size="xs"
+                          defaultValue={goal.text}
+                          required
+                          error={errors.text}
+                          style={{ flex: 1 }}
+                        />
+                        <Button type="submit" size="xs" loading={processing}>
+                          Save goal
+                        </Button>
+                        <Button size="xs" variant="default" onClick={() => setEditingGoalId(null)}>
+                          Cancel
+                        </Button>
+                      </Group>
+                    )}
+                  </Form>
+                ) : (
+                  <div key={goal.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <IconTile size={26} radius={8} bg="#f1f5fa" fg={ui.label} fontSize={12}>
+                      {index + 1}
+                    </IconTile>
+                    <span
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: '4px 0',
+                        fontSize: 13.5,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {goal.text}
+                    </span>
+                    <button
+                      type="button"
                       aria-label={`Edit goal ${index + 1}`}
+                      className={classes.row}
+                      style={iconButton}
                       onClick={() => setEditingGoalId(goal.id)}
                     >
-                      <IconPencil size={16} />
-                    </ActionIcon>
+                      <PathIcon
+                        d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"
+                        size={12}
+                        strokeWidth={2.2}
+                      />
+                    </button>
                     <Form route="curriculum_class_goals.destroy" routeParams={{ id: goal.id }}>
-                      <ActionIcon
+                      <button
                         type="submit"
-                        variant="subtle"
-                        color="red"
                         aria-label={`Delete goal ${index + 1}`}
+                        className={classes.danger}
+                        style={iconButton}
                       >
-                        <IconTrash size={16} />
-                      </ActionIcon>
+                        <PathIcon d={paths.close} size={11} strokeWidth={2.4} />
+                      </button>
                     </Form>
-                  </Group>
-                </Group>
-              )
-            )}
+                  </div>
+                )
+              )}
+            </div>
             <Form
               route="curriculum_class_goals.store"
               routeParams={{ classId: curriculumClass.id }}
               resetOnSuccess
             >
               {({ processing, errors }) => (
-                <Group gap="xs" align="flex-end" wrap="nowrap">
-                  <TextInput
-                    name="text"
-                    label="New goal"
-                    placeholder="What the learner should show"
-                    error={errors.text}
-                    style={{ flex: 1 }}
-                  />
-                  <Button type="submit" loading={processing} leftSection={<IconPlus size={16} />}>
-                    Add goal
-                  </Button>
-                </Group>
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      name="text"
+                      aria-label="New goal"
+                      placeholder="To be able to…"
+                      className={classes.quietInput}
+                      style={quietInput}
+                    />
+                    <button
+                      type="submit"
+                      disabled={processing}
+                      className={classes.row}
+                      style={addAction}
+                    >
+                      <PathIcon d={paths.plus} size={12} strokeWidth={2.6} />
+                      Add goal
+                    </button>
+                  </div>
+                  {errors.text && (
+                    <span style={{ fontSize: 12, color: '#c92a2a' }}>{errors.text}</span>
+                  )}
+                </div>
               )}
             </Form>
-          </Stack>
-        </Paper>
+          </div>
 
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="sm">
-            <SectionLabel>{`Skills covered · ${skills.length}`}</SectionLabel>
-            <div data-testid="covered-skills">
-              <Stack gap="xs">
-                {skills.length === 0 && (
-                  <Text size="sm" c="dimmed">
-                    No skills yet
-                  </Text>
-                )}
+          <div style={{ padding: '16px 20px', minWidth: 0 }}>
+            <SectionHead
+              icon={paths.star}
+              label="Skills covered"
+              count={`${skills.length} total`}
+            />
+            <div style={{ marginTop: 11, display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+              <div data-testid="covered-skills" style={{ display: 'contents' }}>
                 {skills.map((skill) => (
-                  <Group key={skill.id} justify="space-between" wrap="nowrap">
-                    <Text size="sm">{skill.name}</Text>
+                  <span
+                    key={skill.id}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      border: '1px solid #e2e8f0',
+                      background: ui.strip,
+                      borderRadius: 20,
+                      padding: '4px 5px 4px 12px',
+                      fontSize: 13,
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{ width: 5, height: 5, borderRadius: '50%', background: '#9db7d6' }}
+                    />
+                    <span>{skill.name}</span>
                     <Form
                       route="curriculum_class_skills.destroy"
                       routeParams={{ classId: curriculumClass.id, id: skill.id }}
                     >
-                      <ActionIcon
+                      <button
                         type="submit"
-                        variant="subtle"
-                        color="gray"
                         aria-label={`Remove ${skill.name}`}
+                        className={classes.danger}
+                        style={{ ...iconButton, padding: 4, borderRadius: '50%' }}
                       >
-                        <IconX size={16} />
-                      </ActionIcon>
+                        <PathIcon d={paths.close} size={10} strokeWidth={2.6} />
+                      </button>
                     </Form>
-                  </Group>
+                  </span>
                 ))}
-              </Stack>
+              </div>
+              <input
+                aria-label="Search skills"
+                placeholder="+ Add skill"
+                value={skillQuery}
+                onChange={(event) => setSkillQuery(event.currentTarget.value)}
+                className={classes.chipInput}
+                style={{
+                  ...quietInput,
+                  flex: 'none',
+                  width: 140,
+                  borderRadius: 20,
+                  padding: '6px 12px',
+                }}
+              />
             </div>
-            <TextInput
-              label="Search skills"
-              placeholder="Search the skill bank"
-              value={skillQuery}
-              onChange={(event) => setSkillQuery(event.currentTarget.value)}
-            />
-            {skillQuery.trim() && skillMatches.length === 0 && (
-              <Text size="sm" c="dimmed">
-                No matching skills
-              </Text>
-            )}
-            {skillMatches.map((skill) => (
-              <Form
-                key={skill.id}
-                route="curriculum_class_skills.store"
-                routeParams={{ classId: curriculumClass.id }}
-                onSuccess={() => setSkillQuery('')}
-              >
-                {({ processing }) => (
-                  <>
-                    <input type="hidden" name="skillBankSkillId" value={skill.id} />
-                    <Button
-                      type="submit"
-                      variant="default"
-                      fullWidth
-                      justify="space-between"
-                      loading={processing}
-                      aria-label={`Add ${skill.name}`}
-                      rightSection={<IconPlus size={16} />}
-                    >
-                      {skill.name}
-                    </Button>
-                  </>
+            {skillQuery.trim() && (
+              <MatchList>
+                {skillMatches.length === 0 && (
+                  <span style={{ fontSize: 13, color: ui.faint, padding: '6px 9px' }}>
+                    No matching skills
+                  </span>
                 )}
-              </Form>
-            ))}
-          </Stack>
-        </Paper>
-
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="sm">
-            <SectionLabel>Pre-requisites</SectionLabel>
-            <div data-testid="prerequisites">
-              <Stack gap="xs">
-                {prerequisites.length === 0 && (
-                  <Text size="sm" c="dimmed">
-                    No pre-requisite
-                  </Text>
-                )}
-                {prerequisites.map((entry) => (
-                  <Group key={entry.id} justify="space-between" wrap="nowrap">
-                    {entry.placementId ? (
-                      <Anchor
-                        component={Link}
-                        size="sm"
-                        href={urlFor('curriculum_placements.show', { id: entry.placementId })}
-                      >
-                        {`${entry.code} ${entry.name}`}
-                      </Anchor>
-                    ) : (
-                      <Text size="sm">
-                        {entry.name}{' '}
-                        <Text span size="xs" c="dimmed">
-                          (not in this curriculum)
-                        </Text>
-                      </Text>
+                {skillMatches.map((skill) => (
+                  <Form
+                    key={skill.id}
+                    route="curriculum_class_skills.store"
+                    routeParams={{ classId: curriculumClass.id }}
+                    onSuccess={() => setSkillQuery('')}
+                  >
+                    {({ processing }) => (
+                      <>
+                        <input type="hidden" name="skillBankSkillId" value={skill.id} />
+                        <MatchButton
+                          label={skill.name}
+                          ariaLabel={`Add ${skill.name}`}
+                          processing={processing}
+                        />
+                      </>
                     )}
-                    <Form
-                      route="curriculum_class_prerequisites.destroy"
-                      routeParams={{ classId: curriculumClass.id, id: entry.id }}
-                    >
-                      <ActionIcon
-                        type="submit"
-                        variant="subtle"
-                        color="gray"
-                        aria-label={`Remove pre-requisite ${entry.name}`}
-                      >
-                        <IconX size={16} />
-                      </ActionIcon>
-                    </Form>
-                  </Group>
+                  </Form>
                 ))}
-              </Stack>
-            </div>
-            <TextInput
-              label="Search classes"
-              placeholder="Search the class library"
-              value={prerequisiteQuery}
-              onChange={(event) => setPrerequisiteQuery(event.currentTarget.value)}
-            />
-            {prerequisiteQuery.trim() && prerequisiteMatches.length === 0 && (
-              <Text size="sm" c="dimmed">
-                No matching classes
-              </Text>
+              </MatchList>
             )}
-            {prerequisiteMatches.map((option) => (
-              <Form
-                key={option.id}
-                route="curriculum_class_prerequisites.store"
-                routeParams={{ classId: curriculumClass.id }}
-                onSuccess={() => setPrerequisiteQuery('')}
-              >
-                {({ processing }) => (
-                  <>
-                    <input type="hidden" name="prerequisiteClassId" value={option.id} />
-                    <Button
-                      type="submit"
-                      variant="default"
-                      fullWidth
-                      justify="space-between"
-                      loading={processing}
-                      aria-label={`Add pre-requisite ${option.name}`}
-                      rightSection={<IconPlus size={16} />}
-                    >
-                      {option.name}
-                    </Button>
-                  </>
-                )}
-              </Form>
-            ))}
-          </Stack>
-        </Paper>
+          </div>
+        </div>
 
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="xs">
-            <SectionLabel>Used in</SectionLabel>
-            {usedIn.map((usage) => (
-              <Text key={usage.placementId} size="sm">
-                <Anchor
-                  component={Link}
-                  href={urlFor('curriculum_placements.show', { id: usage.placementId })}
-                >
-                  {`${usage.curriculumName} · ${usage.code}`}
-                </Anchor>
-              </Text>
-            ))}
-          </Stack>
-        </Paper>
+        <ClassLessons
+          classId={curriculumClass.id}
+          lessons={lessons}
+          activityOptions={activityOptions}
+          accent={accent}
+        />
+      </Panel>
 
-        <Group gap="md" grow align="stretch">
-          {previous ? <NeighbourLink neighbour={previous} direction="previous" /> : <div />}
-          {next ? <NeighbourLink neighbour={next} direction="next" /> : <div />}
-        </Group>
-      </Stack>
+      <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <NeighbourLink neighbour={previous} direction="previous" />
+        <NeighbourLink neighbour={next} direction="next" />
+      </div>
 
       <Modal opened={editing} onClose={() => setEditing(false)} title="Edit class" centered>
         <Form

@@ -1,30 +1,46 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Form } from '@adonisjs/inertia/react'
+import { Button, Group, Loader, TextInput } from '@mantine/core'
+import type { StageAccent } from '~/components/curriculum/stage_accent'
 import {
-  ActionIcon,
-  Badge,
-  Button,
-  Card,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core'
-import {
-  IconArrowDown,
-  IconArrowUp,
-  IconChevronDown,
-  IconChevronRight,
-  IconPencil,
-  IconPlus,
-  IconTrash,
-  IconX,
-} from '@tabler/icons-react'
+  addAction,
+  classes,
+  IconTile,
+  PathIcon,
+  paths,
+  plural,
+  ui,
+} from '~/components/curriculum/curriculum_ui'
 
 export type LessonActivity = { id: number; name: string; durationMinutes: number | null }
 export type Lesson = { id: number; title: string; activities: LessonActivity[] }
 export type ActivityOption = { id: number; name: string; category: string }
+
+const iconButton: CSSProperties = {
+  flex: 'none',
+  display: 'flex',
+  padding: 6,
+  borderRadius: 7,
+  border: 0,
+  background: 'transparent',
+  color: '#8592a6',
+  cursor: 'pointer',
+}
+
+const quietInput: CSSProperties = {
+  font: 'inherit',
+  flex: 1,
+  minWidth: 0,
+  border: '1px dashed #cdd8e6',
+  borderRadius: 8,
+  padding: '7px 10px',
+  fontSize: 13,
+  background: '#fff',
+  color: ui.ink,
+  outline: 'none',
+}
+
+const pencil = 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4'
 
 function MoveButton({
   route,
@@ -44,15 +60,27 @@ function MoveButton({
       {({ processing }) => (
         <>
           <input type="hidden" name="move" value={direction === 'up' ? 'earlier' : 'later'} />
-          <ActionIcon
+          <button
             type="submit"
-            variant="default"
             aria-label={label}
-            disabled={disabled}
-            loading={processing}
+            disabled={disabled || processing}
+            className={disabled ? undefined : classes.row}
+            style={{
+              ...iconButton,
+              color: disabled ? '#d5dde8' : '#8592a6',
+              cursor: disabled ? 'default' : 'pointer',
+            }}
           >
-            {direction === 'up' ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />}
-          </ActionIcon>
+            {processing ? (
+              <Loader size={12} />
+            ) : (
+              <PathIcon
+                d={direction === 'up' ? paths.chevronUp : paths.chevronDown}
+                size={13}
+                strokeWidth={2.2}
+              />
+            )}
+          </button>
         </>
       )}
     </Form>
@@ -76,105 +104,136 @@ function LessonActivities({
     : []
 
   return (
-    <Stack gap="xs" pl="md">
+    <div
+      style={{
+        margin: '4px 0 6px 32px',
+        paddingLeft: 12,
+        borderLeft: '1px solid #e6eef8',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+      }}
+    >
       <div data-testid={`lesson-activities-${lesson.id}`}>
-        <Stack gap="xs">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {lesson.activities.length === 0 && (
-            <Text size="sm" c="dimmed">
-              No activities yet
-            </Text>
+            <span style={{ fontSize: 12.5, color: ui.faint }}>No activities yet</span>
           )}
           {lesson.activities.map((entry, index) => (
-            <Group key={entry.id} justify="space-between" wrap="nowrap">
-              <Text size="sm">
-                <Text span c="dimmed">
-                  {index + 1}.
-                </Text>{' '}
-                <Text span>{entry.name}</Text>
+            <div key={entry.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+                <span style={{ color: ui.faint }}>{index + 1}.</span> <span>{entry.name}</span>
                 {entry.durationMinutes ? (
-                  <Text span size="xs" c="dimmed">
+                  <span style={{ fontSize: 12, color: ui.faint }}>
                     {` · ${entry.durationMinutes} min`}
-                  </Text>
+                  </span>
                 ) : null}
-              </Text>
-              <Group gap={4} wrap="nowrap">
-                <MoveButton
-                  route="curriculum_lesson_activities.update"
-                  id={entry.id}
-                  direction="up"
-                  label={`Move activity up ${entry.name}`}
-                  disabled={index === 0}
-                />
-                <MoveButton
-                  route="curriculum_lesson_activities.update"
-                  id={entry.id}
-                  direction="down"
-                  label={`Move activity down ${entry.name}`}
-                  disabled={index === lesson.activities.length - 1}
-                />
-                <Form route="curriculum_lesson_activities.destroy" routeParams={{ id: entry.id }}>
-                  <ActionIcon
-                    type="submit"
-                    variant="subtle"
-                    color="gray"
-                    aria-label={`Remove activity ${entry.name}`}
-                  >
-                    <IconX size={16} />
-                  </ActionIcon>
-                </Form>
-              </Group>
-            </Group>
+              </span>
+              <MoveButton
+                route="curriculum_lesson_activities.update"
+                id={entry.id}
+                direction="up"
+                label={`Move activity up ${entry.name}`}
+                disabled={index === 0}
+              />
+              <MoveButton
+                route="curriculum_lesson_activities.update"
+                id={entry.id}
+                direction="down"
+                label={`Move activity down ${entry.name}`}
+                disabled={index === lesson.activities.length - 1}
+              />
+              <Form route="curriculum_lesson_activities.destroy" routeParams={{ id: entry.id }}>
+                <button
+                  type="submit"
+                  aria-label={`Remove activity ${entry.name}`}
+                  className={classes.danger}
+                  style={iconButton}
+                >
+                  <PathIcon d={paths.close} size={11} strokeWidth={2.4} />
+                </button>
+              </Form>
+            </div>
           ))}
-        </Stack>
+        </div>
       </div>
-      <TextInput
-        label="Search activities"
-        placeholder="Search the activity bank"
+      <input
+        aria-label="Search activities"
+        placeholder="+ Add activity from the bank"
         value={query}
         onChange={(event) => setQuery(event.currentTarget.value)}
+        className={classes.quietInput}
+        style={{ ...quietInput, flex: 'none' }}
       />
       {needle && matches.length === 0 && (
-        <Text size="sm" c="dimmed">
-          No matching activities
-        </Text>
+        <span style={{ fontSize: 12.5, color: ui.faint }}>No matching activities</span>
       )}
-      {matches.map((option) => (
-        <Form
-          key={option.id}
-          route="curriculum_lesson_activities.store"
-          routeParams={{ lessonId: lesson.id }}
-          onSuccess={() => setQuery('')}
+      {matches.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            border: `1px solid ${ui.border}`,
+            borderRadius: 10,
+            padding: 6,
+            background: '#fff',
+          }}
         >
-          {({ processing }) => (
-            <>
-              <input type="hidden" name="schoolActivityId" value={option.id} />
-              <Button
-                type="submit"
-                variant="default"
-                fullWidth
-                justify="space-between"
-                loading={processing}
-                aria-label={`Add activity ${option.name}`}
-                rightSection={<IconPlus size={16} />}
-              >
-                {`${option.name} · ${option.category}`}
-              </Button>
-            </>
-          )}
-        </Form>
-      ))}
-    </Stack>
+          {matches.map((option) => (
+            <Form
+              key={option.id}
+              route="curriculum_lesson_activities.store"
+              routeParams={{ lessonId: lesson.id }}
+              onSuccess={() => setQuery('')}
+            >
+              {({ processing }) => (
+                <>
+                  <input type="hidden" name="schoolActivityId" value={option.id} />
+                  <button
+                    type="submit"
+                    disabled={processing}
+                    aria-label={`Add activity ${option.name}`}
+                    className={classes.row}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      border: 0,
+                      background: 'transparent',
+                      borderRadius: 7,
+                      padding: '7px 9px',
+                      fontSize: 13,
+                      color: ui.ink,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`${option.name} · ${option.category}`}
+                    <PathIcon d={paths.plus} size={12} strokeWidth={2.6} color={ui.link} />
+                  </button>
+                </>
+              )}
+            </Form>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
+/** The class's lessons: numbered rows, each opening to its activities, then "Add lesson". */
 export default function ClassLessons({
   classId,
   lessons,
   activityOptions,
+  accent,
 }: {
   classId: number
   lessons: Lesson[]
   activityOptions: ActivityOption[]
+  accent: StageAccent
 }) {
   const [openIds, setOpenIds] = useState<number[]>([])
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -186,128 +245,142 @@ export default function ClassLessons({
   }
 
   return (
-    <Paper withBorder radius="md" p="lg">
-      <Stack gap="sm">
-        <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-          {`Lessons · ${lessons.length}`}
-        </Text>
-        {lessons.length === 0 && (
-          <Text size="sm" c="dimmed">
-            No lessons yet
-          </Text>
-        )}
+    <div style={{ padding: '16px 20px', borderTop: `1px solid ${ui.divider}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <PathIcon d={paths.stat.lessons} size={14} strokeWidth={2.1} color={ui.label} />
+        <span style={{ fontSize: 14.5, fontWeight: 800 }}>
+          {plural(lessons.length, 'lesson', 'lessons')}
+        </span>
+      </div>
+      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 5 }}>
         {lessons.map((lesson, index) => {
           const open = openIds.includes(lesson.id)
           return (
-            <Card key={lesson.id} withBorder radius="md" padding="sm">
-              <Stack gap="sm">
-                {editingId === lesson.id ? (
-                  <Form
-                    route="curriculum_class_lessons.update"
-                    routeParams={{ id: lesson.id }}
-                    onSuccess={() => setEditingId(null)}
+            <div key={lesson.id}>
+              {editingId === lesson.id ? (
+                <Form
+                  route="curriculum_class_lessons.update"
+                  routeParams={{ id: lesson.id }}
+                  onSuccess={() => setEditingId(null)}
+                >
+                  {({ processing, errors }) => (
+                    <Group gap="xs" align="flex-end" wrap="nowrap">
+                      <TextInput
+                        name="title"
+                        label="Lesson title"
+                        size="xs"
+                        defaultValue={lesson.title}
+                        required
+                        error={errors.title}
+                        style={{ flex: 1 }}
+                      />
+                      <Button type="submit" size="xs" loading={processing}>
+                        Save lesson
+                      </Button>
+                      <Button size="xs" variant="default" onClick={() => setEditingId(null)}>
+                        Cancel
+                      </Button>
+                    </Group>
+                  )}
+                </Form>
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 10,
+                    border: `1px solid ${ui.divider}`,
+                    borderRadius: 9,
+                    padding: '4px 6px 4px 8px',
+                  }}
+                >
+                  <IconTile size={22} radius={11} bg={accent.tint} fg={accent.text} fontSize={10}>
+                    {index + 1}
+                  </IconTile>
+                  <button
+                    type="button"
+                    aria-label={`${open ? 'Hide' : 'Show'} lesson ${index + 1}`}
+                    aria-expanded={open}
+                    onClick={() => toggle(lesson.id)}
+                    className={classes.row}
+                    style={{ ...iconButton, padding: 4 }}
                   >
-                    {({ processing, errors }) => (
-                      <Group gap="xs" align="flex-end" wrap="nowrap">
-                        <TextInput
-                          name="title"
-                          label="Lesson title"
-                          defaultValue={lesson.title}
-                          required
-                          error={errors.title}
-                          style={{ flex: 1 }}
-                        />
-                        <Button type="submit" loading={processing}>
-                          Save lesson
-                        </Button>
-                        <Button variant="default" onClick={() => setEditingId(null)}>
-                          Cancel
-                        </Button>
-                      </Group>
-                    )}
+                    <PathIcon
+                      d={open ? paths.chevronDown : paths.chevronRight}
+                      size={13}
+                      strokeWidth={2.4}
+                    />
+                  </button>
+                  <span
+                    data-testid={`lesson-title-${index + 1}`}
+                    style={{ flex: '1 1 140px', minWidth: 0, fontSize: 13, fontWeight: 600 }}
+                  >
+                    {lesson.title}
+                  </span>
+                  <span style={{ flex: 'none', fontSize: 11.5, color: ui.faint }}>
+                    {plural(lesson.activities.length, 'activity', 'activities')}
+                  </span>
+                  <MoveButton
+                    route="curriculum_class_lessons.update"
+                    id={lesson.id}
+                    direction="up"
+                    label={`Move lesson ${index + 1} up`}
+                    disabled={index === 0}
+                  />
+                  <MoveButton
+                    route="curriculum_class_lessons.update"
+                    id={lesson.id}
+                    direction="down"
+                    label={`Move lesson ${index + 1} down`}
+                    disabled={index === lessons.length - 1}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Edit lesson ${index + 1}`}
+                    onClick={() => setEditingId(lesson.id)}
+                    className={classes.row}
+                    style={iconButton}
+                  >
+                    <PathIcon d={pencil} size={12} strokeWidth={2.2} />
+                  </button>
+                  <Form route="curriculum_class_lessons.destroy" routeParams={{ id: lesson.id }}>
+                    <button
+                      type="submit"
+                      aria-label={`Delete lesson ${index + 1}`}
+                      className={classes.danger}
+                      style={iconButton}
+                    >
+                      <PathIcon d={paths.close} size={12} strokeWidth={2.2} />
+                    </button>
                   </Form>
-                ) : (
-                  <Group justify="space-between" wrap="nowrap">
-                    <Group gap="xs" wrap="nowrap">
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        aria-label={`${open ? 'Hide' : 'Show'} lesson ${index + 1}`}
-                        aria-expanded={open}
-                        onClick={() => toggle(lesson.id)}
-                      >
-                        {open ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
-                      </ActionIcon>
-                      <Text size="sm" fw={600} data-testid={`lesson-title-${index + 1}`}>
-                        {lesson.title}
-                      </Text>
-                      <Badge variant="light" color="gray">
-                        {lesson.activities.length === 1
-                          ? '1 activity'
-                          : `${lesson.activities.length} activities`}
-                      </Badge>
-                    </Group>
-                    <Group gap={4} wrap="nowrap">
-                      <MoveButton
-                        route="curriculum_class_lessons.update"
-                        id={lesson.id}
-                        direction="up"
-                        label={`Move lesson ${index + 1} up`}
-                        disabled={index === 0}
-                      />
-                      <MoveButton
-                        route="curriculum_class_lessons.update"
-                        id={lesson.id}
-                        direction="down"
-                        label={`Move lesson ${index + 1} down`}
-                        disabled={index === lessons.length - 1}
-                      />
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        aria-label={`Edit lesson ${index + 1}`}
-                        onClick={() => setEditingId(lesson.id)}
-                      >
-                        <IconPencil size={16} />
-                      </ActionIcon>
-                      <Form
-                        route="curriculum_class_lessons.destroy"
-                        routeParams={{ id: lesson.id }}
-                      >
-                        <ActionIcon
-                          type="submit"
-                          variant="subtle"
-                          color="red"
-                          aria-label={`Delete lesson ${index + 1}`}
-                        >
-                          <IconTrash size={16} />
-                        </ActionIcon>
-                      </Form>
-                    </Group>
-                  </Group>
-                )}
-                {open && <LessonActivities lesson={lesson} activityOptions={activityOptions} />}
-              </Stack>
-            </Card>
+                </div>
+              )}
+              {open && <LessonActivities lesson={lesson} activityOptions={activityOptions} />}
+            </div>
           )
         })}
-        <Form route="curriculum_class_lessons.store" routeParams={{ classId }} resetOnSuccess>
-          {({ processing, errors }) => (
-            <Group gap="xs" align="flex-end" wrap="nowrap">
-              <TextInput
+      </div>
+      <Form route="curriculum_class_lessons.store" routeParams={{ classId }} resetOnSuccess>
+        {({ processing, errors }) => (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
                 name="title"
-                label="New lesson"
-                placeholder="Lesson title"
-                error={errors.title}
-                style={{ flex: 1 }}
+                aria-label="New lesson"
+                placeholder="Lesson focus"
+                className={classes.quietInput}
+                style={quietInput}
               />
-              <Button type="submit" loading={processing} leftSection={<IconPlus size={16} />}>
+              <button type="submit" disabled={processing} className={classes.row} style={addAction}>
+                <PathIcon d={paths.plus} size={12} strokeWidth={2.6} />
                 Add lesson
-              </Button>
-            </Group>
-          )}
-        </Form>
-      </Stack>
-    </Paper>
+              </button>
+            </div>
+            {errors.title && <span style={{ fontSize: 12, color: '#c92a2a' }}>{errors.title}</span>}
+          </div>
+        )}
+      </Form>
+    </div>
   )
 }

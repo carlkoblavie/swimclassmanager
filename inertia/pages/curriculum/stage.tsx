@@ -1,18 +1,26 @@
 import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
-import { ActionIcon, Badge, Button, Group, Modal, Paper, Stack, Text, Title } from '@mantine/core'
-import {
-  IconAlertTriangle,
-  IconArrowDown,
-  IconArrowUp,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react'
+import { Badge, Button, Group, Loader, Modal, Stack, Text, VisuallyHidden } from '@mantine/core'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import AddClassModal, { type LibraryClass } from '~/components/curriculum/add_class_modal'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
+import { stageAccent } from '~/components/curriculum/stage_accent'
+import {
+  classes,
+  IconTile,
+  Panel,
+  PathIcon,
+  paths,
+  plural,
+  SmallLabel,
+  stageIcon,
+  textAction,
+  truncate,
+  ui,
+} from '~/components/curriculum/curriculum_ui'
 
 type PageProps = InertiaProps<{
   tree: CurriculumTreeNode[]
@@ -33,10 +41,6 @@ type PageProps = InertiaProps<{
   warnings: { placementId: number; code: string; className: string }[]
 }>
 
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
-}
-
 function PlacementMove({
   id,
   label,
@@ -53,15 +57,30 @@ function PlacementMove({
       {({ processing }) => (
         <>
           <input type="hidden" name="move" value={direction} />
-          <ActionIcon
+          <button
             type="submit"
-            variant="default"
             aria-label={`Move ${label} ${direction}`}
-            disabled={disabled}
-            loading={processing}
+            disabled={disabled || processing}
+            className={disabled ? undefined : classes.row}
+            style={{
+              display: 'flex',
+              padding: 6,
+              borderRadius: 7,
+              border: 0,
+              background: 'transparent',
+              color: disabled ? '#d5dde8' : ui.muted,
+              cursor: disabled ? 'default' : 'pointer',
+            }}
           >
-            {direction === 'up' ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />}
-          </ActionIcon>
+            {processing ? (
+              <Loader size={14} />
+            ) : (
+              <PathIcon
+                d={direction === 'up' ? paths.chevronUp : paths.chevronDown}
+                strokeWidth={2.2}
+              />
+            )}
+          </button>
         </>
       )}
     </Form>
@@ -82,18 +101,18 @@ function MoveButton({
       {({ processing }) => (
         <>
           <input type="hidden" name="move" value={move} />
-          <Button
+          <button
             type="submit"
-            variant="default"
-            size="xs"
-            disabled={disabled}
-            loading={processing}
-            leftSection={
-              move === 'earlier' ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />
-            }
+            disabled={disabled || processing}
+            className={disabled ? undefined : classes.row}
+            style={{
+              ...textAction,
+              color: disabled ? '#b8c3d1' : ui.label,
+              cursor: disabled ? 'default' : 'pointer',
+            }}
           >
             {move === 'earlier' ? 'Move earlier' : 'Move later'}
-          </Button>
+          </button>
         </>
       )}
     </Form>
@@ -110,6 +129,8 @@ export default function CurriculumStagePage({
   warnings,
 }: PageProps) {
   const warned = new Set(warnings.map((warning) => warning.placementId))
+  const accent = stageAccent(stage.num)
+  const lessons = placements.reduce((sum, entry) => sum + entry.lessonCount, 0)
   const [deleting, setDeleting] = useState(false)
   const [adding, setAdding] = useState(false)
 
@@ -118,110 +139,178 @@ export default function CurriculumStagePage({
       tree={tree}
       selected={{ curriculumId: curriculum.id, stageId: stage.id }}
       breadcrumbs={[
-        { label: 'Curriculum', href: urlFor('curricula.index') },
         { label: curriculum.name, href: urlFor('curricula.show', { id: curriculum.id }) },
         { label: `Stage ${stage.num} · ${stage.name}` },
       ]}
     >
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <div>
-            <Text size="xs" tt="uppercase" fw={800} c="blue" style={{ letterSpacing: 1.4 }}>
-              Stage {stage.num} of {stage.total}
-            </Text>
-            <Title order={1}>{stage.name}</Title>
-          </div>
-          <Group gap="xs" wrap="nowrap">
-            <MoveButton stageId={stage.id} move="earlier" disabled={stage.num <= 1} />
-            <MoveButton stageId={stage.id} move="later" disabled={stage.num >= stage.total} />
-            <Button
-              variant="light"
-              color="red"
-              size="xs"
-              leftSection={<IconTrash size={14} />}
-              onClick={() => setDeleting(true)}
-            >
-              Delete
-            </Button>
-          </Group>
-        </Group>
+      <Panel
+        style={{
+          padding: '18px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          flexWrap: 'wrap',
+        }}
+      >
+        <IconTile size={44} radius={12} bg={ui.tile} fg="#5c6b82">
+          <PathIcon d={stageIcon(stage.num)} size={20} />
+        </IconTile>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <SmallLabel>
+            <span style={{ color: accent.text }}>{`Stage ${stage.num}`}</span>
+            {` of ${stage.total}`}
+          </SmallLabel>
+          <h2
+            style={{
+              margin: '2px 0 0',
+              fontSize: 21,
+              fontWeight: 800,
+              letterSpacing: '-0.02em',
+              lineHeight: 1.3,
+            }}
+          >
+            {stage.name}
+          </h2>
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+          <MoveButton stageId={stage.id} move="earlier" disabled={stage.num <= 1} />
+          <MoveButton stageId={stage.id} move="later" disabled={stage.num >= stage.total} />
+          <button
+            type="button"
+            className={classes.danger}
+            style={textAction}
+            onClick={() => setDeleting(true)}
+          >
+            Delete
+          </button>
+        </div>
+      </Panel>
 
-        <Paper withBorder radius="md" p="lg">
-          <Stack gap="sm">
-            <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-              Classes in order
-            </Text>
-            {placements.length === 0 && (
-              <Text size="sm" c="dimmed">
-                No classes yet
-              </Text>
-            )}
-            {placements.map((entry, index) => (
-              <Paper key={entry.id} withBorder radius="md" p="md">
-                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                  <div style={{ minWidth: 0 }}>
-                    <Text fw={700}>
-                      <Text span c="blue" fw={800}>
-                        {entry.code}
-                      </Text>{' '}
-                      {entry.name}
-                    </Text>
-                    {warned.has(entry.id) && (
-                      <Badge
-                        data-testid="placement-warning"
-                        color="yellow"
-                        variant="light"
-                        leftSection={<IconAlertTriangle size={12} />}
-                        mt={4}
-                      >
-                        Needs attention
-                      </Badge>
-                    )}
-                    {entry.mainObjective && (
-                      <Text size="sm" c="dimmed">
-                        {entry.mainObjective}
-                      </Text>
-                    )}
-                    <Text size="xs" c="dimmed" mt={4}>
-                      {`${entry.durationMinutes} min · ${plural(entry.lessonCount, 'lesson', 'lessons')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
-                    </Text>
-                  </div>
-                  <Group gap={6} wrap="nowrap">
-                    <PlacementMove
-                      id={entry.id}
-                      label={`${entry.code} ${entry.name}`}
-                      direction="up"
-                      disabled={index === 0}
-                    />
-                    <PlacementMove
-                      id={entry.id}
-                      label={`${entry.code} ${entry.name}`}
-                      direction="down"
-                      disabled={index === placements.length - 1}
-                    />
-                    <Button
-                      component={Link}
-                      href={urlFor('curriculum_placements.show', { id: entry.id })}
-                      variant="light"
-                      size="xs"
-                    >
-                      Open
-                    </Button>
-                  </Group>
-                </Group>
-              </Paper>
-            ))}
-            <Button
-              variant="light"
-              leftSection={<IconPlus size={16} />}
-              w="fit-content"
-              onClick={() => setAdding(true)}
+      <div
+        style={{
+          marginTop: 22,
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <SmallLabel size={11} color={ui.label}>
+          Classes in order
+        </SmallLabel>
+        <span style={{ fontSize: 12.5, color: ui.faint }}>
+          {`${plural(placements.length, 'class', 'classes')} · ${plural(lessons, 'lesson', 'lessons')} · each builds on the one before`}
+        </span>
+      </div>
+
+      <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {placements.length === 0 && (
+          <span style={{ fontSize: 13, color: ui.faint, padding: '4px 2px' }}>No classes yet</span>
+        )}
+        {placements.map((entry, index) => (
+          <div
+            key={entry.id}
+            className={classes.card}
+            style={{
+              background: '#fff',
+              border: `1px solid ${ui.border}`,
+              borderRadius: 14,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              padding: '14px 14px 14px 18px',
+            }}
+          >
+            <IconTile size={38} radius={11} bg={accent.tint} fg={accent.text} fontSize={13} hidden>
+              {entry.code}
+            </IconTile>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.35, textWrap: 'pretty' }}>
+                <VisuallyHidden>{`${entry.code} `}</VisuallyHidden>
+                {entry.name}
+              </div>
+              {warned.has(entry.id) && (
+                <Badge
+                  data-testid="placement-warning"
+                  color="yellow"
+                  variant="light"
+                  leftSection={<IconAlertTriangle size={12} />}
+                  mt={4}
+                >
+                  Needs attention
+                </Badge>
+              )}
+              <div
+                style={{
+                  ...truncate,
+                  fontSize: 12.5,
+                  color: entry.mainObjective ? ui.muted : ui.faint,
+                  marginTop: 2,
+                }}
+              >
+                {entry.mainObjective || 'No objective set'}
+              </div>
+              <div style={{ fontSize: 11.5, color: ui.faint, marginTop: 5 }}>
+                {`${entry.durationMinutes} min · ${plural(entry.lessonCount, 'lesson', 'lessons')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
+              </div>
+            </div>
+            <div style={{ flex: 'none', display: 'flex', gap: 1 }}>
+              <PlacementMove
+                id={entry.id}
+                label={`${entry.code} ${entry.name}`}
+                direction="up"
+                disabled={index === 0}
+              />
+              <PlacementMove
+                id={entry.id}
+                label={`${entry.code} ${entry.name}`}
+                direction="down"
+                disabled={index === placements.length - 1}
+              />
+            </div>
+            <Link
+              href={urlFor('curriculum_placements.show', { id: entry.id })}
+              className={classes.row}
+              style={{
+                flex: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 12.5,
+                fontWeight: 700,
+                color: ui.link,
+                padding: '7px 10px',
+                borderRadius: 8,
+                textDecoration: 'none',
+              }}
             >
-              Add class {nextCode}
-            </Button>
-          </Stack>
-        </Paper>
-      </Stack>
+              Open
+              <PathIcon d={paths.chevronRight} size={12} strokeWidth={2.6} />
+            </Link>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className={classes.dashed}
+          style={{
+            border: '1.5px dashed #d9e2ec',
+            borderRadius: 14,
+            padding: '14px 18px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 9,
+            color: ui.link,
+            background: 'transparent',
+            fontSize: 13.5,
+            fontWeight: 700,
+          }}
+        >
+          <PathIcon d={paths.plus} size={14} strokeWidth={2.6} />
+          {`Add class ${nextCode}`}
+        </button>
+      </div>
 
       <AddClassModal
         opened={adding}

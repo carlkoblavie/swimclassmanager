@@ -76,10 +76,9 @@ test.group('Curriculum stages', (group) => {
     await page.assertVisible('text=Stage 2 of 2')
     await page.assertVisible(page.getByRole('heading', { name: 'Floating' }))
     await page.assertVisible('text=No classes yet')
-    await page.assertVisible(
-      page.getByRole('main').getByRole('link', { name: 'Curriculum', exact: true })
-    )
-    await page.assertVisible(page.getByText('Stage 2 · Floating', { exact: true }))
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
+    await page.assertVisible(crumbs.getByRole('link', { name: 'Learn to Swim', exact: true }))
+    await page.assertVisible(crumbs.getByText('Stage 2 · Floating', { exact: true }))
   })
 
   test('move a stage earlier', async ({ assert, visit, route, browserContext }) => {

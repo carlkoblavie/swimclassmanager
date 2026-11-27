@@ -103,18 +103,18 @@ test.group('Curriculum lessons', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('curriculum_placements.show', { id: placement.id }))
-    await page.assertVisible('text=Lessons · 0')
+    await page.assertVisible(page.getByText('0 lessons', { exact: true }))
 
     await page.getByLabel('New lesson').fill('Lesson 1 Bubbles')
     await page.getByRole('button', { name: 'Add lesson' }).click()
-    await page.assertVisible('text=Lessons · 1')
+    await page.assertVisible(page.getByText('1 lesson', { exact: true }))
     await page.getByLabel('New lesson').fill('Lesson 2 Float')
     await page.getByRole('button', { name: 'Add lesson' }).click()
-    await page.assertVisible('text=Lessons · 2')
+    await page.assertVisible(page.getByText('2 lessons', { exact: true }))
     assert.deepEqual(await titles(curriculumClass.id), ['Lesson 1 Bubbles', 'Lesson 2 Float'])
 
     await page.assertVisible(page.getByText('2 lessons', { exact: true }))
-    await page.assertVisible('text=60 min total')
+    await page.assertVisible('text=2 × 30 min = 60 min')
 
     await page.getByRole('button', { name: 'Move lesson 2 up' }).click()
     // The page re-renders in the new order before the next click targets a row by number.
@@ -131,7 +131,7 @@ test.group('Curriculum lessons', (group) => {
     ])
 
     await page.getByRole('button', { name: 'Delete lesson 1' }).click()
-    await page.assertVisible('text=Lessons · 1')
+    await page.assertVisible(page.getByText('1 lesson', { exact: true }))
     assert.deepEqual(await titles(curriculumClass.id), ['Lesson 1 Bubbles'])
     const remaining = await CurriculumClassLesson.query().where(
       'curriculumClassId',
@@ -260,7 +260,9 @@ test.group('Curriculum lessons', (group) => {
     // 2 x 30 + 1 x 45 = 105 min over 3 lessons.
     const show = await visit(route('curricula.show', { id: curriculum.id }))
     await show.assertVisible(show.getByTestId('stat-lessons').getByText('3', { exact: true }))
-    await show.assertVisible(show.getByTestId('stat-total-time').getByText('1 h 45 min'))
+    await show.assertVisible(
+      show.getByTestId('stat-total-time').getByText('1.8 h', { exact: true })
+    )
 
     const stagePage = await visit(route('curriculum_stages.show', { id: stage.id }))
     await stagePage.assertVisible('text=30 min · 2 lessons ·')
@@ -281,7 +283,7 @@ test.group('Curriculum lessons', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('curriculum_placements.show', { id: placement.id }))
-    await page.assertVisible('text=Lessons · 0')
+    await page.assertVisible(page.getByText('0 lessons', { exact: true }))
     assert.equal(await page.getByText('Generate lessons').count(), 0)
   })
 

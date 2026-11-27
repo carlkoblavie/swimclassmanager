@@ -136,15 +136,14 @@ test.group('Curriculum classes and placements', (group) => {
     await page.assertVisible(page.getByText('30 min', { exact: true }).first())
     await page.assertVisible(page.getByRole('main').getByText('Duration', { exact: true }))
     await page.assertVisible(page.getByRole('main').getByText('Lessons', { exact: true }))
-    await page.assertVisible('text=0 min total')
+    await page.assertVisible('text=No lessons yet')
     await page.assertVisible(page.getByRole('main').getByText('Skills', { exact: true }))
     await page.assertVisible('text=Main objective')
     await page.assertVisible('text=No pre-requisite')
-    await page.assertVisible(page.getByText('Stage 1 · Stage name 1', { exact: true }))
-    await page.assertVisible(page.getByText('1.1 Floating basics', { exact: true }).last())
-    await page.assertVisible(
-      page.getByRole('main').getByRole('link', { name: 'Curriculum', exact: true })
-    )
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
+    await page.assertVisible(crumbs.getByRole('link', { name: 'Learn to Swim', exact: true }))
+    await page.assertVisible(crumbs.getByRole('link', { name: 'Stage 1 · Stage name 1' }))
+    await page.assertVisible(crumbs.getByText('1.1 Floating basics', { exact: true }))
     void placement
   })
 

@@ -63,9 +63,13 @@ test.group('Curricula', (group) => {
     await page.getByRole('button', { name: 'Create curriculum' }).click()
 
     await page.assertVisible(page.getByRole('heading', { name: 'Learn to Swim' }))
-    await page.assertVisible('text=0 stages · 0 classes')
-    await page.assertVisible('text=Total time')
-    await page.assertVisible('text=0 min')
+    await page.assertVisible(page.getByText('Curriculum 1', { exact: true }))
+    await page.assertVisible(page.getByTestId('stat-stages').getByText('0', { exact: true }))
+    await page.assertVisible(page.getByTestId('stat-classes').getByText('0', { exact: true }))
+    await page.assertVisible(page.getByTestId('stat-total-time').getByText('Time', { exact: true }))
+    await page.assertVisible(
+      page.getByTestId('stat-total-time').getByText('0.0 h', { exact: true })
+    )
     await page.assertVisible('text=New learners start at stage 1')
     await page.assertVisible('text=Learners who clear the final class finish this curriculum')
     await page.assertVisible(page.getByRole('button', { name: 'Add stage 1' }))

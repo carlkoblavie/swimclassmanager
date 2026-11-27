@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Button, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
-import { IconPlus, IconStairs } from '@tabler/icons-react'
+import { Button } from '@mantine/core'
+import { IconPlus } from '@tabler/icons-react'
 import type { InertiaProps } from '~/types'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import NewCurriculumModal from '~/components/curriculum/new_curriculum_modal'
+import { IconTile, Panel, PathIcon, paths, ui } from '~/components/curriculum/curriculum_ui'
 
 type PageProps = InertiaProps<{ tree: CurriculumTreeNode[] }>
 
@@ -11,22 +12,37 @@ export default function CurriculumIndex({ tree }: PageProps) {
   const [creating, setCreating] = useState(false)
 
   return (
-    <CurriculumShell tree={tree} selected={{}} breadcrumbs={[{ label: 'Curriculum' }]}>
-      <Paper withBorder radius="md" p="xl">
-        <Stack align="center" gap="sm" py="xl" ta="center">
-          <ThemeIcon variant="light" size={56} radius="xl">
-            <IconStairs size={28} stroke={1.6} />
-          </ThemeIcon>
-          <Title order={2}>No curricula yet</Title>
-          <Text c="dimmed" maw={420}>
+    <CurriculumShell tree={tree} selected={{}} breadcrumbs={[]}>
+      <Panel style={{ padding: '48px 24px' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 12,
+            textAlign: 'center',
+          }}
+        >
+          <IconTile size={56} radius={16} bg="#eef3f9" fg="#3d6ea5">
+            <PathIcon d={paths.stat.stages} size={26} strokeWidth={1.9} />
+          </IconTile>
+          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em' }}>
+            No curricula yet
+          </h2>
+          <p style={{ margin: 0, maxWidth: 420, fontSize: 13.5, lineHeight: 1.5, color: ui.muted }}>
             A curriculum is an ordered ladder of stages, each made of classes from your library.
             Start with your first one.
-          </Text>
-          <Button leftSection={<IconPlus size={16} />} onClick={() => setCreating(true)}>
+          </p>
+          <Button
+            mt={4}
+            radius="md"
+            leftSection={<IconPlus size={16} />}
+            onClick={() => setCreating(true)}
+          >
             New curriculum
           </Button>
-        </Stack>
-      </Paper>
+        </div>
+      </Panel>
       <NewCurriculumModal opened={creating} onClose={() => setCreating(false)} />
     </CurriculumShell>
   )

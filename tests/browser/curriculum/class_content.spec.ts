@@ -99,14 +99,14 @@ test.group('Curriculum class content', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('curriculum_placements.show', { id: placement.id }))
-    await page.assertVisible('text=Assessment goals · 0')
+    await page.assertVisible(page.getByText('0 goals', { exact: true }))
 
     await page.getByLabel('New goal').fill('Floats on the back for 5 seconds')
     await page.getByRole('button', { name: 'Add goal' }).click()
-    await page.assertVisible('text=Assessment goals · 1')
+    await page.assertVisible(page.getByText('1 goal', { exact: true }))
     await page.getByLabel('New goal').fill('Floats on the front for 5 seconds')
     await page.getByRole('button', { name: 'Add goal' }).click()
-    await page.assertVisible('text=Assessment goals · 2')
+    await page.assertVisible(page.getByText('2 goals', { exact: true }))
     await page.assertVisible('text=Floats on the front for 5 seconds')
 
     await page.getByRole('button', { name: 'Edit goal 1' }).click()
@@ -123,7 +123,7 @@ test.group('Curriculum class content', (group) => {
     )
 
     await page.getByRole('button', { name: 'Delete goal 1' }).click()
-    await page.assertVisible('text=Assessment goals · 1')
+    await page.assertVisible(page.getByText('1 goal', { exact: true }))
     await page.assertNotVisible(page.getByText('Floats on the back for 10 seconds'))
 
     goals = await CurriculumClassGoal.query().where('curriculumClassId', curriculumClass.id)
@@ -151,10 +151,10 @@ test.group('Curriculum class content', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('curriculum_placements.show', { id: placement.id }))
-    await page.assertVisible('text=Skills covered · 0')
+    await page.assertVisible(page.getByText('0 total', { exact: true }))
     await page.getByLabel('Search skills').fill('Front')
     await page.getByRole('button', { name: 'Add Front float' }).click()
-    await page.assertVisible('text=Skills covered · 1')
+    await page.assertVisible(page.getByText('1 total', { exact: true }))
     await page.assertVisible(page.getByTestId('covered-skills').getByText('Front float'))
 
     const links = await CurriculumClassSkill.query().where('curriculumClassId', curriculumClass.id)
@@ -170,7 +170,7 @@ test.group('Curriculum class content', (group) => {
     )
 
     await page.getByRole('button', { name: 'Remove Front float' }).click()
-    await page.assertVisible('text=Skills covered · 0')
+    await page.assertVisible(page.getByText('0 total', { exact: true }))
     assert.lengthOf(await CurriculumClassSkill.all(), 0)
   })
 

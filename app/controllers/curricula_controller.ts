@@ -64,6 +64,8 @@ export default class CurriculaController {
       tree,
       curriculum: {
         id: curriculum.id,
+        /** 1-based place in the side tree, shown as "CURRICULUM N". */
+        ordinal: tree.findIndex((entry) => entry.id === curriculum.id) + 1,
         name: curriculum.name,
         description: curriculum.description,
         status: curriculum.status,

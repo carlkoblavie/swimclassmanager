@@ -1,22 +1,20 @@
-import { useState, type ReactNode } from 'react'
-import { Link } from '@inertiajs/react'
-import {
-  Anchor,
-  Box,
-  Breadcrumbs,
-  Button,
-  Collapse,
-  Container,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  UnstyledButton,
-} from '@mantine/core'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Link, usePage } from '@inertiajs/react'
+import { Box, Collapse, UnstyledButton, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconChevronDown, IconListTree, IconPlus } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import NewCurriculumModal from '~/components/curriculum/new_curriculum_modal'
+import { stageAccent } from '~/components/curriculum/stage_accent'
+import {
+  classes,
+  curriculumIcon,
+  IconTile,
+  PathIcon,
+  paths,
+  SmallLabel,
+  truncate,
+  ui,
+} from '~/components/curriculum/curriculum_ui'
 
 export type CurriculumTreeNode = {
   id: number
@@ -28,6 +26,7 @@ export type CurriculumTreeNode = {
     num: number
     name: string
     classCount: number
+    lessonCount: number
     classes: { placementId: number; code: string; name: string; lessonCount: number }[]
   }[]
 }
@@ -39,9 +38,13 @@ export type CurriculumShellProps = {
   children: ReactNode
 }
 
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
-}
+const rowBase = {
+  display: 'flex',
+  alignItems: 'center',
+  width: '100%',
+  textDecoration: 'none',
+  color: 'inherit',
+} as const
 
 function TreePanel({
   tree,
@@ -49,68 +52,295 @@ function TreePanel({
   onNew,
 }: Pick<CurriculumShellProps, 'tree' | 'selected'> & { onNew: () => void }) {
   return (
-    <Paper withBorder p="sm" radius="md">
-      <Group justify="space-between" mb="xs">
-        <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
-          Curricula
-        </Text>
-        <Button
-          size="compact-xs"
-          variant="light"
-          leftSection={<IconPlus size={12} />}
+    <nav
+      aria-label="Curricula"
+      style={{
+        background: '#fff',
+        border: `1px solid ${ui.border}`,
+        borderRadius: 16,
+        boxShadow: ui.shadow,
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          padding: '13px 16px',
+          borderBottom: `1px solid ${ui.divider}`,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <SmallLabel>Curricula</SmallLabel>
+        <UnstyledButton
           onClick={onNew}
+          className={classes.row}
+          style={{
+            marginLeft: 'auto',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: ui.link,
+            padding: '4px 8px',
+            borderRadius: 7,
+          }}
         >
+          <PathIcon d={paths.plus} size={12} strokeWidth={2.6} />
           New
-        </Button>
-      </Group>
-      <Stack gap={2}>
-        {tree.map((node) => {
+        </UnstyledButton>
+      </div>
+      <div style={{ padding: 8 }}>
+        {tree.map((node, index) => {
           const active = node.id === selected.curriculumId
+          const onCurriculum = active && !selected.stageId
           return (
-            <Box key={node.id}>
+            <div key={node.id}>
               <UnstyledButton
                 component={Link}
                 href={urlFor('curricula.show', { id: node.id })}
-                w="100%"
-                p="xs"
-                bg={active ? 'blue.0' : undefined}
-                style={{ borderRadius: 'var(--mantine-radius-md)' }}
+                className={classes.row}
+                aria-current={onCurriculum ? 'page' : undefined}
+                style={{
+                  ...rowBase,
+                  gap: 10,
+                  padding: '8px 10px',
+                  borderRadius: 9,
+                  background: onCurriculum ? ui.tile : 'transparent',
+                }}
               >
-                <Text size="sm" fw={700} truncate>
+                <IconTile
+                  size={24}
+                  radius={7}
+                  bg={active ? '#eef3f9' : 'transparent'}
+                  fg={active ? '#3d6ea5' : ui.faint}
+                >
+                  <PathIcon d={curriculumIcon(index)} size={13} />
+                </IconTile>
+                <span
+                  style={{
+                    ...truncate,
+                    flex: 1,
+                    fontSize: 13.5,
+                    fontWeight: active ? 800 : 500,
+                    color: active ? ui.ink : ui.label,
+                  }}
+                >
                   {node.name}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {`${plural(node.stageCount, 'stage', 'stages')} · ${plural(node.classCount, 'class', 'classes')}`}
-                </Text>
+                </span>
               </UnstyledButton>
               {active && node.stages.length > 0 && (
-                <Stack gap={2} pl="md" py={4}>
-                  {node.stages.map((stage) => (
-                    <Box key={stage.id}>
-                      <Text size="xs" fw={700}>
-                        {stage.num}. {stage.name}
-                      </Text>
-                      {stage.classes.map((entry) => (
-                        <Text key={entry.placementId} size="xs" c="dimmed" pl="sm">
-                          {entry.code} {entry.name}
-                        </Text>
-                      ))}
-                    </Box>
-                  ))}
-                </Stack>
+                <div
+                  style={{
+                    margin: '2px 0 8px 22px',
+                    paddingLeft: 10,
+                    borderLeft: '1px solid #e6eef8',
+                  }}
+                >
+                  {node.stages.map((stage) => {
+                    const accent = stageAccent(stage.num)
+                    const stageOn = stage.id === selected.stageId
+                    return (
+                      <div key={stage.id}>
+                        <UnstyledButton
+                          component={Link}
+                          href={urlFor('curriculum_stages.show', { id: stage.id })}
+                          className={classes.row}
+                          aria-current={stageOn && !selected.placementId ? 'page' : undefined}
+                          style={{
+                            ...rowBase,
+                            gap: 8,
+                            padding: '6px 9px',
+                            borderRadius: 8,
+                            background: stageOn && !selected.placementId ? ui.tile : 'transparent',
+                          }}
+                        >
+                          <IconTile
+                            size={18}
+                            radius={9}
+                            bg={accent.tint}
+                            fg={accent.text}
+                            fontSize={10}
+                            hidden
+                          >
+                            {stage.num}
+                          </IconTile>
+                          <span
+                            style={{
+                              ...truncate,
+                              flex: 1,
+                              fontSize: 12.5,
+                              fontWeight: stageOn ? 800 : 600,
+                              color: stageOn ? ui.ink : ui.label,
+                            }}
+                          >
+                            <VisuallyHidden>{`${stage.num}. `}</VisuallyHidden>
+                            {stage.name}
+                          </span>
+                          <span style={{ flex: 'none', fontSize: 11, color: ui.faint }}>
+                            {stage.classCount}
+                            <VisuallyHidden>
+                              {` ${stage.classCount === 1 ? 'class' : 'classes'}`}
+                            </VisuallyHidden>
+                          </span>
+                        </UnstyledButton>
+                        {stageOn &&
+                          stage.classes.map((entry) => {
+                            const classOn = entry.placementId === selected.placementId
+                            return (
+                              <UnstyledButton
+                                key={entry.placementId}
+                                component={Link}
+                                href={urlFor('curriculum_placements.show', {
+                                  id: entry.placementId,
+                                })}
+                                title={`${entry.code} ${entry.name}`}
+                                className={classes.row}
+                                aria-current={classOn ? 'page' : undefined}
+                                style={{
+                                  ...rowBase,
+                                  alignItems: 'flex-start',
+                                  gap: 8,
+                                  padding: '5px 9px 5px 20px',
+                                  borderRadius: 8,
+                                  background: classOn ? ui.tile : 'transparent',
+                                }}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  style={{
+                                    flex: 'none',
+                                    width: 3,
+                                    height: 14,
+                                    borderRadius: 2,
+                                    marginTop: 2,
+                                    background: classOn ? accent.color : 'transparent',
+                                  }}
+                                />
+                                <span
+                                  style={{
+                                    ...truncate,
+                                    flex: 1,
+                                    fontSize: 12,
+                                    fontWeight: classOn ? 800 : 500,
+                                    color: classOn ? ui.ink : ui.muted,
+                                  }}
+                                >
+                                  <VisuallyHidden>{`${entry.code} `}</VisuallyHidden>
+                                  {entry.name}
+                                </span>
+                              </UnstyledButton>
+                            )
+                          })}
+                      </div>
+                    )
+                  })}
+                </div>
               )}
-            </Box>
+            </div>
           )
         })}
-      </Stack>
-    </Paper>
+      </div>
+    </nav>
+  )
+}
+
+function PageHeader() {
+  const { activeOrganisation, activeSchool } = usePage().props as {
+    activeOrganisation?: { name: string }
+    activeSchool?: { name: string }
+  }
+  const owner = activeOrganisation?.name ?? activeSchool?.name
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <IconTile size={44} radius={13} bg="#eef3f9" fg="#3d6ea5">
+        <PathIcon d={paths.waves} size={21} />
+      </IconTile>
+      <div style={{ minWidth: 0 }}>
+        {owner && (
+          <SmallLabel size={11} style={{ letterSpacing: '0.16em', display: 'block' }}>
+            {owner}
+          </SmallLabel>
+        )}
+        <h1
+          style={{
+            margin: '1px 0 0',
+            fontSize: 26,
+            fontWeight: 800,
+            letterSpacing: '-0.025em',
+            lineHeight: 1.2,
+            color: ui.ink,
+          }}
+        >
+          Curriculum
+        </h1>
+      </div>
+    </div>
+  )
+}
+
+function Crumbs({ breadcrumbs }: { breadcrumbs: CurriculumShellProps['breadcrumbs'] }) {
+  if (breadcrumbs.length === 0) {
+    return null
+  }
+  return (
+    <nav aria-label="Breadcrumb" style={{ marginBottom: 12 }}>
+      <ol
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+          listStyle: 'none',
+          margin: 0,
+          padding: 0,
+          fontSize: 12.5,
+        }}
+      >
+        {breadcrumbs.map((crumb, index) => {
+          const last = index === breadcrumbs.length - 1
+          const text = { ...truncate, maxWidth: 320, display: 'inline-block' }
+          return (
+            <Fragment key={`${index}-${crumb.label}`}>
+              <li style={{ display: 'inline-flex', minWidth: 0 }}>
+                {crumb.href ? (
+                  <Link
+                    href={crumb.href}
+                    title={crumb.label}
+                    className={classes.link}
+                    style={{ ...text, fontWeight: 600, color: ui.muted, textDecoration: 'none' }}
+                  >
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span
+                    title={crumb.label}
+                    aria-current={last ? 'page' : undefined}
+                    style={{ ...text, fontWeight: 700, color: ui.ink }}
+                  >
+                    {crumb.label}
+                  </span>
+                )}
+              </li>
+              {!last && (
+                <li aria-hidden="true" style={{ display: 'inline-flex' }}>
+                  <PathIcon d={paths.chevronRight} size={11} strokeWidth={2.6} color="#aab6c7" />
+                </li>
+              )}
+            </Fragment>
+          )
+        })}
+      </ol>
+    </nav>
   )
 }
 
 /**
- * Two-column layout for every curriculum page: the curricula tree on the left,
- * the page content on the right. Under the `sm` breakpoint the tree collapses
- * behind a "Browse curricula" button.
+ * Layout for every curriculum page: the page header, the curricula tree on the
+ * left and the page content on the right. Under the `sm` breakpoint the tree
+ * collapses behind a "Browse curricula" button.
  */
 export default function CurriculumShell({
   tree,
@@ -125,49 +355,56 @@ export default function CurriculumShell({
   const panel = <TreePanel tree={tree} selected={selected} onNew={() => setCreating(true)} />
 
   return (
-    <Container size="xl" py="xl">
-      <Stack gap="md">
-        <Breadcrumbs>
-          {breadcrumbs.map((crumb) =>
-            crumb.href ? (
-              <Anchor key={crumb.label} component={Link} href={crumb.href} size="sm">
-                {crumb.label}
-              </Anchor>
-            ) : (
-              <Text key={crumb.label} size="sm" fw={700}>
-                {crumb.label}
-              </Text>
-            )
-          )}
-        </Breadcrumbs>
+    <Box px={{ base: 'md', sm: 'xl' }} py="xl" style={{ color: ui.ink }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+        <PageHeader />
 
-        {!wide && (
-          <Box>
-            <Button
-              variant="default"
-              leftSection={<IconListTree size={16} />}
-              rightSection={<IconChevronDown size={14} />}
-              onClick={() => setBrowsing((open) => !open)}
-            >
-              Browse curricula
-            </Button>
-            <Collapse expanded={browsing} mt="xs">
-              {panel}
-            </Collapse>
-          </Box>
-        )}
-
-        <Group align="flex-start" gap="lg" wrap="nowrap">
-          {wide && (
-            <Box w={280} style={{ flexShrink: 0 }}>
-              {panel}
-            </Box>
+        <div
+          style={{
+            marginTop: 22,
+            display: 'grid',
+            gridTemplateColumns: wide ? '260px minmax(0, 1fr)' : 'minmax(0, 1fr)',
+            gap: 20,
+            alignItems: 'start',
+          }}
+        >
+          {wide ? (
+            <div style={{ position: 'sticky', top: 18 }}>{panel}</div>
+          ) : (
+            <div>
+              <UnstyledButton
+                onClick={() => setBrowsing((open) => !open)}
+                aria-expanded={browsing}
+                className={classes.dashed}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: ui.link,
+                  background: '#fff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 10,
+                  padding: '9px 13px',
+                }}
+              >
+                <PathIcon d="M4 6h16M4 12h10M4 18h13" size={14} strokeWidth={2.2} />
+                {browsing ? 'Hide curricula' : 'Browse curricula'}
+              </UnstyledButton>
+              <Collapse expanded={browsing} mt="xs">
+                {panel}
+              </Collapse>
+            </div>
           )}
-          <Box style={{ flex: 1, minWidth: 0 }}>{children}</Box>
-        </Group>
-      </Stack>
+          <div style={{ minWidth: 0 }}>
+            <Crumbs breadcrumbs={breadcrumbs} />
+            {children}
+          </div>
+        </div>
+      </div>
 
       <NewCurriculumModal opened={creating} onClose={() => setCreating(false)} />
-    </Container>
+    </Box>
   )
 }
