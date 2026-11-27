@@ -1,27 +1,27 @@
 import { BaseCommand, flags } from '@adonisjs/core/ace'
-import School from '#models/school'
+import Organisation from '#models/organisation'
 import SkillBankFamilyService from '#services/skill_bank_family_service'
 import SkillBankService from '#services/skill_bank_service'
 
 export default class ImportLegacySkills extends BaseCommand {
   static commandName = 'skills:import-legacy'
-  static description = 'Import existing stage skills into each school skills bank'
+  static description = 'Import existing stage skills into each organisation skills bank'
   static options = { startApp: true }
 
   @flags.number({
-    description: 'Import legacy skills into one school bank',
+    description: 'Import legacy skills into one organisation bank',
   })
-  declare schoolId?: number
+  declare organisationId?: number
 
   @flags.boolean({
-    description: 'Import legacy skills into every school bank',
+    description: 'Import legacy skills into every organisation bank',
   })
   declare all: boolean
 
   async run() {
-    const schools = await this.schoolsToImport()
-    if (schools.length === 0) {
-      this.logger.info('No schools found.')
+    const organisations = await this.organisationsToImport()
+    if (organisations.length === 0) {
+      this.logger.info('No organisations found.')
       return
     }
 
@@ -31,13 +31,15 @@ export default class ImportLegacySkills extends BaseCommand {
 
     let totalImported = 0
     let totalSkipped = 0
-    for (const school of schools) {
-      await families.ensureDefaults(school.organisationId)
-      const summary = await bank.syncLegacyStageSkills(school.organisationId)
+    for (const organisation of organisations) {
+      await families.ensureDefaults(organisation.id)
+      const summary = await bank.syncLegacyStageSkills(organisation.id)
       totalImported += summary.imported
       totalSkipped += summary.skipped
 
-      this.logger.info(`${school.name}: imported ${summary.imported}, skipped ${summary.skipped}`)
+      this.logger.info(
+        `${organisation.name}: imported ${summary.imported}, skipped ${summary.skipped}`
+      )
     }
 
     this.logger.success(
@@ -45,17 +47,17 @@ export default class ImportLegacySkills extends BaseCommand {
     )
   }
 
-  private async schoolsToImport(): Promise<School[]> {
-    if (this.schoolId) {
-      return [await School.findOrFail(this.schoolId)]
+  private async organisationsToImport(): Promise<Organisation[]> {
+    if (this.organisationId) {
+      return [await Organisation.findOrFail(this.organisationId)]
     }
 
-    const schools = await School.query().orderBy('id')
-    if (this.all || schools.length <= 1) {
-      return schools
+    const organisations = await Organisation.query().orderBy('id')
+    if (this.all || organisations.length <= 1) {
+      return organisations
     }
 
-    this.logger.error('Multiple schools found. Pass --school-id=<id> or --all.')
+    this.logger.error('Multiple organisations found. Pass --organisation-id=<id> or --all.')
     this.exitCode = 1
     return []
   }

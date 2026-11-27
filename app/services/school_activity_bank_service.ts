@@ -305,7 +305,7 @@ export default class SchoolActivityBankService {
       .where('organisationId', organisationId)
       .where('isActive', true)
       .preload('activities', (activityQuery) => {
-        activityQuery.where('isActive', true)
+        activityQuery.where('organisationId', organisationId).where('isActive', true)
         if (scope) {
           this.applyScope(activityQuery, scope)
         }

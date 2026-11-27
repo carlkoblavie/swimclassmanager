@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import dbService from '@adonisjs/lucid/services/db'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
@@ -8,8 +9,19 @@ import { SwimmingClassFactory } from '#database/factories/swimming_class_factory
 import ClassLesson from '#models/class_lesson'
 import ClassSkill from '#models/class_skill'
 import LessonActivity from '#models/lesson_activity'
-import { seedRoles, joinSchool, seedCurriculum, seedBankSkill } from '#tests/helpers'
+import SchoolActivity from '#models/school_activity'
+import SchoolActivityCategory from '#models/school_activity_category'
+import SkillBankSkill from '#models/skill_bank_skill'
+import SchoolActivityBankService from '#services/school_activity_bank_service'
+import {
+  seedRoles,
+  joinSchool,
+  seedCurriculum,
+  seedBankSkill,
+  sendPageRequest,
+} from '#tests/helpers'
 import { RoleName } from '#values/role'
+import { SkillBankFamilyKey } from '#values/skill_bank_family'
 
 /**
  * One organisation with two schools (A and B), an administrator active in
@@ -188,5 +200,90 @@ test.group('Curriculum banks organisation scope', (group) => {
 
     await page.assertVisible(page.getByText('Tuesday Splash', { exact: true }).first())
     await page.assertVisible(page.getByText('Sculling on the back').first())
+  })
+
+  test('another organisation cannot change or delete this organisation’s bank rows', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { schoolA, userX } = await seedOrganisationWithTwoSchools()
+    await new SchoolActivityBankService().ensureStarterBank(schoolA.organisationId)
+    const skill = await SkillBankSkill.create({
+      organisationId: schoolA.organisationId,
+      sourceType: 'school',
+      sourceKey: null,
+      sourceVersion: null,
+      family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+      name: 'Egg-beater kick',
+      description: null,
+      passCriteria: null,
+      position: 1,
+      isActive: true,
+      createdByUserId: null,
+    })
+    const activity = await SchoolActivity.query()
+      .where('organisationId', schoolA.organisationId)
+      .orderBy('id')
+      .firstOrFail()
+    const activityName = activity.name
+
+    await browserContext.loginAs(userX)
+    const page = await visit(route('skill_bank.index'))
+
+    const statuses = [
+      await sendPageRequest(page, 'PUT', urlFor('skill_bank.update', { id: skill.id }), {
+        familyKey: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+        name: 'Hijacked skill',
+      }),
+      await sendPageRequest(page, 'DELETE', urlFor('skill_bank.destroy', { id: skill.id })),
+      await sendPageRequest(page, 'PUT', urlFor('activity_bank.update', { id: activity.id }), {
+        schoolActivityCategoryId: activity.schoolActivityCategoryId,
+        name: 'Hijacked activity',
+        ledBy: 1,
+      }),
+      await sendPageRequest(page, 'DELETE', urlFor('activity_bank.destroy', { id: activity.id })),
+    ]
+
+    assert.deepEqual(statuses, [404, 404, 404, 404])
+    await skill.refresh()
+    await activity.refresh()
+    assert.equal(skill.name, 'Egg-beater kick')
+    assert.isTrue(Boolean(skill.isActive))
+    assert.equal(activity.name, activityName)
+    assert.isTrue(Boolean(activity.isActive))
+  })
+
+  test('an activity cannot be moved into another organisation’s category', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { schoolA, userA, schoolX } = await seedOrganisationWithTwoSchools()
+    const bank = new SchoolActivityBankService()
+    await bank.ensureStarterBank(schoolA.organisationId)
+    await bank.ensureStarterBank(schoolX.organisationId)
+    const activity = await SchoolActivity.query()
+      .where('organisationId', schoolA.organisationId)
+      .orderBy('id')
+      .firstOrFail()
+    const originalCategoryId = activity.schoolActivityCategoryId
+    const otherCategory = await SchoolActivityCategory.query()
+      .where('organisationId', schoolX.organisationId)
+      .orderBy('id')
+      .firstOrFail()
+
+    await browserContext.loginAs(userA)
+    const page = await visit(route('activity_bank.index'))
+    await sendPageRequest(page, 'PUT', urlFor('activity_bank.update', { id: activity.id }), {
+      schoolActivityCategoryId: otherCategory.id,
+      name: activity.name,
+      ledBy: activity.ledBy,
+    })
+
+    await activity.refresh()
+    assert.equal(activity.schoolActivityCategoryId, originalCategoryId)
   })
 })

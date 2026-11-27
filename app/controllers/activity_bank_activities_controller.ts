@@ -53,6 +53,16 @@ async function syncActivityTags(
   }
 }
 
+async function categoryBelongsToOrganisation(organisationId: number, categoryId: number) {
+  const category = await db
+    .from('school_activity_categories')
+    .where('id', categoryId)
+    .where('organisation_id', organisationId)
+    .first()
+
+  return Boolean(category)
+}
+
 async function assertActivityTagsBelongToBank(
   organisationId: number,
   payload: Pick<ActivityPayload, 'ageGroupIds' | 'skillBankSkillIds'>
@@ -188,12 +198,7 @@ export default class ActivityBankActivitiesController {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(storeSchoolActivityValidator)
 
-    const category = await db
-      .from('school_activity_categories')
-      .where('id', payload.schoolActivityCategoryId)
-      .where('organisation_id', organisationId)
-      .first()
-    if (!category) {
+    if (!(await categoryBelongsToOrganisation(organisationId, payload.schoolActivityCategoryId))) {
       session.flash('error', 'Choose a category from this organisation.')
       return response.redirect().back()
     }
@@ -228,6 +233,10 @@ export default class ActivityBankActivitiesController {
       .where('id', params.id)
       .where('organisationId', organisationId)
       .firstOrFail()
+    if (!(await categoryBelongsToOrganisation(organisationId, payload.schoolActivityCategoryId))) {
+      session.flash('error', 'Choose a category from this organisation.')
+      return response.redirect().back()
+    }
     await assertActivityTagsBelongToBank(organisationId, payload)
 
     activity.merge({

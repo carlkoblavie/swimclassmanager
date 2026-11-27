@@ -7,6 +7,7 @@ import Role from '#models/role'
 import Membership from '#models/membership'
 import SwimYear from '#models/swim_year'
 import type User from '#models/user'
+import type { Page } from 'playwright'
 import LevelStage from '#models/level_stage'
 import LevelStageActivity from '#models/level_stage_activity'
 import LevelStageSkill from '#models/level_stage_skill'
@@ -140,4 +141,38 @@ export async function seedBankSkill(
     isActive: true,
     createdByUserId: null,
   })
+}
+
+/**
+ * Send a raw JSON request from inside an authenticated page, carrying the
+ * XSRF cookie the app set, the way Inertia does. For requests the UI never
+ * offers, such as another organisation's ids. Returns the final status.
+ */
+export async function sendPageRequest(
+  page: Page,
+  method: 'PUT' | 'DELETE',
+  url: string,
+  body: Record<string, unknown> = {}
+): Promise<number> {
+  return page.evaluate(
+    async (request) => {
+      // Runs in the browser; the server tsconfig has no DOM lib.
+      const { document } = globalThis as unknown as { document: { cookie: string } }
+      const xsrf = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length)
+      const response = await fetch(request.url, {
+        method: request.method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/html',
+          'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? ''),
+        },
+        body: request.method === 'DELETE' ? undefined : JSON.stringify(request.body),
+      })
+      return response.status
+    },
+    { method, url, body }
+  )
 }
