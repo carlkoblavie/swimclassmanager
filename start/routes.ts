@@ -310,6 +310,29 @@ router
       .only(['update', 'destroy'])
       .as('curriculum_classes')
       .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-classes/:classId/goals', [controllers.CurriculumClassGoals, 'store'])
+      .as('curriculum_class_goals.store')
+      .where('classId', router.matchers.number())
+    router
+      .resource('curriculum-class-goals', controllers.CurriculumClassGoals)
+      .only(['update', 'destroy'])
+      .as('curriculum_class_goals')
+      .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-classes/:classId/skills', [controllers.CurriculumClassSkills, 'store'])
+      .as('curriculum_class_skills.store')
+      .where('classId', router.matchers.number())
+    router
+      .delete('curriculum-classes/:classId/skills/:id', [
+        controllers.CurriculumClassSkills,
+        'destroy',
+      ])
+      .as('curriculum_class_skills.destroy')
+      .where('classId', router.matchers.number())
+      .where('id', router.matchers.number())
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

@@ -59,7 +59,7 @@ export default class CurriculumStagesController {
       .where('curriculumStageId', stage.id)
       .orderBy('position')
       .preload('stage')
-      .preload('curriculumClass')
+      .preload('curriculumClass', (query) => query.withCount('goals').withCount('skills'))
     // Library classes not yet in this curriculum, offered by "Pick from library".
     const placedIds = await CurriculumStageClass.query()
       .where('curriculumId', stage.curriculumId)
@@ -81,8 +81,8 @@ export default class CurriculumStagesController {
         mainObjective: placement.curriculumClass.mainObjective,
         durationMinutes: placement.curriculumClass.durationMinutes,
         lessonCount: 0,
-        goalCount: 0,
-        skillCount: 0,
+        goalCount: Number(placement.curriculumClass.$extras.goals_count ?? 0),
+        skillCount: Number(placement.curriculumClass.$extras.skills_count ?? 0),
       })),
       library: library.map((entry) => ({
         id: entry.id,
@@ -91,6 +91,7 @@ export default class CurriculumStagesController {
       })),
       curriculum: { id: stage.curriculum.id, name: stage.curriculum.name },
       stage: { id: stage.id, name: stage.name, num: stage.position, total },
+      nextCode: await outline.nextCodeFor(stage),
     })
   }
 

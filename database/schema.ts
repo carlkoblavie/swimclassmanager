@@ -97,6 +97,38 @@ export class CurriculumSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CurriculumClassGoalSchema extends BaseModel {
+  static $columns = ['createdAt', 'curriculumClassId', 'id', 'position', 'text', 'updatedAt'] as const
+  $columns = CurriculumClassGoalSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare curriculumClassId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare position: number
+  @column()
+  declare text: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CurriculumClassSkillSchema extends BaseModel {
+  static $columns = ['createdAt', 'curriculumClassId', 'id', 'skillBankSkillId', 'updatedAt'] as const
+  $columns = CurriculumClassSkillSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare curriculumClassId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare skillBankSkillId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class CurriculumClassSchema extends BaseModel {
   static $columns = ['createdAt', 'durationMinutes', 'id', 'mainObjective', 'name', 'organisationId', 'updatedAt'] as const
   $columns = CurriculumClassSchema.$columns

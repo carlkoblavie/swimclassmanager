@@ -5,6 +5,7 @@ import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
+import SkillBankService from '#services/skill_bank_service'
 import PositionService from '#services/position_service'
 import {
   storeCurriculumPlacementValidator,
@@ -97,10 +98,18 @@ export default class CurriculumPlacementsController {
   }
 
   @inject()
-  async show({ auth, params, inertia }: HttpContext, outline: CurriculumOutlineService) {
+  async show(
+    { auth, params, inertia }: HttpContext,
+    outline: CurriculumOutlineService,
+    skillBank: SkillBankService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const placement = await ownedPlacement(params.id, organisationId)
     const curriculumClass = placement.curriculumClass
+    await curriculumClass.load('goals')
+    await curriculumClass.load('skills', (query) => query.orderBy('name'))
+    const bank = await skillBank.forOrganisation(organisationId)
+    const coveredIds = new Set(curriculumClass.skills.map((skill) => skill.id))
     const tree = await outline.treeFor(organisationId)
     const ladder = (await outline.outline(placement.curriculumId)).stages.flatMap(
       (stage) => stage.placements
@@ -120,6 +129,15 @@ export default class CurriculumPlacementsController {
         durationMinutes: curriculumClass.durationMinutes,
         mainObjective: curriculumClass.mainObjective,
       },
+      goals: curriculumClass.goals.map((goal) => ({ id: goal.id, text: goal.text })),
+      skills: curriculumClass.skills.map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        family: skill.family,
+      })),
+      bank: bank
+        .filter((skill) => !coveredIds.has(skill.id))
+        .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
       previous: neighbour(ladder[index - 1]),
       next: neighbour(ladder[index + 1]),
       usedIn: await outline.usedIn(curriculumClass.id, organisationId),

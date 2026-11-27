@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
 import {
+  ActionIcon,
   Anchor,
   Button,
   Card,
@@ -16,10 +17,19 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconChevronLeft, IconChevronRight, IconPencil, IconTrash } from '@tabler/icons-react'
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconPencil,
+  IconPlus,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
+
+type SkillOption = { id: number; name: string; family: string }
 
 type Neighbour = { placementId: number; code: string; name: string } | null
 
@@ -34,6 +44,9 @@ type PageProps = InertiaProps<{
     durationMinutes: number
     mainObjective: string | null
   }
+  goals: { id: number; text: string }[]
+  skills: SkillOption[]
+  bank: SkillOption[]
   previous: Neighbour
   next: Neighbour
   usedIn: { curriculumId: number; curriculumName: string; placementId: number; code: string }[]
@@ -106,12 +119,22 @@ export default function CurriculumClassPage({
   stage,
   placement,
   curriculumClass,
+  goals,
+  skills,
+  bank,
   previous,
   next,
   usedIn,
 }: PageProps) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [editingGoalId, setEditingGoalId] = useState<number | null>(null)
+  const [skillQuery, setSkillQuery] = useState('')
+  const skillMatches = skillQuery.trim()
+    ? bank
+        .filter((skill) => skill.name.toLowerCase().includes(skillQuery.trim().toLowerCase()))
+        .slice(0, 8)
+    : []
   const title = `${placement.code} ${curriculumClass.name}`
 
   return (
@@ -156,10 +179,11 @@ export default function CurriculumClassPage({
           </Group>
         </Group>
 
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
+        <SimpleGrid cols={{ base: 1, sm: 4 }}>
           <FactTile label="Duration" value={`${curriculumClass.durationMinutes} min`} />
           <FactTile label="Lessons" value="0" note="0 min total" />
-          <FactTile label="Skills" value="0" />
+          <FactTile label="Goals" value={String(goals.length)} />
+          <FactTile label="Skills" value={String(skills.length)} />
         </SimpleGrid>
 
         <Paper withBorder radius="md" p="lg">
@@ -168,6 +192,164 @@ export default function CurriculumClassPage({
             <Text size="sm" c={curriculumClass.mainObjective ? undefined : 'dimmed'}>
               {curriculumClass.mainObjective ?? 'Nothing written yet'}
             </Text>
+          </Stack>
+        </Paper>
+
+        <Paper withBorder radius="md" p="lg">
+          <Stack gap="sm">
+            <SectionLabel>{`Assessment goals · ${goals.length}`}</SectionLabel>
+            {goals.length === 0 && (
+              <Text size="sm" c="dimmed">
+                No goals yet
+              </Text>
+            )}
+            {goals.map((goal, index) =>
+              editingGoalId === goal.id ? (
+                <Form
+                  key={goal.id}
+                  route="curriculum_class_goals.update"
+                  routeParams={{ id: goal.id }}
+                  onSuccess={() => setEditingGoalId(null)}
+                >
+                  {({ processing, errors }) => (
+                    <Group gap="xs" align="flex-end" wrap="nowrap">
+                      <TextInput
+                        name="text"
+                        label="Goal text"
+                        defaultValue={goal.text}
+                        required
+                        error={errors.text}
+                        style={{ flex: 1 }}
+                      />
+                      <Button type="submit" loading={processing}>
+                        Save goal
+                      </Button>
+                      <Button variant="default" onClick={() => setEditingGoalId(null)}>
+                        Cancel
+                      </Button>
+                    </Group>
+                  )}
+                </Form>
+              ) : (
+                <Group key={goal.id} justify="space-between" wrap="nowrap">
+                  <Text size="sm">
+                    <Text span c="dimmed">
+                      {index + 1}.
+                    </Text>{' '}
+                    {goal.text}
+                  </Text>
+                  <Group gap={4} wrap="nowrap">
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      aria-label={`Edit goal ${index + 1}`}
+                      onClick={() => setEditingGoalId(goal.id)}
+                    >
+                      <IconPencil size={16} />
+                    </ActionIcon>
+                    <Form route="curriculum_class_goals.destroy" routeParams={{ id: goal.id }}>
+                      <ActionIcon
+                        type="submit"
+                        variant="subtle"
+                        color="red"
+                        aria-label={`Delete goal ${index + 1}`}
+                      >
+                        <IconTrash size={16} />
+                      </ActionIcon>
+                    </Form>
+                  </Group>
+                </Group>
+              )
+            )}
+            <Form
+              route="curriculum_class_goals.store"
+              routeParams={{ classId: curriculumClass.id }}
+              resetOnSuccess
+            >
+              {({ processing, errors }) => (
+                <Group gap="xs" align="flex-end" wrap="nowrap">
+                  <TextInput
+                    name="text"
+                    label="New goal"
+                    placeholder="What the learner should show"
+                    error={errors.text}
+                    style={{ flex: 1 }}
+                  />
+                  <Button type="submit" loading={processing} leftSection={<IconPlus size={16} />}>
+                    Add goal
+                  </Button>
+                </Group>
+              )}
+            </Form>
+          </Stack>
+        </Paper>
+
+        <Paper withBorder radius="md" p="lg">
+          <Stack gap="sm">
+            <SectionLabel>{`Skills covered · ${skills.length}`}</SectionLabel>
+            <div data-testid="covered-skills">
+              <Stack gap="xs">
+                {skills.length === 0 && (
+                  <Text size="sm" c="dimmed">
+                    No skills yet
+                  </Text>
+                )}
+                {skills.map((skill) => (
+                  <Group key={skill.id} justify="space-between" wrap="nowrap">
+                    <Text size="sm">{skill.name}</Text>
+                    <Form
+                      route="curriculum_class_skills.destroy"
+                      routeParams={{ classId: curriculumClass.id, id: skill.id }}
+                    >
+                      <ActionIcon
+                        type="submit"
+                        variant="subtle"
+                        color="gray"
+                        aria-label={`Remove ${skill.name}`}
+                      >
+                        <IconX size={16} />
+                      </ActionIcon>
+                    </Form>
+                  </Group>
+                ))}
+              </Stack>
+            </div>
+            <TextInput
+              label="Search skills"
+              placeholder="Search the skill bank"
+              value={skillQuery}
+              onChange={(event) => setSkillQuery(event.currentTarget.value)}
+            />
+            {skillQuery.trim() && skillMatches.length === 0 && (
+              <Text size="sm" c="dimmed">
+                No matching skills
+              </Text>
+            )}
+            {skillMatches.map((skill) => (
+              <Form
+                key={skill.id}
+                route="curriculum_class_skills.store"
+                routeParams={{ classId: curriculumClass.id }}
+                onSuccess={() => setSkillQuery('')}
+              >
+                {({ processing }) => (
+                  <>
+                    <input type="hidden" name="skillBankSkillId" value={skill.id} />
+                    <Button
+                      type="submit"
+                      variant="default"
+                      fullWidth
+                      justify="space-between"
+                      loading={processing}
+                      aria-label={`Add ${skill.name}`}
+                      rightSection={<IconPlus size={16} />}
+                    >
+                      {skill.name}
+                    </Button>
+                  </>
+                )}
+              </Form>
+            ))}
           </Stack>
         </Paper>
 
@@ -189,11 +371,8 @@ export default function CurriculumClassPage({
                   component={Link}
                   href={urlFor('curriculum_placements.show', { id: usage.placementId })}
                 >
-                  {usage.curriculumName}
-                </Anchor>{' '}
-                <Text span c="dimmed">
-                  as {usage.code}
-                </Text>
+                  {`${usage.curriculumName} · ${usage.code}`}
+                </Anchor>
               </Text>
             ))}
           </Stack>

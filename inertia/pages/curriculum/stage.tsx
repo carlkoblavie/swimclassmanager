@@ -23,6 +23,7 @@ type PageProps = InertiaProps<{
     skillCount: number
   }[]
   library: LibraryClass[]
+  nextCode: string
 }>
 
 function plural(count: number, one: string, many: string) {
@@ -98,10 +99,10 @@ export default function CurriculumStagePage({
   stage,
   placements,
   library,
+  nextCode,
 }: PageProps) {
   const [deleting, setDeleting] = useState(false)
   const [adding, setAdding] = useState(false)
-  const nextCode = `${stage.num}.${placements.length + 1}`
 
   return (
     <CurriculumShell

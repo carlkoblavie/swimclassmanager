@@ -1,4 +1,5 @@
 import Curriculum from '#models/curriculum'
+import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 
 export type CurriculumTreeNode = {
@@ -39,6 +40,16 @@ export default class CurriculumOutlineService {
   /** `placement.stage` must be preloaded. */
   codeFor(placement: CurriculumStageClass): string {
     return `${placement.stage.position}.${placement.position}`
+  }
+
+  /** The code the next class added to this stage would get. */
+  async nextCodeFor(stage: CurriculumStage): Promise<string> {
+    const count = await CurriculumStageClass.query()
+      .where('curriculumStageId', stage.id)
+      .count('* as total')
+      .first()
+      .then((row) => Number(row?.$extras.total ?? 0))
+    return `${stage.position}.${count + 1}`
   }
 
   /** Stages in order, each with its placed classes in order. */

@@ -34,3 +34,11 @@ export const updateCurriculumClassValidator = vine.create({
   durationMinutes: vine.number().withoutDecimals().min(1).max(600).optional(),
   mainObjective: vine.string().trim().maxLength(2000).nullable().optional(),
 })
+
+export const curriculumClassGoalValidator = vine.create({
+  text: vine.string().trim().minLength(1).maxLength(500),
+})
+
+export const storeCurriculumClassSkillValidator = vine.create({
+  skillBankSkillId: vine.number().positive(),
+})
