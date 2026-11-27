@@ -112,3 +112,24 @@ export function bankPackSkillSourceKey(packKey: string, skillKey: string) {
 export function bankPackActivitySourceKey(packKey: string, activityKey: string) {
   return `${packKey}:activity:${activityKey}`
 }
+
+/** Numeric dot-separated comparison (missing parts are 0). null sorts before any version. */
+export function compareVersions(a: string | null, b: string | null): number {
+  if (a === null || b === null) {
+    if (a === b) return 0
+    return a === null ? -1 : 1
+  }
+
+  const aParts = a.split('.').map((part) => Number(part))
+  const bParts = b.split('.').map((part) => Number(part))
+  const length = Math.max(aParts.length, bParts.length)
+
+  for (let index = 0; index < length; index += 1) {
+    const aPart = aParts[index] ?? 0
+    const bPart = bParts[index] ?? 0
+    if (aPart < bPart) return -1
+    if (aPart > bPart) return 1
+  }
+
+  return 0
+}

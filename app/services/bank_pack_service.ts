@@ -7,6 +7,7 @@ import SkillBankService from '#services/skill_bank_service'
 import {
   bankPackActivitySourceKey,
   bankPackSkillSourceKey,
+  compareVersions,
   DEFAULT_BANK_PACKS,
   type BankPackDefinition,
 } from '#values/bank_pack'
@@ -52,28 +53,7 @@ function normalizeBoolean(value: boolean | number) {
 }
 
 function versionIsBehind(current: string | null | undefined, latest: string) {
-  if (!current) {
-    return true
-  }
-
-  const currentParts = current.split('.').map((part) => Number(part))
-  const latestParts = latest.split('.').map((part) => Number(part))
-  const length = Math.max(currentParts.length, latestParts.length)
-
-  for (let index = 0; index < length; index += 1) {
-    const currentPart = currentParts[index] ?? 0
-    const latestPart = latestParts[index] ?? 0
-
-    if (currentPart < latestPart) {
-      return true
-    }
-
-    if (currentPart > latestPart) {
-      return false
-    }
-  }
-
-  return false
+  return compareVersions(current ?? null, latest) < 0
 }
 
 export default class BankPackService {
