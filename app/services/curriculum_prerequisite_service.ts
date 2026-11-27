@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
+import { byName } from '#services/natural_sort'
 
 export type CurriculumWarning = {
   placementId: number
@@ -68,7 +69,7 @@ export default class CurriculumPrerequisiteService {
         'curriculum_classes.id as prerequisiteId',
         'curriculum_classes.name as prerequisiteName'
       )
-      .orderBy('curriculum_classes.name')
+    links.sort((a, b) => byName(a.prerequisiteName, b.prerequisiteName))
     const withSkills = new Set(
       (
         await db

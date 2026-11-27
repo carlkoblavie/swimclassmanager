@@ -30,9 +30,7 @@ async function skill(organisationId: number, name: string) {
 test.group('Curriculum stat totals', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
-  test('shared skills count once, goals sum, unplaced classes are excluded', async ({
-    assert,
-  }) => {
+  test('shared skills count once, goals sum, unplaced classes are excluded', async ({ assert }) => {
     const organisation = await OrganisationFactory.create()
     const make = (name: string) =>
       CurriculumClass.create({ organisationId: organisation.id, name, durationMinutes: 30 })
@@ -86,5 +84,22 @@ test.group('Curriculum stat totals', (group) => {
       skills: 2,
       goals: 3,
     })
+  })
+})
+
+test.group('Curriculum side tree order', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+
+  test('curricula are in natural, case-insensitive name order', async ({ assert }) => {
+    const organisation = await OrganisationFactory.create()
+    for (const name of ['Stage 10', 'beginners', 'Stage 2', 'Adults']) {
+      await Curriculum.create({ organisationId: organisation.id, name })
+    }
+
+    const tree = await new CurriculumOutlineService().treeFor(organisation.id)
+    assert.deepEqual(
+      tree.map((node) => node.name),
+      ['Adults', 'beginners', 'Stage 2', 'Stage 10']
+    )
   })
 })

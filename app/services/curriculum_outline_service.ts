@@ -2,6 +2,7 @@ import Curriculum from '#models/curriculum'
 import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
+import { byName } from '#services/natural_sort'
 
 export type CurriculumTreeNode = {
   id: number
@@ -94,7 +95,7 @@ export default class CurriculumOutlineService {
         placementId: placement.id,
         code: this.codeFor(placement),
       }))
-      .sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
+      .sort((a, b) => byName(a.curriculumName, b.curriculumName))
   }
 
   /** `usedIn` for every class of the organisation at once, keyed by class id. */
@@ -116,7 +117,7 @@ export default class CurriculumOutlineService {
       usage.set(placement.curriculumClassId, entries)
     }
     for (const entries of usage.values()) {
-      entries.sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
+      entries.sort((a, b) => byName(a.curriculumName, b.curriculumName))
     }
     return usage
   }
@@ -165,7 +166,6 @@ export default class CurriculumOutlineService {
   async treeFor(organisationId: number): Promise<CurriculumTreeNode[]> {
     const curricula = await Curriculum.query()
       .where('organisationId', organisationId)
-      .orderBy('name')
       .preload('stages', (stages) =>
         stages.preload('placements', (placements) =>
           placements
@@ -173,6 +173,8 @@ export default class CurriculumOutlineService {
             .preload('curriculumClass', (query) => query.withCount('skills'))
         )
       )
+
+    curricula.sort((a, b) => byName(a.name, b.name) || a.id - b.id)
 
     return curricula.map((curriculum) => {
       const stages = curriculum.stages.map((stage) => {

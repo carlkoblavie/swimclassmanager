@@ -9,6 +9,7 @@ import CurriculumStageSkill from '#models/curriculum_stage_skill'
 import Level from '#models/level'
 import type LevelStageSkill from '#models/level_stage_skill'
 import SkillBankSkill from '#models/skill_bank_skill'
+import { byName } from '#services/natural_sort'
 import SkillBankService from '#services/skill_bank_service'
 
 /** How long a class made by an import lasts, until the author changes it. */
@@ -37,9 +38,10 @@ export default class CurriculumImportService {
       .withCount('stages')
       .join('programs', 'programs.id', 'levels.program_id')
       .select('levels.*')
-      .orderBy('programs.name')
       .orderBy('levels.code')
       .orderBy('levels.id')
+    // Stable, so each program's levels stay in code order.
+    levels.sort((a, b) => byName(a.program.name, b.program.name) || a.program.id - b.program.id)
 
     return levels.map((level) => ({
       id: level.id,
