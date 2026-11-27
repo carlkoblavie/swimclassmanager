@@ -8,11 +8,11 @@ export default class SchoolActivityCategoryTransformer extends BaseTransformer<S
     const activities = preloaded.activities ?? []
 
     return {
-      ...this.pick(this.resource, ['id', 'schoolId', 'name', 'purpose', 'position']),
+      ...this.pick(this.resource, ['id', 'organisationId', 'name', 'purpose', 'position']),
       activities: activities.map((activity) => ({
         ...this.pick(activity, [
           'id',
-          'schoolId',
+          'organisationId',
           'schoolActivityCategoryId',
           'levelId',
           'levelStageId',

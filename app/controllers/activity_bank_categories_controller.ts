@@ -4,11 +4,11 @@ import { updateSchoolActivityCategoryValidator } from '#validators/bank'
 
 export default class ActivityBankCategoriesController {
   async update({ auth, request, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateSchoolActivityCategoryValidator)
     const category = await SchoolActivityCategory.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
 
     category.name = payload.name
@@ -19,10 +19,10 @@ export default class ActivityBankCategoriesController {
   }
 
   async destroy({ auth, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const category = await SchoolActivityCategory.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
 
     category.isActive = false

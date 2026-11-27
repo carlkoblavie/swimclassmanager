@@ -198,7 +198,7 @@ test.group('Class lessons', (group) => {
 
     await page.assertVisible('text=Lesson planned.')
     await db.assertHas('school_activities', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       name: 'Wall balance float',
       duration_minutes: 7,
       source_type: 'school',

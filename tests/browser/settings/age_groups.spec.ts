@@ -58,7 +58,7 @@ test.group('School age group settings', (group) => {
     await page.getByRole('button', { name: 'Save age group' }).click()
     await page.assertVisible('text=Age group updated.')
     await db.assertHas('school_age_groups', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       age_group_key: 'six_to_seventeen',
       display_name: 'Water Teens',
       min_age_year: 6,
@@ -72,7 +72,7 @@ test.group('School age group settings', (group) => {
     await page.getByRole('button', { name: 'Create age group' }).click()
     await page.assertVisible('text=Age group added.')
     await db.assertHas('school_age_groups', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       age_group_key: 'masters',
       display_name: 'Masters',
       min_age_year: 40,
@@ -83,7 +83,7 @@ test.group('School age group settings', (group) => {
     await page.getByRole('button', { name: 'Disable age group 6 and below' }).click()
     await page.assertVisible('text=Age group disabled.')
     await db.assertHas('school_age_groups', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       age_group_key: 'six_and_below',
       is_active: false,
     })

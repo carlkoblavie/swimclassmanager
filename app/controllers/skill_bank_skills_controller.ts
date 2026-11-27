@@ -7,17 +7,20 @@ import SkillBankFamilyService from '#services/skill_bank_family_service'
 import SkillBankService, { globalSkillOverrideSourceKey } from '#services/skill_bank_service'
 import { storeSkillBankSkillValidator, updateSkillBankSkillValidator } from '#validators/bank'
 
-async function schoolActivityIds(schoolId: number): Promise<number[]> {
-  const rows = await db.from('school_activities').where('school_id', schoolId).select('id')
+async function organisationActivityIds(organisationId: number): Promise<number[]> {
+  const rows = await db
+    .from('school_activities')
+    .where('organisation_id', organisationId)
+    .select('id')
   return rows.map((row) => Number(row.id))
 }
 
-async function moveSchoolActivitySkillTags(
-  schoolId: number,
+async function moveActivitySkillTags(
+  organisationId: number,
   fromSkillId: number,
   toSkillId: number
 ) {
-  const activityIds = await schoolActivityIds(schoolId)
+  const activityIds = await organisationActivityIds(organisationId)
   if (activityIds.length === 0) {
     return
   }
@@ -50,8 +53,8 @@ async function moveSchoolActivitySkillTags(
     .update({ skill_bank_skill_id: toSkillId })
 }
 
-async function removeSchoolActivitySkillTags(schoolId: number, skillId: number) {
-  const activityIds = await schoolActivityIds(schoolId)
+async function removeActivitySkillTags(organisationId: number, skillId: number) {
+  const activityIds = await organisationActivityIds(organisationId)
   if (activityIds.length === 0) {
     return
   }
@@ -71,13 +74,13 @@ export default class SkillBankSkillsController {
     families: SkillBankFamilyService,
     packs: BankPackService
   ) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
-    await packs.syncEnabledPacks(schoolId)
-    const [allSkills, schoolFamilies] = await Promise.all([
-      bank.forSchool(schoolId),
-      families.forSchool(schoolId),
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
+    await packs.syncEnabledPacks(organisationId)
+    const [allSkills, organisationFamilies] = await Promise.all([
+      bank.forOrganisation(organisationId),
+      families.forOrganisation(organisationId),
     ])
-    const activeFamilyKeys = new Set(schoolFamilies.map((family) => family.familyKey))
+    const activeFamilyKeys = new Set(organisationFamilies.map((family) => family.familyKey))
     const skills = allSkills.filter((skill) => activeFamilyKeys.has(skill.family))
     const skillIds = skills.map((skill) => skill.id)
     const linkedActivityRows =
@@ -90,7 +93,7 @@ export default class SkillBankSkillsController {
               'school_activity_skill_bank_skills.school_activity_id'
             )
             .whereIn('skill_bank_skill_id', skillIds)
-            .where('school_activities.school_id', schoolId)
+            .where('school_activities.organisation_id', organisationId)
             .where('school_activities.is_active', true)
             .select('skill_bank_skill_id')
         : []
@@ -108,7 +111,7 @@ export default class SkillBankSkillsController {
     }
 
     return inertia.render('banks/skills', {
-      families: schoolFamilies.map((family) => ({
+      families: organisationFamilies.map((family) => ({
         id: family.id,
         familyKey: family.familyKey,
         displayName: family.displayName,
@@ -117,7 +120,7 @@ export default class SkillBankSkillsController {
       })),
       skills: skills.map((skill) => ({
         id: skill.id,
-        schoolId: skill.schoolId,
+        organisationId: skill.organisationId,
         sourceType: skill.sourceType,
         sourceKey: skill.sourceKey,
         familyKey: skill.family,
@@ -126,8 +129,8 @@ export default class SkillBankSkillsController {
         passCriteria: skill.passCriteria,
         position: skill.position,
         editable:
-          skill.schoolId === null ||
-          (skill.schoolId === schoolId &&
+          skill.organisationId === null ||
+          (skill.organisationId === organisationId &&
             ['school', 'pack', 'global', 'legacy'].includes(skill.sourceType)),
       })),
     })
@@ -141,24 +144,24 @@ export default class SkillBankSkillsController {
   ) {
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(storeSkillBankSkillValidator)
-    const schoolId = user.activeSchoolId!
-    const family = (await families.forSchool(schoolId)).find(
+    const organisationId = user.activeOrganisationId!
+    const family = (await families.forOrganisation(organisationId)).find(
       (candidate) => candidate.familyKey === payload.familyKey
     )
     if (!family) {
-      session.flash('error', 'Choose a skill family from this school.')
+      session.flash('error', 'Choose a skill family from this organisation.')
       return response.redirect().back()
     }
 
     await SkillBankSkill.create({
-      schoolId,
+      organisationId,
       sourceType: 'school',
       sourceKey: null,
       family: payload.familyKey,
       name: payload.name,
       description: payload.description ?? null,
       passCriteria: payload.passCriteria ?? null,
-      position: await bank.nextSchoolPosition(schoolId, payload.familyKey),
+      position: await bank.nextOrganisationPosition(organisationId, payload.familyKey),
       isActive: true,
       createdByUserId: user.id,
     })
@@ -174,24 +177,24 @@ export default class SkillBankSkillsController {
     bank: SkillBankService
   ) {
     const user = auth.getUserOrFail()
-    const schoolId = user.activeSchoolId!
+    const organisationId = user.activeOrganisationId!
     const payload = await request.validateUsing(updateSkillBankSkillValidator)
     const skill = await SkillBankSkill.query()
       .where('id', params.id)
-      .where((query) => query.where('schoolId', schoolId).orWhereNull('schoolId'))
+      .where((query) => query.where('organisationId', organisationId).orWhereNull('organisationId'))
       .firstOrFail()
-    const family = (await families.forSchool(schoolId)).find(
+    const family = (await families.forOrganisation(organisationId)).find(
       (candidate) => candidate.familyKey === payload.familyKey
     )
     if (!family) {
-      session.flash('error', 'Choose a skill family from this school.')
+      session.flash('error', 'Choose a skill family from this organisation.')
       return response.redirect().back()
     }
 
-    if (skill.schoolId === null) {
+    if (skill.organisationId === null) {
       const overrideSourceKey = globalSkillOverrideSourceKey(skill.id)
       const existingOverride = await SkillBankSkill.query()
-        .where('schoolId', schoolId)
+        .where('organisationId', organisationId)
         .where('sourceType', 'global')
         .where('sourceKey', overrideSourceKey)
         .first()
@@ -206,10 +209,10 @@ export default class SkillBankSkillsController {
           isActive: true,
         })
         await existingOverride.save()
-        await moveSchoolActivitySkillTags(schoolId, skill.id, existingOverride.id)
+        await moveActivitySkillTags(organisationId, skill.id, existingOverride.id)
       } else {
         const override = await SkillBankSkill.create({
-          schoolId,
+          organisationId,
           sourceType: 'global',
           sourceKey: overrideSourceKey,
           sourceVersion: null,
@@ -217,11 +220,11 @@ export default class SkillBankSkillsController {
           name: payload.name,
           description: payload.description ?? null,
           passCriteria: payload.passCriteria ?? null,
-          position: await bank.nextSchoolPosition(schoolId, payload.familyKey),
+          position: await bank.nextOrganisationPosition(organisationId, payload.familyKey),
           isActive: true,
           createdByUserId: user.id,
         })
-        await moveSchoolActivitySkillTags(schoolId, skill.id, override.id)
+        await moveActivitySkillTags(organisationId, skill.id, override.id)
       }
 
       session.flash('success', 'Skill updated.')
@@ -243,16 +246,16 @@ export default class SkillBankSkillsController {
 
   async destroy({ auth, response, params, session }: HttpContext) {
     const user = auth.getUserOrFail()
-    const schoolId = user.activeSchoolId!
+    const organisationId = user.activeOrganisationId!
     const skill = await SkillBankSkill.query()
       .where('id', params.id)
-      .where((query) => query.where('schoolId', schoolId).orWhereNull('schoolId'))
+      .where((query) => query.where('organisationId', organisationId).orWhereNull('organisationId'))
       .firstOrFail()
 
-    if (skill.schoolId === null) {
+    if (skill.organisationId === null) {
       const overrideSourceKey = globalSkillOverrideSourceKey(skill.id)
       const existingOverride = await SkillBankSkill.query()
-        .where('schoolId', schoolId)
+        .where('organisationId', organisationId)
         .where('sourceType', 'global')
         .where('sourceKey', overrideSourceKey)
         .first()
@@ -261,10 +264,10 @@ export default class SkillBankSkillsController {
         existingOverride.isActive = false
         existingOverride.sourceVersion = null
         await existingOverride.save()
-        await removeSchoolActivitySkillTags(schoolId, existingOverride.id)
+        await removeActivitySkillTags(organisationId, existingOverride.id)
       } else {
         await SkillBankSkill.create({
-          schoolId,
+          organisationId,
           sourceType: 'global',
           sourceKey: overrideSourceKey,
           sourceVersion: null,
@@ -277,7 +280,7 @@ export default class SkillBankSkillsController {
           createdByUserId: user.id,
         })
       }
-      await removeSchoolActivitySkillTags(schoolId, skill.id)
+      await removeActivitySkillTags(organisationId, skill.id)
 
       session.flash('success', 'Skill removed from the school bank.')
       return response.redirect().toRoute('skill_bank.index')

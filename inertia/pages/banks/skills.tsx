@@ -23,7 +23,7 @@ import type { InertiaProps } from '~/types'
 
 type Skill = {
   id: number
-  schoolId: number | null
+  organisationId: number | null
   sourceType: string
   sourceKey: string | null
   familyKey: string

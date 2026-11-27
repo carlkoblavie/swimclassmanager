@@ -23,18 +23,18 @@ import { storeProgramValidator, updateProgramValidator } from '#validators/progr
 import { RoleName } from '#values/role'
 
 async function stageSkillOptions(
-  schoolId: number,
+  organisationId: number,
   bank: SkillBankService,
   families: SkillBankFamilyService,
   packs: BankPackService
 ) {
-  await packs.syncEnabledPacks(schoolId)
-  const [skills, schoolFamilies] = await Promise.all([
-    bank.forSchool(schoolId),
-    families.forSchool(schoolId),
+  await packs.syncEnabledPacks(organisationId)
+  const [skills, organisationFamilies] = await Promise.all([
+    bank.forOrganisation(organisationId),
+    families.forOrganisation(organisationId),
   ])
   const familyNames = new Map(
-    schoolFamilies.map((family) => [family.familyKey, family.displayName])
+    organisationFamilies.map((family) => [family.familyKey, family.displayName])
   )
 
   return skills
@@ -51,18 +51,18 @@ async function stageSkillOptions(
 }
 
 async function classSkillOptions(
-  schoolId: number,
+  organisationId: number,
   bank: SkillBankService,
   families: SkillBankFamilyService,
   packs: BankPackService
 ) {
-  await packs.syncEnabledPacks(schoolId)
-  const [skills, schoolFamilies] = await Promise.all([
-    bank.forSchool(schoolId),
-    families.forSchool(schoolId),
+  await packs.syncEnabledPacks(organisationId)
+  const [skills, organisationFamilies] = await Promise.all([
+    bank.forOrganisation(organisationId),
+    families.forOrganisation(organisationId),
   ])
   const familyNames = new Map(
-    schoolFamilies.map((family) => [family.familyKey, family.displayName])
+    organisationFamilies.map((family) => [family.familyKey, family.displayName])
   )
 
   return skills.map((skill) => ({
@@ -138,7 +138,9 @@ export default class ProgramsController {
     // render current assignments even for stages with no classes yet.
     const stageInstructors = await new StageInstructorService().mapForSchool(
       schoolId,
-      programs.flatMap((program) => program.levels.flatMap((level) => level.stages.map((s) => s.id)))
+      programs.flatMap((program) =>
+        program.levels.flatMap((level) => level.stages.map((s) => s.id))
+      )
     )
 
     // Ongoing and upcoming swim years feed the class builder's term picker.
@@ -177,7 +179,7 @@ export default class ProgramsController {
       termOptions: SwimYearTransformer.transform(termYears),
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
-      skillBankSkills: await classSkillOptions(schoolId, bank, families, packs),
+      skillBankSkills: await classSkillOptions(user.activeOrganisationId!, bank, families, packs),
     })
   }
 
@@ -188,10 +190,10 @@ export default class ProgramsController {
     families: SkillBankFamilyService,
     packs: BankPackService
   ) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const user = auth.getUserOrFail()
 
     return inertia.render('programs/create', {
-      skillBankSkills: await stageSkillOptions(schoolId, bank, families, packs),
+      skillBankSkills: await stageSkillOptions(user.activeOrganisationId!, bank, families, packs),
     })
   }
 
@@ -270,7 +272,7 @@ export default class ProgramsController {
     const user = auth.getUserOrFail()
     const organisation = await Organisation.findOrFail(user.activeOrganisationId!)
     const payload = await request.validateUsing(storeProgramValidator)
-    const program = await authoring.create(payload, organisation.name, user.activeSchoolId!)
+    const program = await authoring.create(payload, organisation.name, user.activeOrganisationId!)
 
     // Programs are drafts until activated; publishing creates and activates in one step.
     if (request.input('intent') === 'publish') {
@@ -290,7 +292,8 @@ export default class ProgramsController {
     families: SkillBankFamilyService,
     packs: BankPackService
   ) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const user = auth.getUserOrFail()
+    const schoolId = user.activeSchoolId!
 
     const program = await Program.query()
       .where('id', params.id)
@@ -307,7 +310,7 @@ export default class ProgramsController {
 
     return inertia.render('programs/edit', {
       program: ProgramTransformer.transform(program, schoolId).useVariant('forEdit'),
-      skillBankSkills: await stageSkillOptions(schoolId, bank, families, packs),
+      skillBankSkills: await stageSkillOptions(user.activeOrganisationId!, bank, families, packs),
     })
   }
 
@@ -328,7 +331,7 @@ export default class ProgramsController {
     const payload = await request.validateUsing(updateProgramValidator, {
       meta: { programId: program.id },
     })
-    await authoring.update(program, payload, user.activeSchoolId!)
+    await authoring.update(program, payload, user.activeOrganisationId!)
 
     session.flash('success', 'Program updated.')
     if (request.input('redirectTo') === 'back') {

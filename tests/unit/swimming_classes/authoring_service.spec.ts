@@ -445,7 +445,7 @@ test.group('Class series authoring service', (group) => {
       ...classInput(),
     })
     const scheduled = await scheduleClass(created.id)
-    const bank = await new SchoolActivityBankService().forSchool(school.id)
+    const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const activity = bank[0].activities[0]
 
     const lesson = await new ClassSeriesAuthoringService().planLesson(scheduled, {
@@ -477,7 +477,7 @@ test.group('Class series authoring service', (group) => {
       ...classInput(),
     })
     const scheduled = await scheduleClass(created.id)
-    const bank = await new SchoolActivityBankService().forSchool(school.id)
+    const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const category = bank[0]
 
     const lesson = await new ClassSeriesAuthoringService().planLesson(scheduled, {
@@ -512,8 +512,8 @@ test.group('Class series authoring service', (group) => {
     )
 
     const bankService = new SchoolActivityBankService()
-    const bank = await bankService.forSchool(
-      school.id,
+    const bank = await bankService.forOrganisation(
+      school.organisationId,
       bankService.scopeFromClassSkills(created.levelId, created.levelStageId, created.classSkills)
     )
     const coreSkills = bank.find((category) => category.name === 'Core Skills')
@@ -536,7 +536,7 @@ test.group('Class series authoring service', (group) => {
       termId: term.id,
       ...classInput(),
     })
-    const bank = await new SchoolActivityBankService().forSchool(school.id)
+    const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const category = bank[0]
     const otherCurriculum = await seedCurriculum({
       program: 'Adult Program',

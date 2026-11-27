@@ -36,13 +36,13 @@ test.group('Curriculum banks', (group) => {
     await packsPage.getByRole('button', { name: 'Enable pack' }).click()
 
     await packsPage.assertVisible('text=Bank pack enabled and synced.')
-    await db.assertHas('school_bank_packs', {
-      school_id: school.id,
+    await db.assertHas('organisation_bank_packs', {
+      organisation_id: school.organisationId,
       is_enabled: true,
       last_synced_version: '0.1',
     })
     await db.assertHas('school_activities', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       source_type: 'pack',
       name: 'Tread and Talk',
     })
@@ -52,7 +52,7 @@ test.group('Curriculum banks', (group) => {
     await skillsPage.assertVisible('text=Comfort with submersion')
     const masterFrontFloat = await dbService
       .from('skill_bank_skills')
-      .whereNull('school_id')
+      .whereNull('organisation_id')
       .where('source_type', 'global')
       .where('name', 'Front float')
       .first()
@@ -63,12 +63,12 @@ test.group('Curriculum banks', (group) => {
     await skillsPage.assertVisible('text=Skill updated.')
     await db.assertHas('skill_bank_skills', {
       id: masterFrontFloat!.id,
-      school_id: null,
+      organisation_id: null,
       source_type: 'global',
       name: 'Front float',
     })
     await db.assertHas('skill_bank_skills', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       source_type: 'global',
       source_key: `global:${masterFrontFloat!.id}`,
       source_version: null,
@@ -77,7 +77,7 @@ test.group('Curriculum banks', (group) => {
 
     const now = DateTime.now().toSQL({ includeOffset: false })
     await dbService.table('skill_bank_skills').insert({
-      school_id: school.id,
+      organisation_id: school.organisationId,
       source_type: 'pack',
       source_key: 'extended_development:skill:pro_pack_glide',
       source_version: '0.1',
@@ -97,7 +97,7 @@ test.group('Curriculum banks', (group) => {
     await skillsPage.getByRole('button', { name: 'Save skill' }).click()
     await skillsPage.assertVisible('text=Skill updated.')
     await db.assertHas('skill_bank_skills', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       source_type: 'pack',
       source_key: 'extended_development:skill:pro_pack_glide',
       source_version: null,
@@ -110,7 +110,7 @@ test.group('Curriculum banks', (group) => {
 
     await skillsPage.assertVisible('text=Skill family added.')
     await db.assertHas('school_skill_bank_families', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       display_name: 'Survival skills',
     })
 
@@ -122,7 +122,7 @@ test.group('Curriculum banks', (group) => {
 
     await skillsPage.assertVisible('text=Skill family renamed.')
     await db.assertHas('school_skill_bank_families', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       display_name: 'Safety and survival',
     })
 
@@ -134,7 +134,7 @@ test.group('Curriculum banks', (group) => {
     await skillsPage.assertVisible('text=Skill added to the bank.')
     await skillsPage.assertNotExists(skillsPage.getByLabel('Skill name'))
     await db.assertHas('skill_bank_skills', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       name: 'School side breathing',
       pass_criteria: 'Breathes without lifting forward',
     })
@@ -151,7 +151,7 @@ test.group('Curriculum banks', (group) => {
     await activitiesPage.getByRole('button', { name: 'Save' }).click()
     await activitiesPage.assertVisible('text=Activity category renamed.')
     await db.assertHas('school_activity_categories', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       name: 'Activation',
       is_active: true,
     })
@@ -159,7 +159,7 @@ test.group('Curriculum banks', (group) => {
     await activitiesPage.getByRole('button', { name: 'Disable Start' }).click()
     await activitiesPage.assertVisible('text=Activity category disabled.')
     await db.assertHas('school_activity_categories', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       name: 'Start',
       is_active: false,
     })
@@ -170,7 +170,7 @@ test.group('Curriculum banks', (group) => {
 
     await activitiesPage.assertVisible('text=Activity updated.')
     await db.assertHas('school_activities', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       source_type: 'pack',
       source_key: 'extended_development:activity:tread_and_talk',
       source_version: null,
@@ -180,7 +180,7 @@ test.group('Curriculum banks', (group) => {
     activitiesPage = await visit(route('activity_bank.index'))
     const editedPackActivity = await dbService
       .from('school_activities')
-      .where('school_id', school.id)
+      .where('organisation_id', school.organisationId)
       .where('source_key', 'extended_development:activity:tread_and_talk')
       .first()
     assert.equal(editedPackActivity?.name, 'Tread and Talk - local')
@@ -197,19 +197,19 @@ test.group('Curriculum banks', (group) => {
     await activitiesPage.assertVisible(activitiesPage.getByText('Skills:').first())
     await activitiesPage.assertVisible(activitiesPage.getByText('No linked skills').first())
     await db.assertHas('school_activities', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       name: 'School side breathing 3s',
     })
 
     const [skill, activity] = await Promise.all([
       dbService
         .from('skill_bank_skills')
-        .where('school_id', school.id)
+        .where('organisation_id', school.organisationId)
         .where('name', 'School side breathing')
         .first(),
       dbService
         .from('school_activities')
-        .where('school_id', school.id)
+        .where('organisation_id', school.organisationId)
         .where('name', 'School side breathing 3s')
         .first(),
     ])
@@ -230,7 +230,7 @@ test.group('Curriculum banks', (group) => {
     await taggedActivitiesPage.assertVisible('text=Activity added to the bank.')
     const copiedActivity = await dbService
       .from('school_activities')
-      .where('school_id', school.id)
+      .where('organisation_id', school.organisationId)
       .where('name', 'School side breathing 3s repeat')
       .first()
     assert.exists(copiedActivity)
@@ -253,13 +253,13 @@ test.group('Curriculum banks', (group) => {
 
     await linkedSkillsPage.assertVisible('text=Skill family deleted.')
     await db.assertHas('school_skill_bank_families', {
-      school_id: school.id,
+      organisation_id: school.organisationId,
       display_name: 'Water Comfort / Orientation',
       is_active: false,
     })
   })
 
-  test('legacy stage skills appear in the skills bank as school skills', async ({
+  test('legacy stage skills appear in the skills bank as organisation skills', async ({
     visit,
     route,
     browserContext,
@@ -299,7 +299,7 @@ test.group('Curriculum banks', (group) => {
     await page.assertVisible('text=Legacy sculling balance')
     const bankSkill = await dbService
       .from('skill_bank_skills')
-      .where('school_id', school.id)
+      .where('organisation_id', school.organisationId)
       .where('source_key', `level_stage_skill:${legacySkill.id}`)
       .first()
     assert.equal(bankSkill?.source_type, 'legacy')

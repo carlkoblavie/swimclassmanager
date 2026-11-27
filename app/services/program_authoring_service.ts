@@ -122,15 +122,15 @@ async function assertSkillsUnused(
 async function deleteSkills(
   skillIds: number[],
   trx: TransactionClientContract,
-  schoolId?: number
+  organisationId?: number
 ): Promise<void> {
   if (skillIds.length === 0) {
     return
   }
 
-  if (schoolId) {
+  if (organisationId) {
     const skills = await LevelStageSkill.query({ client: trx }).whereIn('id', skillIds)
-    await new SkillBankService().syncLegacyStageSkillModels(schoolId, skills, trx)
+    await new SkillBankService().syncLegacyStageSkillModels(organisationId, skills, trx)
   }
 
   await LevelStageActivity.query({ client: trx }).whereIn('levelStageSkillId', skillIds).delete()
@@ -141,7 +141,7 @@ async function reconcileSkills(
   stage: LevelStage,
   inputs: SkillInput[],
   trx: TransactionClientContract,
-  schoolId?: number
+  organisationId?: number
 ): Promise<void> {
   const existing = await LevelStageSkill.query({ client: trx }).where('levelStageId', stage.id)
   const existingById = new Map(existing.map((skill) => [skill.id, skill]))
@@ -164,15 +164,15 @@ async function reconcileSkills(
     } else {
       skill = await stage.related('skills').create(attrs)
     }
-    if (schoolId && input.familyKey) {
-      await new SkillBankService().syncStageSkillModel(schoolId, skill, input.familyKey, trx)
+    if (organisationId && input.familyKey) {
+      await new SkillBankService().syncStageSkillModel(organisationId, skill, input.familyKey, trx)
     }
     await reconcileActivities(skill, input.activities ?? [], trx)
   }
 
   const removedIds = existing.filter((skill) => !keptIds.has(skill.id)).map((s) => s.id)
   await assertSkillsUnused(removedIds, trx)
-  await deleteSkills(removedIds, trx, schoolId)
+  await deleteSkills(removedIds, trx, organisationId)
 }
 
 async function reconcileStages(
@@ -180,7 +180,7 @@ async function reconcileStages(
   inputs: StageInput[],
   trx: TransactionClientContract,
   codes: CodeState,
-  schoolId?: number
+  organisationId?: number
 ): Promise<void> {
   const existing = await LevelStage.query({ client: trx }).where('levelId', level.id)
   const existingById = new Map(existing.map((stage) => [stage.id, stage]))
@@ -220,7 +220,7 @@ async function reconcileStages(
     )
     const nestedSkillIds = nestedSkills.map((skill) => skill.id)
     await assertSkillsUnused(nestedSkillIds, trx)
-    await deleteSkills(nestedSkillIds, trx, schoolId)
+    await deleteSkills(nestedSkillIds, trx, organisationId)
     await LevelStage.query({ client: trx }).whereIn('id', removedIds).delete()
   }
 
@@ -233,7 +233,7 @@ async function reconcileStages(
       description: input.description ?? null,
     })
     await stage.save()
-    await reconcileSkills(stage, input.skills ?? [], trx, schoolId)
+    await reconcileSkills(stage, input.skills ?? [], trx, organisationId)
   }
 
   for (const input of inputs) {
@@ -247,7 +247,7 @@ async function reconcileStages(
       description: input.description ?? null,
       code: reserveStageCode(level.code, codes),
     })
-    await reconcileSkills(stage, input.skills ?? [], trx, schoolId)
+    await reconcileSkills(stage, input.skills ?? [], trx, organisationId)
   }
 }
 
@@ -256,7 +256,7 @@ export default class ProgramAuthoringService {
    * Create a program and its levels in one transaction, converting each
    * level fee from cedis to minor units.
    */
-  async create(data: StoreData, accountName: string, schoolId?: number): Promise<Program> {
+  async create(data: StoreData, accountName: string, organisationId?: number): Promise<Program> {
     return db.transaction(async (trx) => {
       const programCodes = (await trx.from('programs').select('code')).map(
         (row: { code: unknown }) => String(row.code)
@@ -280,7 +280,7 @@ export default class ProgramAuthoringService {
           audience: input.audience,
           code: reserveLevelCode(program.code, codes),
         })
-        await reconcileStages(level, input.stages ?? [], trx, codes, schoolId)
+        await reconcileStages(level, input.stages ?? [], trx, codes, organisationId)
       }
       return program
     })
@@ -329,7 +329,7 @@ export default class ProgramAuthoringService {
    * levels absent from the payload are removed. Stage/skill/activity rows are
    * reconciled the same way because classes reference them.
    */
-  async update(program: Program, data: UpdateData, schoolId?: number): Promise<Program> {
+  async update(program: Program, data: UpdateData, organisationId?: number): Promise<Program> {
     return db.transaction(async (trx) => {
       program.useTransaction(trx)
       program.merge({ name: data.name, description: data.description })
@@ -366,7 +366,7 @@ export default class ProgramAuthoringService {
           level = created
         }
 
-        await reconcileStages(level, input.stages ?? [], trx, codes, schoolId)
+        await reconcileStages(level, input.stages ?? [], trx, codes, organisationId)
       }
 
       for (const level of existing) {

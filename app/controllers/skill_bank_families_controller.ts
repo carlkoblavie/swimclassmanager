@@ -7,12 +7,12 @@ import { storeSkillBankFamilyValidator, updateSkillBankFamilyValidator } from '#
 export default class SkillBankFamiliesController {
   @inject()
   async store({ auth, request, response, session }: HttpContext, families: SkillBankFamilyService) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(storeSkillBankFamilyValidator)
-    await families.ensureDefaults(schoolId)
+    await families.ensureDefaults(organisationId)
 
     const duplicate = await SchoolSkillBankFamily.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .whereRaw('lower(display_name) = ?', [payload.displayName.toLowerCase()])
       .where('isActive', true)
       .first()
@@ -22,10 +22,10 @@ export default class SkillBankFamiliesController {
     }
 
     await SchoolSkillBankFamily.create({
-      schoolId,
-      familyKey: await families.uniqueFamilyKey(schoolId, payload.displayName),
+      organisationId,
+      familyKey: await families.uniqueFamilyKey(organisationId, payload.displayName),
       displayName: payload.displayName,
-      position: await families.nextPosition(schoolId),
+      position: await families.nextPosition(organisationId),
       isActive: true,
     })
 
@@ -34,15 +34,15 @@ export default class SkillBankFamiliesController {
   }
 
   async update({ auth, request, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateSkillBankFamilyValidator)
     const family = await SchoolSkillBankFamily.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
 
     const duplicate = await SchoolSkillBankFamily.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .whereRaw('lower(display_name) = ?', [payload.displayName.toLowerCase()])
       .whereNot('id', family.id)
       .where('isActive', true)
@@ -60,10 +60,10 @@ export default class SkillBankFamiliesController {
   }
 
   async destroy({ auth, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const family = await SchoolSkillBankFamily.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('isActive', true)
       .firstOrFail()
 

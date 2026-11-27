@@ -20,18 +20,18 @@ import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { RoleName } from '#values/role'
 
 async function classSkillOptions(
-  schoolId: number,
+  organisationId: number,
   bank: SkillBankService,
   families: SkillBankFamilyService,
   packs: BankPackService
 ) {
-  await packs.syncEnabledPacks(schoolId)
-  const [skills, schoolFamilies] = await Promise.all([
-    bank.forSchool(schoolId),
-    families.forSchool(schoolId),
+  await packs.syncEnabledPacks(organisationId)
+  const [skills, organisationFamilies] = await Promise.all([
+    bank.forOrganisation(organisationId),
+    families.forOrganisation(organisationId),
   ])
   const familyNames = new Map(
-    schoolFamilies.map((family) => [family.familyKey, family.displayName])
+    organisationFamilies.map((family) => [family.familyKey, family.displayName])
   )
 
   return skills.map((skill) => ({
@@ -150,7 +150,7 @@ export default class LevelsController {
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
       termOptions: SwimYearTransformer.transform(termYears),
       skillBankSkills: canManageClasses
-        ? await classSkillOptions(schoolId, bank, families, packs)
+        ? await classSkillOptions(user.activeOrganisationId!, bank, families, packs)
         : [],
     })
   }

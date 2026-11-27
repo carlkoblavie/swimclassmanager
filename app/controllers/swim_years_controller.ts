@@ -13,7 +13,8 @@ export default class SwimYearsController {
    */
   @inject()
   async index({ auth, inertia }: HttpContext, ageGroups: SchoolAgeGroupService) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const user = auth.getUserOrFail()
+    const schoolId = user.activeSchoolId!
 
     const swimYears = await SwimYear.query()
       .where('schoolId', schoolId)
@@ -22,7 +23,7 @@ export default class SwimYearsController {
 
     return inertia.render('settings/swim_years', {
       swimYears: SwimYearTransformer.transform(swimYears),
-      ageGroups: (await ageGroups.allForSchool(schoolId)).map((group) => ({
+      ageGroups: (await ageGroups.allForOrganisation(user.activeOrganisationId!)).map((group) => ({
         id: group.id,
         displayName: group.displayName,
         minAgeYear: group.minAgeYear,

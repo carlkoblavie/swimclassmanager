@@ -32,8 +32,8 @@ export default class ImportLegacySkills extends BaseCommand {
     let totalImported = 0
     let totalSkipped = 0
     for (const school of schools) {
-      await families.ensureDefaults(school.id)
-      const summary = await bank.syncLegacyStageSkills(school.id)
+      await families.ensureDefaults(school.organisationId)
+      const summary = await bank.syncLegacyStageSkills(school.organisationId)
       totalImported += summary.imported
       totalSkipped += summary.skipped
 

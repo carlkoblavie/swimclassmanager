@@ -25,13 +25,16 @@ function slugifyAgeGroupKey(displayName: string) {
   return key || 'age_group'
 }
 
-async function uniqueAgeGroupKey(schoolId: number, displayName: string) {
+async function uniqueAgeGroupKey(organisationId: number, displayName: string) {
   const baseKey = slugifyAgeGroupKey(displayName)
   let candidate = baseKey
   let suffix = 2
 
   while (
-    await SchoolAgeGroup.query().where('schoolId', schoolId).where('ageGroupKey', candidate).first()
+    await SchoolAgeGroup.query()
+      .where('organisationId', organisationId)
+      .where('ageGroupKey', candidate)
+      .first()
   ) {
     candidate = `${baseKey}_${suffix}`
     suffix += 1
@@ -40,25 +43,27 @@ async function uniqueAgeGroupKey(schoolId: number, displayName: string) {
   return candidate
 }
 
-async function nextPosition(schoolId: number) {
-  const total = await SchoolAgeGroup.query().where('schoolId', schoolId).count('* as total')
+async function nextPosition(organisationId: number) {
+  const total = await SchoolAgeGroup.query()
+    .where('organisationId', organisationId)
+    .count('* as total')
   return Number(total[0].$extras.total) + 1
 }
 
 export default class SchoolAgeGroupsController {
   async store({ auth, request, response, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(storeSchoolAgeGroupValidator)
 
     try {
       const { minAgeYear, maxAgeYear } = normalizeRange(payload)
       await SchoolAgeGroup.create({
-        schoolId,
-        ageGroupKey: await uniqueAgeGroupKey(schoolId, payload.displayName),
+        organisationId,
+        ageGroupKey: await uniqueAgeGroupKey(organisationId, payload.displayName),
         displayName: payload.displayName,
         minAgeYear,
         maxAgeYear,
-        position: await nextPosition(schoolId),
+        position: await nextPosition(organisationId),
         isActive: payload.isActive ?? true,
       })
     } catch (error) {
@@ -71,11 +76,11 @@ export default class SchoolAgeGroupsController {
   }
 
   async update({ auth, request, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateSchoolAgeGroupValidator)
     const ageGroup = await SchoolAgeGroup.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
 
     try {
@@ -97,10 +102,10 @@ export default class SchoolAgeGroupsController {
   }
 
   async destroy({ auth, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const ageGroup = await SchoolAgeGroup.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
 
     ageGroup.isActive = false

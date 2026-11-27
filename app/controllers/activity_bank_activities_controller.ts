@@ -54,7 +54,7 @@ async function syncActivityTags(
 }
 
 async function assertActivityTagsBelongToBank(
-  schoolId: number,
+  organisationId: number,
   payload: Pick<ActivityPayload, 'ageGroupIds' | 'skillBankSkillIds'>
 ) {
   const ageGroupIds = payload.ageGroupIds ?? []
@@ -63,30 +63,32 @@ async function assertActivityTagsBelongToBank(
   if (ageGroupIds.length > 0) {
     const validAgeGroups = await db
       .from('school_age_groups')
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .whereIn('id', ageGroupIds)
       .select('id')
     if (validAgeGroups.length !== ageGroupIds.length) {
-      throw new Error('Choose age groups from this school.')
+      throw new Error('Choose age groups from this organisation.')
     }
   }
 
   if (skillBankSkillIds.length > 0) {
     const activeFamilies = await db
       .from('school_skill_bank_families')
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .where('is_active', true)
       .select('family_key')
     const activeFamilyKeys = activeFamilies.map((family) => String(family.family_key))
     const validSkills = await db
       .from('skill_bank_skills')
-      .where((query) => query.whereNull('school_id').orWhere('school_id', schoolId))
+      .where((query) =>
+        query.whereNull('organisation_id').orWhere('organisation_id', organisationId)
+      )
       .where('is_active', true)
       .whereIn('family', activeFamilyKeys)
       .whereIn('id', skillBankSkillIds)
       .select('id')
     if (validSkills.length !== skillBankSkillIds.length) {
-      throw new Error('Choose skills from this school skill bank.')
+      throw new Error('Choose skills from this organisation’s skill bank.')
     }
   }
 }
@@ -101,13 +103,13 @@ export default class ActivityBankActivitiesController {
     families: SkillBankFamilyService,
     packs: BankPackService
   ) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
-    await packs.syncEnabledPacks(schoolId)
-    const [categories, schoolAgeGroups, skillBankSkills, skillFamilies] = await Promise.all([
-      activityBank.forSchool(schoolId),
-      ageGroups.forSchool(schoolId),
-      skills.forSchool(schoolId),
-      families.forSchool(schoolId),
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
+    await packs.syncEnabledPacks(organisationId)
+    const [categories, organisationAgeGroups, skillBankSkills, skillFamilies] = await Promise.all([
+      activityBank.forOrganisation(organisationId),
+      ageGroups.forOrganisation(organisationId),
+      skills.forOrganisation(organisationId),
+      families.forOrganisation(organisationId),
     ])
     const skillFamilyLabels = new Map(
       skillFamilies.map((family) => [family.familyKey, family.displayName])
@@ -153,7 +155,7 @@ export default class ActivityBankActivitiesController {
 
     return inertia.render('banks/activities', {
       categories: SchoolActivityCategoryTransformer.transform(categories),
-      ageGroups: schoolAgeGroups.map((group) => ({
+      ageGroups: organisationAgeGroups.map((group) => ({
         id: group.id,
         displayName: group.displayName,
         minAgeYear: group.minAgeYear,
@@ -183,22 +185,22 @@ export default class ActivityBankActivitiesController {
   }
 
   async store({ auth, request, response, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(storeSchoolActivityValidator)
 
     const category = await db
       .from('school_activity_categories')
       .where('id', payload.schoolActivityCategoryId)
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .first()
     if (!category) {
-      session.flash('error', 'Choose a category from this school.')
+      session.flash('error', 'Choose a category from this organisation.')
       return response.redirect().back()
     }
-    await assertActivityTagsBelongToBank(schoolId, payload)
+    await assertActivityTagsBelongToBank(organisationId, payload)
 
     const activity = await SchoolActivity.create({
-      schoolId,
+      organisationId,
       schoolActivityCategoryId: payload.schoolActivityCategoryId,
       name: payload.name,
       focusArea: payload.focusArea ?? null,
@@ -220,13 +222,13 @@ export default class ActivityBankActivitiesController {
   }
 
   async update({ auth, request, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateSchoolActivityValidator)
     const activity = await SchoolActivity.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
-    await assertActivityTagsBelongToBank(schoolId, payload)
+    await assertActivityTagsBelongToBank(organisationId, payload)
 
     activity.merge({
       schoolActivityCategoryId: payload.schoolActivityCategoryId,
@@ -250,10 +252,10 @@ export default class ActivityBankActivitiesController {
   }
 
   async destroy({ auth, response, params, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
     const activity = await SchoolActivity.query()
       .where('id', params.id)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .firstOrFail()
 
     activity.isActive = false

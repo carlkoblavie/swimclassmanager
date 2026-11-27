@@ -9,7 +9,7 @@ import LevelStageSkill from '#models/level_stage_skill'
 import SchoolActivity from '#models/school_activity'
 import SchoolActivityCategory from '#models/school_activity_category'
 import SkillBankSkill from '#models/skill_bank_skill'
-import type School from '#models/school'
+import School from '#models/school'
 import SwimmingClass from '#models/swimming_class'
 import ClassLesson from '#models/class_lesson'
 import ClassSkill from '#models/class_skill'
@@ -675,8 +675,9 @@ export default class ClassSeriesAuthoringService {
       curriculumSkills.flatMap((skill) => (skill.activities ?? []).map((activity) => activity.id))
     )
 
+    const organisationId = await this.classOrganisationId(swimmingClass, trx)
     const activities = await SchoolActivity.query({ client: trx })
-      .where('schoolId', swimmingClass.schoolId)
+      .where('organisationId', organisationId)
       .where('isActive', true)
       .whereIn('id', activityIds)
       .preload('category')
@@ -712,6 +713,18 @@ export default class ClassSeriesAuthoringService {
           ]
         : []
     })
+  }
+
+  /**
+   * The organisation that owns the class's school, and with it the banks the
+   * class draws from.
+   */
+  protected async classOrganisationId(
+    swimmingClass: SwimmingClass,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    const school = await School.findOrFail(swimmingClass.schoolId, { client: trx })
+    return school.organisationId
   }
 
   protected async lessonCurriculumSkills(
@@ -751,13 +764,14 @@ export default class ClassSeriesAuthoringService {
     const successCues = data.customActivitySuccessCues ?? []
     const durations = data.customActivityDurations ?? []
     const ledBys = data.customActivityLedBys ?? []
+    const organisationId = await this.classOrganisationId(swimmingClass, trx)
     const categories = await SchoolActivityCategory.query({ client: trx })
-      .where('schoolId', swimmingClass.schoolId)
+      .where('organisationId', organisationId)
       .where('isActive', true)
       .whereIn('id', uniqueNumbers(categoryIds))
     const categoryById = new Map(categories.map((category) => [category.id, category]))
     const maxPositionRow = await SchoolActivity.query({ client: trx })
-      .where('schoolId', swimmingClass.schoolId)
+      .where('organisationId', organisationId)
       .max('position as maxPosition')
       .first()
     let nextPosition = Number(maxPositionRow?.$extras.maxPosition ?? 0) + 1
@@ -778,7 +792,7 @@ export default class ClassSeriesAuthoringService {
       const duration = durations[index] ?? 1
       const ledBy = ledBys[index] ?? LessonActivityLeader.INSTRUCTOR
       let activity = await SchoolActivity.query({ client: trx })
-        .where('schoolId', swimmingClass.schoolId)
+        .where('organisationId', organisationId)
         .where('name', name)
         .first()
 
@@ -791,7 +805,7 @@ export default class ClassSeriesAuthoringService {
       } else {
         activity = await SchoolActivity.create(
           {
-            schoolId: swimmingClass.schoolId,
+            organisationId,
             schoolActivityCategoryId: category.id,
             name,
             description: descriptions[index] || null,
@@ -950,7 +964,9 @@ export default class ClassSeriesAuthoringService {
     const bankSkills = await SkillBankSkill.query({ client: trx })
       .whereIn('id', skillIds)
       .where('isActive', true)
-      .where((query) => query.whereNull('schoolId').orWhere('schoolId', school.id))
+      .where((query) =>
+        query.whereNull('organisationId').orWhere('organisationId', school.organisationId)
+      )
 
     if (bankSkills.length !== skillIds.length) {
       throw new ClassAuthoringException('A selected skill is not available in the skill bank.')

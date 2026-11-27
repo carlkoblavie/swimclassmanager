@@ -30,18 +30,18 @@ import {
 import { RoleName } from '#values/role'
 
 async function classSkillOptions(
-  schoolId: number,
+  organisationId: number,
   bank: SkillBankService,
   families: SkillBankFamilyService,
   packs: BankPackService
 ) {
-  await packs.syncEnabledPacks(schoolId)
-  const [skills, schoolFamilies] = await Promise.all([
-    bank.forSchool(schoolId),
-    families.forSchool(schoolId),
+  await packs.syncEnabledPacks(organisationId)
+  const [skills, organisationFamilies] = await Promise.all([
+    bank.forOrganisation(organisationId),
+    families.forOrganisation(organisationId),
   ])
   const familyNames = new Map(
-    schoolFamilies.map((family) => [family.familyKey, family.displayName])
+    organisationFamilies.map((family) => [family.familyKey, family.displayName])
   )
 
   return skills.map((skill) => ({
@@ -204,8 +204,8 @@ export default class SwimmingClassesController {
     const stageInstructors = await new StageInstructorService().mapForSchool(schoolId, [
       swimmingClass.levelStageId,
     ])
-    const bank = await activityBank.forSchool(
-      schoolId,
+    const bank = await activityBank.forOrganisation(
+      user.activeOrganisationId!,
       swimmingClass.classSkills.length > 0
         ? activityBank.scopeFromClassSkills(
             swimmingClass.levelId,
@@ -263,7 +263,8 @@ export default class SwimmingClassesController {
     families: SkillBankFamilyService,
     packs: BankPackService
   ) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const user = auth.getUserOrFail()
+    const schoolId = user.activeSchoolId!
     const swimmingClass = await SwimmingClass.query()
       .where('id', params.id)
       .where('schoolId', schoolId)
@@ -329,7 +330,7 @@ export default class SwimmingClassesController {
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
       termOptions: SwimYearTransformer.transform(termYears),
-      skillBankSkills: await classSkillOptions(schoolId, bank, families, packs),
+      skillBankSkills: await classSkillOptions(user.activeOrganisationId!, bank, families, packs),
     })
   }
 

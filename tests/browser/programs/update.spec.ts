@@ -187,7 +187,7 @@ test.group('Programs update', (group) => {
     await page.assertPath(route('programs.index'))
     await db.assertMissing('level_stage_skills', { id: skill.id })
     await db.assertHas('skill_bank_skills', {
-      school_id: user.activeSchoolId!,
+      organisation_id: user.activeOrganisationId!,
       source_type: 'legacy',
       source_key: `level_stage_skill:${skill.id}`,
       name: 'Legacy tread water',
