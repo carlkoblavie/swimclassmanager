@@ -5,7 +5,7 @@ import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
-import SkillBankService from '#services/skill_bank_service'
+import CurriculumClassViewService from '#services/curriculum_class_view_service'
 import PositionService from '#services/position_service'
 import {
   storeCurriculumPlacementValidator,
@@ -101,72 +101,27 @@ export default class CurriculumPlacementsController {
   async show(
     { auth, params, inertia }: HttpContext,
     outline: CurriculumOutlineService,
-    skillBank: SkillBankService
+    classView: CurriculumClassViewService
   ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const placement = await ownedPlacement(params.id, organisationId)
-    const curriculumClass = placement.curriculumClass
-    await curriculumClass.load('goals')
-    await curriculumClass.load('skills', (query) => query.orderBy('name'))
-    await curriculumClass.load('prerequisites', (query) => query.orderBy('name'))
-    const bank = await skillBank.forOrganisation(organisationId)
-    const coveredIds = new Set(curriculumClass.skills.map((skill) => skill.id))
-    await placement.stage.load('skills', (query) =>
-      query.orderBy('curriculum_stage_skills.position')
-    )
-    const stageSkillIds = new Set(placement.stage.skills.map((skill) => skill.id))
-    const offered = new Set(bank.map((skill) => skill.id))
-    const tree = await outline.treeFor(organisationId)
     const ladder = (await outline.outline(placement.curriculumId)).stages.flatMap(
       (stage) => stage.placements
     )
-    const placementOf = new Map(ladder.map((entry) => [entry.classId, entry]))
-    const prerequisiteIds = new Set(curriculumClass.prerequisites.map((entry) => entry.id))
-    const candidates = await CurriculumClass.query()
-      .where('organisationId', organisationId)
-      .whereNot('id', curriculumClass.id)
-      .orderBy('name')
     const index = ladder.findIndex((entry) => entry.id === placement.id)
     const neighbour = (entry?: { id: number; code: string; name: string }) =>
       entry ? { placementId: entry.id, code: entry.code, name: entry.name } : null
 
     return inertia.render('curriculum/class', {
-      tree,
+      ...(await classView.propsFor(placement.curriculumClass, organisationId, {
+        stage: placement.stage,
+        ladder,
+      })),
       curriculum: { id: placement.curriculum.id, name: placement.curriculum.name },
       stage: { id: placement.stage.id, num: placement.stage.position, name: placement.stage.name },
       placement: { id: placement.id, code: outline.codeFor(placement) },
-      curriculumClass: {
-        id: curriculumClass.id,
-        name: curriculumClass.name,
-        durationMinutes: curriculumClass.durationMinutes,
-        mainObjective: curriculumClass.mainObjective,
-      },
-      goals: curriculumClass.goals.map((goal) => ({ id: goal.id, text: goal.text })),
-      skills: curriculumClass.skills.map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        family: skill.family,
-      })),
-      // "+ Add skill" lists the stage's skills first ("From this stage"), then the rest of the bank.
-      stageSkills: placement.stage.skills
-        .filter((skill) => offered.has(skill.id) && !coveredIds.has(skill.id))
-        .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
-      bank: bank
-        .filter((skill) => !coveredIds.has(skill.id) && !stageSkillIds.has(skill.id))
-        .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
-      prerequisites: curriculumClass.prerequisites.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        placementId: placementOf.get(entry.id)?.id ?? null,
-        code: placementOf.get(entry.id)?.code ?? null,
-      })),
-      prerequisiteOptions: candidates
-        .filter((entry) => !prerequisiteIds.has(entry.id))
-        .map((entry) => ({ id: entry.id, name: entry.name })),
       previous: neighbour(ladder[index - 1]),
       next: neighbour(ladder[index + 1]),
-      usedIn: await outline.usedIn(curriculumClass.id, organisationId),
-      deleteBlock: await outline.deletionBlock(curriculumClass.id),
     })
   }
 

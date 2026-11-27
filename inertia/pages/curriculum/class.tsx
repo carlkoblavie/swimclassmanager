@@ -41,9 +41,10 @@ type Neighbour = { placementId: number; code: string; name: string } | null
 
 type PageProps = InertiaProps<{
   tree: CurriculumTreeNode[]
-  curriculum: { id: number; name: string }
-  stage: { id: number; num: number; name: string }
-  placement: { id: number; code: string }
+  /** Curriculum, stage and placement are null when opened from the class library. */
+  curriculum: { id: number; name: string } | null
+  stage: { id: number; num: number; name: string } | null
+  placement: { id: number; code: string } | null
   curriculumClass: {
     id: number
     name: string
@@ -241,7 +242,8 @@ export default function CurriculumClassPage({
   usedIn,
   deleteBlock,
 }: PageProps) {
-  const accent = stageAccent(stage.num)
+  const inLibrary = placement === null
+  const accent = stageAccent(stage?.num ?? 1)
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -254,21 +256,29 @@ export default function CurriculumClassPage({
         )
         .slice(0, 8)
     : []
-  const title = `${placement.code} ${curriculumClass.name}`
+  const title = placement ? `${placement.code} ${curriculumClass.name}` : curriculumClass.name
   const minutes = curriculumClass.durationMinutes
 
   return (
     <CurriculumShell
       tree={tree}
-      selected={{ curriculumId: curriculum.id, stageId: stage.id, placementId: placement.id }}
-      breadcrumbs={[
-        { label: curriculum.name, href: urlFor('curricula.show', { id: curriculum.id }) },
-        {
-          label: `Stage ${stage.num} · ${stage.name}`,
-          href: urlFor('curriculum_stages.show', { id: stage.id }),
-        },
-        { label: title },
-      ]}
+      selected={
+        curriculum && stage && placement
+          ? { curriculumId: curriculum.id, stageId: stage.id, placementId: placement.id }
+          : { library: true }
+      }
+      breadcrumbs={
+        curriculum && stage
+          ? [
+              { label: curriculum.name, href: urlFor('curricula.show', { id: curriculum.id }) },
+              {
+                label: `Stage ${stage.num} · ${stage.name}`,
+                href: urlFor('curriculum_stages.show', { id: stage.id }),
+              },
+              { label: title },
+            ]
+          : [{ label: 'Class library', href: urlFor('curriculum_classes.index') }, { label: title }]
+      }
     >
       <Panel>
         <div
@@ -280,11 +290,17 @@ export default function CurriculumClassPage({
             flexWrap: 'wrap',
           }}
         >
-          <IconTile size={46} radius={12} bg={accent.tint} fg={accent.text} fontSize={15} hidden>
-            {placement.code}
-          </IconTile>
+          {placement && stage && (
+            <IconTile size={46} radius={12} bg={accent.tint} fg={accent.text} fontSize={15} hidden>
+              {placement.code}
+            </IconTile>
+          )}
           <div style={{ flex: 1, minWidth: 200 }}>
-            <SmallLabel>{`Class ${placement.code} · Stage ${stage.num} ${stage.name}`}</SmallLabel>
+            <SmallLabel>
+              {placement && stage
+                ? `Class ${placement.code} · Stage ${stage.num} ${stage.name}`
+                : 'Class library'}
+            </SmallLabel>
             <h2
               style={{
                 margin: '2px 0 0',
@@ -295,7 +311,7 @@ export default function CurriculumClassPage({
                 textWrap: 'pretty',
               }}
             >
-              <VisuallyHidden>{`${placement.code} `}</VisuallyHidden>
+              {placement && <VisuallyHidden>{`${placement.code} `}</VisuallyHidden>}
               {curriculumClass.name}
             </h2>
           </div>
@@ -309,15 +325,17 @@ export default function CurriculumClassPage({
             >
               Edit details
             </button>
-            <button
-              type="button"
-              aria-label="Remove from stage"
-              className={classes.danger}
-              style={textAction}
-              onClick={() => setRemoving(true)}
-            >
-              Remove
-            </button>
+            {placement && (
+              <button
+                type="button"
+                aria-label="Remove from stage"
+                className={classes.danger}
+                style={textAction}
+                onClick={() => setRemoving(true)}
+              >
+                Remove
+              </button>
+            )}
           </div>
         </div>
 
@@ -380,7 +398,11 @@ export default function CurriculumClassPage({
                     aria-hidden="true"
                     style={{ width: 8, height: 8, borderRadius: '50%', background: '#9db7d6' }}
                   />
-                  {entry.placementId ? (
+                  {inLibrary ? (
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: ui.body }}>
+                      {`Completes ${entry.name}`}
+                    </span>
+                  ) : entry.placementId ? (
                     <Link
                       href={urlFor('curriculum_placements.show', { id: entry.placementId })}
                       className={classes.link}
@@ -475,6 +497,7 @@ export default function CurriculumClassPage({
           <SmallLabel size={10} color={ui.muted}>
             Used in
           </SmallLabel>
+          {usedIn.length === 0 && <span style={{ fontSize: 13, color: ui.faint }}>Not placed</span>}
           {usedIn.map((usage) => (
             <Link
               key={usage.placementId}
@@ -717,10 +740,12 @@ export default function CurriculumClassPage({
         </div>
       </Panel>
 
-      <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <NeighbourLink neighbour={previous} direction="previous" />
-        <NeighbourLink neighbour={next} direction="next" />
-      </div>
+      {!inLibrary && (
+        <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <NeighbourLink neighbour={previous} direction="previous" />
+          <NeighbourLink neighbour={next} direction="next" />
+        </div>
+      )}
 
       <Modal opened={editing} onClose={() => setEditing(false)} title="Edit class" centered>
         <Form
@@ -791,6 +816,7 @@ export default function CurriculumClassPage({
         </Form>
       </Modal>
 
+      {placement && stage && (
       <Modal
         opened={removing}
         onClose={() => setRemoving(false)}
@@ -815,6 +841,7 @@ export default function CurriculumClassPage({
           )}
         </Form>
       </Modal>
+      )}
     </CurriculumShell>
   )
 }

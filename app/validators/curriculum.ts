@@ -29,6 +29,11 @@ export const updateCurriculumPlacementValidator = vine.create({
   move: vine.enum(['up', 'down'] as const),
 })
 
+export const storeCurriculumClassValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(120),
+  durationMinutes: vine.number().withoutDecimals().min(1).max(600),
+})
+
 export const updateCurriculumClassValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120).optional(),
   durationMinutes: vine.number().withoutDecimals().min(1).max(600).optional(),

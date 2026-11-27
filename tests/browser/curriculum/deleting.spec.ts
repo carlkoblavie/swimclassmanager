@@ -87,6 +87,49 @@ test.group('Deleting library classes', (group) => {
     assert.isNotNull(await CurriculumClass.find(floating.id))
   })
 
+  test('a refused delete flashes the reason after the redirect', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    const floating = await libraryClass(school.organisationId, 'Floating basics')
+    const kicking = await libraryClass(school.organisationId, 'Kicking')
+    await CurriculumClassPrerequisite.create({
+      curriculumClassId: kicking.id,
+      prerequisiteClassId: floating.id,
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curriculum_classes.show', { id: floating.id }))
+    await page.assertTextContains(
+      page.getByTestId('delete-reason'),
+      'Required by Kicking — remove it as a prerequisite first'
+    )
+
+    // The DELETE redirects back to the class page, which shows the flashed reason.
+    const redirected = await page.evaluate(async (target: string) => {
+      const { document } = globalThis as unknown as { document: { cookie: string } }
+      const xsrf = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length)
+      const response = await fetch(target, {
+        method: 'DELETE',
+        redirect: 'manual',
+        headers: { 'Accept': 'text/html', 'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? '') },
+      })
+      return response.type === 'opaqueredirect'
+    }, urlFor('curriculum_classes.destroy', { id: floating.id }))
+    assert.isTrue(redirected)
+    await page.goto(route('curriculum_classes.show', { id: floating.id }))
+    await page.assertVisible(
+      page.getByText('Required by Kicking \u2014 remove it as a prerequisite first').first()
+    )
+    assert.isNotNull(await CurriculumClass.find(floating.id))
+  })
+
   test('deleting a stage or curriculum keeps its classes', async ({
     assert,
     visit,

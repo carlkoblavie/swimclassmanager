@@ -2,10 +2,74 @@ import type { HttpContext } from '@adonisjs/core/http'
 import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import { inject } from '@adonisjs/core'
-import { updateCurriculumClassValidator } from '#validators/curriculum'
+import CurriculumClassViewService from '#services/curriculum_class_view_service'
+import {
+  storeCurriculumClassValidator,
+  updateCurriculumClassValidator,
+} from '#validators/curriculum'
 
 /** Library classes are shared by every curriculum of the organisation. */
 export default class CurriculumClassesController {
+  @inject()
+  async index({ auth, inertia }: HttpContext, outline: CurriculumOutlineService) {
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
+    const library = await CurriculumClass.query()
+      .where('organisationId', organisationId)
+      .withCount('skills')
+      .withCount('goals')
+      .orderBy('name')
+    const usage = await outline.usageByClass(organisationId)
+
+    return inertia.render('curriculum/library', {
+      tree: await outline.treeFor(organisationId),
+      classes: library.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        durationMinutes: entry.durationMinutes,
+        skillCount: Number(entry.$extras.skills_count ?? 0),
+        goalCount: Number(entry.$extras.goals_count ?? 0),
+        usedIn: usage.get(entry.id) ?? [],
+      })),
+    })
+  }
+
+  @inject()
+  async show({ auth, params, inertia }: HttpContext, classView: CurriculumClassViewService) {
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
+    const curriculumClass = await CurriculumClass.query()
+      .where('id', params.id)
+      .where('organisationId', organisationId)
+      .firstOrFail()
+
+    return inertia.render('curriculum/class', {
+      ...(await classView.propsFor(curriculumClass, organisationId, null)),
+      curriculum: null,
+      stage: null,
+      placement: null,
+      previous: null,
+      next: null,
+    })
+  }
+
+  /** Creates a library class that isn't placed anywhere yet. */
+  async store({ auth, request, response, session }: HttpContext) {
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
+    const payload = await request.validateUsing(storeCurriculumClassValidator)
+
+    if (await CurriculumClass.nameTaken(organisationId, payload.name)) {
+      session.flash('error', CLASS_NAME_TAKEN)
+      return response.redirect().back()
+    }
+
+    await CurriculumClass.create({
+      organisationId,
+      name: payload.name,
+      durationMinutes: payload.durationMinutes,
+    })
+    session.flash('success', 'Class created.')
+    return response.redirect().back()
+  }
+
   async update({ auth, params, request, response, session }: HttpContext) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateCurriculumClassValidator)
@@ -59,6 +123,6 @@ export default class CurriculumClassesController {
     await curriculumClass.delete()
 
     session.flash('success', 'Class deleted.')
-    return response.redirect().toRoute('curricula.index')
+    return response.redirect().toRoute('curriculum_classes.index')
   }
 }

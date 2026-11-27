@@ -97,6 +97,30 @@ export default class CurriculumOutlineService {
       .sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
   }
 
+  /** `usedIn` for every class of the organisation at once, keyed by class id. */
+  async usageByClass(organisationId: number): Promise<Map<number, ClassUsage[]>> {
+    const placements = await CurriculumStageClass.query()
+      .whereHas('curriculum', (query) => query.where('organisationId', organisationId))
+      .preload('stage')
+      .preload('curriculum')
+
+    const usage = new Map<number, ClassUsage[]>()
+    for (const placement of placements) {
+      const entries = usage.get(placement.curriculumClassId) ?? []
+      entries.push({
+        curriculumId: placement.curriculumId,
+        curriculumName: placement.curriculum.name,
+        placementId: placement.id,
+        code: this.codeFor(placement),
+      })
+      usage.set(placement.curriculumClassId, entries)
+    }
+    for (const entries of usage.values()) {
+      entries.sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
+    }
+    return usage
+  }
+
   /**
    * Why a library class can't be deleted, or null when it can: it must be unplaced and nobody's
    * prerequisite.

@@ -32,7 +32,7 @@ export type CurriculumTreeNode = {
 
 export type CurriculumShellProps = {
   tree: CurriculumTreeNode[]
-  selected: { curriculumId?: number; stageId?: number; placementId?: number }
+  selected: { curriculumId?: number; stageId?: number; placementId?: number; library?: boolean }
   breadcrumbs: { label: string; href?: string }[]
   children: ReactNode
 }
@@ -108,6 +108,29 @@ function TreePanel({
         >
           <PathIcon d={paths.import} size={12} strokeWidth={2.6} />
           Import
+        </UnstyledButton>
+      </div>
+      <div style={{ padding: '8px 8px 0' }}>
+        <UnstyledButton
+          component={Link}
+          href={urlFor('curriculum_classes.index')}
+          className={classes.row}
+          aria-current={selected.library ? 'page' : undefined}
+          style={{
+            ...rowBase,
+            gap: 10,
+            padding: '8px 10px',
+            borderRadius: 9,
+            fontSize: 13.5,
+            fontWeight: selected.library ? 800 : 600,
+            color: selected.library ? ui.ink : ui.link,
+            background: selected.library ? ui.tile : 'transparent',
+          }}
+        >
+          <IconTile size={24} radius={7} bg="transparent" fg={ui.faint}>
+            <PathIcon d={paths.goals} size={13} />
+          </IconTile>
+          Class library
         </UnstyledButton>
       </div>
       <div style={{ padding: 8 }}>

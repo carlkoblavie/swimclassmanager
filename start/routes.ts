@@ -327,7 +327,7 @@ router
 
     router
       .resource('curriculum-classes', controllers.CurriculumClasses)
-      .only(['update', 'destroy'])
+      .only(['index', 'show', 'store', 'update', 'destroy'])
       .as('curriculum_classes')
       .where('id', router.matchers.number())
 
