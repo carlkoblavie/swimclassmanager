@@ -75,12 +75,69 @@ test.group('Bank merge planner', () => {
 
   test('reactivates a survivor when a merged row was active', ({ assert }) => {
     const rows: MergeRow[] = [
-      { id: 30, organisationId: 1, name: 'Kick', isActive: false },
-      { id: 31, organisationId: 1, name: 'Kick', isActive: true },
+      { id: 30, organisationId: 1, name: 'Kick', sourceType: 'pack', isActive: false },
+      { id: 31, organisationId: 1, name: 'Kick', sourceType: 'school', isActive: true },
     ]
     const plan = planSkillMerge(rows)
     assert.deepEqual(entries(plan.survivorOf), { 31: 30 })
     assert.deepEqual(plan.reactivate, [30])
+  })
+
+  test('prefers an active row over a removed one of the same rank', ({ assert }) => {
+    const rows: MergeRow[] = [
+      { id: 32, organisationId: 1, name: 'Kick', sourceType: 'school', isActive: false },
+      { id: 33, organisationId: 1, name: 'Kick', sourceType: 'school', isActive: true },
+    ]
+    const plan = planSkillMerge(rows)
+    assert.deepEqual(entries(plan.survivorOf), { 32: 33 })
+    assert.deepEqual(plan.reactivate, [])
+  })
+
+  test('a removed pack row loses to an active synced one', ({ assert }) => {
+    const plan = planSkillMerge([
+      {
+        id: 25,
+        organisationId: 1,
+        sourceKey: 'k',
+        sourceType: 'pack',
+        sourceVersion: null,
+        isActive: false,
+      },
+      {
+        id: 26,
+        organisationId: 1,
+        sourceKey: 'k',
+        sourceType: 'pack',
+        sourceVersion: '0.2',
+        isActive: true,
+      },
+    ])
+    assert.deepEqual(entries(plan.survivorOf), { 25: 26 })
+    assert.deepEqual(plan.reactivate, [])
+  })
+
+  test('a removed pack activity loses to an active synced one', ({ assert }) => {
+    const plan = planActivityMerge([
+      {
+        id: 27,
+        organisationId: 1,
+        name: 'Tread and talk edited',
+        sourceKey: 'k',
+        sourceType: 'pack',
+        sourceVersion: null,
+        isActive: false,
+      },
+      {
+        id: 28,
+        organisationId: 1,
+        name: 'Tread and talk',
+        sourceKey: 'k',
+        sourceType: 'pack',
+        sourceVersion: '0.1',
+        isActive: true,
+      },
+    ])
+    assert.deepEqual(entries(plan.survivorOf), { 27: 28 })
   })
 
   test('merges families and age groups by key, lowest id wins', ({ assert }) => {

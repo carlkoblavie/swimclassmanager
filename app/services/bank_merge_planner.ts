@@ -36,10 +36,20 @@ function sourceRank(row: MergeRow) {
   return SOURCE_RANK[row.sourceType ?? 'school'] ?? SOURCE_RANK.school
 }
 
-/** Negative when `a` should survive over `b`. */
+/**
+ * Negative when `a` should survive over `b`. Order: `source_type` rank, then
+ * active over removed, then (pack rows) locally edited over synced and the
+ * highest synced version, then lowest id. Active comes before "edited"
+ * because removing a pack row also clears its `source_version`, so a removed
+ * row would otherwise look edited, win, and stop receiving pack updates.
+ */
 function compareSurvivor(a: MergeRow, b: MergeRow) {
   const rank = sourceRank(a) - sourceRank(b)
   if (rank !== 0) return rank
+
+  const aActive = a.isActive !== false
+  const bActive = b.isActive !== false
+  if (aActive !== bActive) return aActive ? -1 : 1
 
   if (a.sourceType === 'pack' && b.sourceType === 'pack') {
     const aLocal = (a.sourceVersion ?? null) === null
