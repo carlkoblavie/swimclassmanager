@@ -349,6 +349,29 @@ router
       .as('curriculum_class_prerequisites.destroy')
       .where('classId', router.matchers.number())
       .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-classes/:classId/lessons', [controllers.CurriculumClassLessons, 'store'])
+      .as('curriculum_class_lessons.store')
+      .where('classId', router.matchers.number())
+    router
+      .resource('curriculum-class-lessons', controllers.CurriculumClassLessons)
+      .only(['update', 'destroy'])
+      .as('curriculum_class_lessons')
+      .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-class-lessons/:lessonId/activities', [
+        controllers.CurriculumLessonActivities,
+        'store',
+      ])
+      .as('curriculum_lesson_activities.store')
+      .where('lessonId', router.matchers.number())
+    router
+      .resource('curriculum-lesson-activities', controllers.CurriculumLessonActivities)
+      .only(['update', 'destroy'])
+      .as('curriculum_lesson_activities')
+      .where('id', router.matchers.number())
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

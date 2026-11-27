@@ -96,6 +96,22 @@ export default class CurriculumOutlineService {
       .sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
   }
 
+  /** Lessons and teaching time over the classes placed in a curriculum (lessons x class duration). */
+  async totalsFor(curriculumId: number): Promise<{ lessons: number; totalMinutes: number }> {
+    const placements = await CurriculumStageClass.query()
+      .where('curriculumId', curriculumId)
+      .preload('curriculumClass', (query) => query.withCount('lessons'))
+
+    let lessons = 0
+    let totalMinutes = 0
+    for (const placement of placements) {
+      const count = Number(placement.curriculumClass.$extras.lessons_count ?? 0)
+      lessons += count
+      totalMinutes += count * placement.curriculumClass.durationMinutes
+    }
+    return { lessons, totalMinutes }
+  }
+
   /** The side tree shown beside every curriculum page. */
   async treeFor(organisationId: number): Promise<CurriculumTreeNode[]> {
     const curricula = await Curriculum.query()
@@ -103,7 +119,9 @@ export default class CurriculumOutlineService {
       .orderBy('name')
       .preload('stages', (stages) =>
         stages.preload('placements', (placements) =>
-          placements.preload('stage').preload('curriculumClass')
+          placements
+            .preload('stage')
+            .preload('curriculumClass', (query) => query.withCount('lessons'))
         )
       )
 
@@ -117,7 +135,7 @@ export default class CurriculumOutlineService {
           placementId: placement.id,
           code: this.codeFor(placement),
           name: placement.curriculumClass.name,
-          lessonCount: 0,
+          lessonCount: Number(placement.curriculumClass.$extras.lessons_count ?? 0),
         })),
       }))
 

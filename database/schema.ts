@@ -78,6 +78,40 @@ export class ClassSkillSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CurriculumClassLessonActivitySchema extends BaseModel {
+  static $columns = ['createdAt', 'curriculumClassLessonId', 'id', 'position', 'schoolActivityId', 'updatedAt'] as const
+  $columns = CurriculumClassLessonActivitySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare curriculumClassLessonId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare position: number
+  @column()
+  declare schoolActivityId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CurriculumClassLessonSchema extends BaseModel {
+  static $columns = ['createdAt', 'curriculumClassId', 'id', 'position', 'title', 'updatedAt'] as const
+  $columns = CurriculumClassLessonSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare curriculumClassId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare position: number
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class CurriculumClassPrerequisiteSchema extends BaseModel {
   static $columns = ['createdAt', 'curriculumClassId', 'id', 'prerequisiteClassId', 'updatedAt'] as const
   $columns = CurriculumClassPrerequisiteSchema.$columns

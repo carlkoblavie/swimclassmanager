@@ -46,3 +46,20 @@ export const storeCurriculumClassSkillValidator = vine.create({
 export const storeCurriculumClassPrerequisiteValidator = vine.create({
   prerequisiteClassId: vine.number().positive(),
 })
+
+export const storeCurriculumClassLessonValidator = vine.create({
+  title: vine.string().trim().minLength(1).maxLength(160),
+})
+
+export const updateCurriculumClassLessonValidator = vine.create({
+  title: vine.string().trim().minLength(1).maxLength(160).optional(),
+  move: vine.enum(['earlier', 'later'] as const).optional(),
+})
+
+export const storeCurriculumLessonActivityValidator = vine.create({
+  schoolActivityId: vine.number().positive(),
+})
+
+export const updateCurriculumLessonActivityValidator = vine.create({
+  move: vine.enum(['earlier', 'later'] as const),
+})

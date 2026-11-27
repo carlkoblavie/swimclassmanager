@@ -27,6 +27,10 @@ import {
 } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
+import ClassLessons, {
+  type ActivityOption,
+  type Lesson,
+} from '~/components/curriculum/class_lessons'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 
 type SkillOption = { id: number; name: string; family: string }
@@ -43,7 +47,10 @@ type PageProps = InertiaProps<{
     name: string
     durationMinutes: number
     mainObjective: string | null
+    lessonMinutes: number
   }
+  lessons: Lesson[]
+  activityOptions: ActivityOption[]
   goals: { id: number; text: string }[]
   skills: SkillOption[]
   bank: SkillOption[]
@@ -121,6 +128,8 @@ export default function CurriculumClassPage({
   stage,
   placement,
   curriculumClass,
+  lessons,
+  activityOptions,
   goals,
   skills,
   bank,
@@ -193,7 +202,11 @@ export default function CurriculumClassPage({
 
         <SimpleGrid cols={{ base: 1, sm: 4 }}>
           <FactTile label="Duration" value={`${curriculumClass.durationMinutes} min`} />
-          <FactTile label="Lessons" value="0" note="0 min total" />
+          <FactTile
+            label="Lessons"
+            value={lessons.length === 1 ? '1 lesson' : `${lessons.length} lessons`}
+            note={`${curriculumClass.lessonMinutes} min total`}
+          />
           <FactTile label="Goals" value={String(goals.length)} />
           <FactTile label="Skills" value={String(skills.length)} />
         </SimpleGrid>
@@ -206,6 +219,12 @@ export default function CurriculumClassPage({
             </Text>
           </Stack>
         </Paper>
+
+        <ClassLessons
+          classId={curriculumClass.id}
+          lessons={lessons}
+          activityOptions={activityOptions}
+        />
 
         <Paper withBorder radius="md" p="lg">
           <Stack gap="sm">

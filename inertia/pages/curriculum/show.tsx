@@ -172,16 +172,20 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
             value={stats.classes}
             icon={<IconSchool size={20} stroke={1.6} />}
           />
-          <StatCard
-            label="Lessons"
-            value={stats.lessons}
-            icon={<IconListDetails size={20} stroke={1.6} />}
-          />
-          <StatCard
-            label="Total time"
-            value={formatMinutes(stats.totalMinutes)}
-            icon={<IconClock size={20} stroke={1.6} />}
-          />
+          <div data-testid="stat-lessons">
+            <StatCard
+              label="Lessons"
+              value={stats.lessons}
+              icon={<IconListDetails size={20} stroke={1.6} />}
+            />
+          </div>
+          <div data-testid="stat-total-time">
+            <StatCard
+              label="Total time"
+              value={formatMinutes(stats.totalMinutes)}
+              icon={<IconClock size={20} stroke={1.6} />}
+            />
+          </div>
         </SimpleGrid>
 
         {warnings.length > 0 && (
