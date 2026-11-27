@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
-import CurriculumStageClass from '#models/curriculum_stage_class'
+import CurriculumOutlineService from '#services/curriculum_outline_service'
+import { inject } from '@adonisjs/core'
 import { updateCurriculumClassValidator } from '#validators/curriculum'
 
 /** Library classes are shared by every curriculum of the organisation. */
@@ -38,18 +39,20 @@ export default class CurriculumClassesController {
     return response.redirect().back()
   }
 
-  async destroy({ auth, params, response, session }: HttpContext) {
+  @inject()
+  async destroy(
+    { auth, params, response, session }: HttpContext,
+    outline: CurriculumOutlineService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const curriculumClass = await CurriculumClass.query()
       .where('id', params.id)
       .where('organisationId', organisationId)
       .firstOrFail()
 
-    const placed = await CurriculumStageClass.query()
-      .where('curriculumClassId', curriculumClass.id)
-      .first()
-    if (placed) {
-      session.flash('error', 'This class is placed in a curriculum. Remove it from there first.')
+    const block = await outline.deletionBlock(curriculumClass.id)
+    if (block) {
+      session.flash('error', block)
       return response.redirect().back()
     }
 

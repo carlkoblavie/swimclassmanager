@@ -166,6 +166,7 @@ export default class CurriculumPlacementsController {
       previous: neighbour(ladder[index - 1]),
       next: neighbour(ladder[index + 1]),
       usedIn: await outline.usedIn(curriculumClass.id, organisationId),
+      deleteBlock: await outline.deletionBlock(curriculumClass.id),
     })
   }
 

@@ -60,6 +60,8 @@ type PageProps = InertiaProps<{
   prerequisites: { id: number; name: string; placementId: number | null; code: string | null }[]
   prerequisiteOptions: { id: number; name: string }[]
   usedIn: { curriculumId: number; curriculumName: string; placementId: number; code: string }[]
+  /** Why the class can't be deleted, or null when it can. */
+  deleteBlock: string | null
 }>
 
 const section: CSSProperties = { padding: '16px 20px', borderTop: `1px solid ${ui.divider}` }
@@ -237,10 +239,12 @@ export default function CurriculumClassPage({
   prerequisites,
   prerequisiteOptions,
   usedIn,
+  deleteBlock,
 }: PageProps) {
   const accent = stageAccent(stage.num)
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [editingGoalId, setEditingGoalId] = useState<number | null>(null)
   const [prerequisiteQuery, setPrerequisiteQuery] = useState('')
   const prerequisiteMatches = prerequisiteQuery.trim()
@@ -481,6 +485,33 @@ export default function CurriculumClassPage({
               {`${usage.curriculumName} · ${usage.code}`}
             </Link>
           ))}
+        </div>
+
+        <div
+          style={{
+            ...section,
+            padding: '10px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            type="button"
+            className={deleteBlock ? undefined : classes.danger}
+            style={{
+              ...textAction,
+              ...(deleteBlock ? { color: ui.faint, cursor: 'not-allowed' } : {}),
+            }}
+            disabled={deleteBlock !== null}
+            onClick={() => setDeleting(true)}
+          >
+            Delete class
+          </button>
+          <span data-testid="delete-reason" style={{ fontSize: 13, color: ui.muted }}>
+            {deleteBlock ?? 'Removes the class from the library.'}
+          </span>
         </div>
 
         <div
@@ -732,6 +763,27 @@ export default function CurriculumClassPage({
                 </Button>
                 <Button type="submit" loading={processing}>
                   Save changes
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      </Modal>
+
+      <Modal opened={deleting} onClose={() => setDeleting(false)} title="Delete class" centered>
+        <Form route="curriculum_classes.destroy" routeParams={{ id: curriculumClass.id }}>
+          {({ processing }) => (
+            <Stack gap="sm">
+              <Text size="sm">
+                Delete {title} from the library? Its goals, skills and prerequisite links are
+                deleted with it.
+              </Text>
+              <Group justify="flex-end" gap="xs">
+                <Button variant="default" onClick={() => setDeleting(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" color="red" loading={processing}>
+                  Delete
                 </Button>
               </Group>
             </Stack>

@@ -1,4 +1,5 @@
 import Curriculum from '#models/curriculum'
+import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 
@@ -94,6 +95,29 @@ export default class CurriculumOutlineService {
         code: this.codeFor(placement),
       }))
       .sort((a, b) => a.curriculumName.localeCompare(b.curriculumName))
+  }
+
+  /**
+   * Why a library class can't be deleted, or null when it can: it must be unplaced and nobody's
+   * prerequisite.
+   */
+  async deletionBlock(classId: number): Promise<string | null> {
+    const placements = await CurriculumStageClass.query()
+      .where('curriculumClassId', classId)
+      .distinct('curriculum_id')
+    if (placements.length > 0) {
+      const count = placements.length
+      return `Used in ${count} ${count === 1 ? 'curriculum' : 'curricula'} \u2014 remove it from every stage first`
+    }
+
+    const dependants = await CurriculumClassPrerequisite.query()
+      .where('prerequisiteClassId', classId)
+      .preload('curriculumClass')
+    if (dependants.length > 0) {
+      const names = [...new Set(dependants.map((link) => link.curriculumClass.name))].sort()
+      return `Required by ${names.join(', ')} \u2014 remove it as a prerequisite first`
+    }
+    return null
   }
 
   /** Distinct skills and total goals over the classes placed in a curriculum. */
