@@ -53,7 +53,7 @@ async function setupContext() {
   await joinSchool(manager, school, RoleName.ADMINISTRATOR)
   const curriculum = await seedCurriculum()
   const bankSkill = await SkillBankSkill.create({
-    schoolId: school.id,
+    organisationId: school.organisationId,
     sourceType: 'legacy',
     sourceKey: `level_stage_skill:${curriculum.skill.id}`,
     sourceVersion: null,

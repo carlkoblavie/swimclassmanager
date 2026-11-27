@@ -16,7 +16,7 @@ async function setupClass() {
   const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
   await joinSchool(user, school, RoleName.ADMINISTRATOR)
   const curriculum = await seedCurriculum()
-  const bankSkill = await seedBankSkill(school.id, curriculum.skill)
+  const bankSkill = await seedBankSkill(school.organisationId, curriculum.skill)
   const swimmingClass = await SwimmingClassFactory.merge({
     schoolId: school.id,
     levelId: curriculum.level.id,

@@ -260,7 +260,7 @@ test.group('Programs index', (group) => {
       description: null,
     })
     const bankSkill = await SkillBankSkill.create({
-      schoolId: school.id,
+      organisationId: school.organisationId,
       sourceType: 'legacy',
       sourceKey: `level_stage_skill:${skill.id}`,
       sourceVersion: null,
@@ -364,7 +364,7 @@ test.group('Programs index', (group) => {
       description: null,
     })
     const bankSkill = await SkillBankSkill.create({
-      schoolId: school.id,
+      organisationId: school.organisationId,
       sourceType: 'legacy',
       sourceKey: `level_stage_skill:${skill.id}`,
       sourceVersion: null,

@@ -123,12 +123,12 @@ export async function seedCurriculum(
 }
 
 export async function seedBankSkill(
-  schoolId: number,
+  organisationId: number,
   skill: LevelStageSkill,
   position = 1
 ): Promise<SkillBankSkill> {
   return SkillBankSkill.create({
-    schoolId,
+    organisationId,
     sourceType: 'legacy',
     sourceKey: `level_stage_skill:${skill.id}`,
     sourceVersion: null,

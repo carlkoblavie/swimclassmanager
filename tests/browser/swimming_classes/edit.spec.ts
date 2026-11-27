@@ -24,7 +24,7 @@ test.group('Swimming classes edit', (group) => {
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
     const { level, stage, skill } = await seedCurriculum()
-    const bankSkill = await seedBankSkill(school.id, skill)
+    const bankSkill = await seedBankSkill(school.organisationId, skill)
     const swimmingClass = await SwimmingClassFactory.merge({
       schoolId: school.id,
       levelId: level.id,
