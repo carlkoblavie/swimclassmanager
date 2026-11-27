@@ -31,6 +31,7 @@ import {
   IconLogout,
   IconPackage,
   IconRipple,
+  IconRoute,
   IconSchool,
   IconSettings,
   IconStack2,
@@ -207,6 +208,14 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   label="Programs"
                   icon={<IconStack2 size={18} stroke={1.6} />}
                   active={url.startsWith('/programs')}
+                />
+              </Guard>
+              <Guard for="curriculum.manage">
+                <SidebarLink
+                  route="curricula.index"
+                  label="Curriculum"
+                  icon={<IconRoute size={18} stroke={1.6} />}
+                  active={url.startsWith('/curriculum')}
                 />
               </Guard>
               <Guard for="class.view">

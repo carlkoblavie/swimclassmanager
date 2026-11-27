@@ -78,6 +78,25 @@ export class ClassSkillSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CurriculumSchema extends BaseModel {
+  static $columns = ['createdAt', 'description', 'id', 'name', 'organisationId', 'status', 'updatedAt'] as const
+  $columns = CurriculumSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column()
+  declare organisationId: number
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class EnrollmentLessonSchema extends BaseModel {
   static $columns = ['classLessonId', 'createdAt', 'enrollmentId', 'id', 'updatedAt'] as const
   $columns = EnrollmentLessonSchema.$columns

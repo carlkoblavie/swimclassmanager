@@ -23,6 +23,9 @@ export const permissions = definePermissions({
   program: {
     manage: 'Manage swim programs and levels',
   },
+  curriculum: {
+    manage: 'Manage curricula and the class library',
+  },
   class: {
     view: 'View swimming classes and sessions',
     manage: 'Manage swimming classes and sessions',
@@ -53,6 +56,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('lesson.instructors.manage'),
     permissions.getKey('lesson.instructors.bulk_manage'),
     permissions.getKey('program.manage'),
+    permissions.getKey('curriculum.manage'),
     permissions.getKey('class.view'),
     permissions.getKey('class.manage'),
     permissions.getKey('school.create'),
@@ -65,6 +69,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('enrolment.place'),
     permissions.getKey('lesson.generate'),
     permissions.getKey('program.manage'),
+    permissions.getKey('curriculum.manage'),
     permissions.getKey('lesson.edit'),
     permissions.getKey('lesson.activities.manage'),
     permissions.getKey('lesson.instructors.manage'),

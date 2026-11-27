@@ -1,4 +1,5 @@
 import { belongsTo, hasMany } from '@adonisjs/lucid/orm'
+import Curriculum from '#models/curriculum'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import { OrganisationSchema } from '#database/schema'
 import User from '#models/user'
@@ -24,6 +25,9 @@ export default class Organisation extends OrganisationSchema {
 
   @hasMany(() => SchoolActivityCategory)
   declare activityCategories: HasMany<typeof SchoolActivityCategory>
+
+  @hasMany(() => Curriculum)
+  declare curricula: HasMany<typeof Curriculum>
 
   @hasMany(() => SchoolSkillBankFamily)
   declare skillBankFamilies: HasMany<typeof SchoolSkillBankFamily>

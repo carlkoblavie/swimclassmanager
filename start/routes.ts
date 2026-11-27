@@ -276,6 +276,21 @@ router
   .use(middleware.activeSchool())
   .use(middleware.authorize('program.manage'))
 
+// Curricula — organisation-owned curricula with stages and library classes.
+router
+  .group(() => {
+    router
+      .resource('curriculum', controllers.Curricula)
+      .only(['index', 'store', 'show', 'update', 'destroy'])
+      .as('curricula')
+      .where('id', router.matchers.number())
+  })
+  .use(middleware.auth())
+  .use(middleware.forcePasswordChange())
+  .use(middleware.completeProfile())
+  .use(middleware.activeSchool())
+  .use(middleware.authorize('curriculum.manage'))
+
 // Swimming classes — day-based classes created inline from the programs list.
 router
   .group(() => {
