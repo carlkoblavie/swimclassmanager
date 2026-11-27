@@ -66,6 +66,27 @@ async function removeActivitySkillTags(organisationId: number, skillId: number) 
     .delete()
 }
 
+/**
+ * The organisation's skill whose normalised name matches `name`, if any.
+ * `(organisation_id, name)` is unique, so creating or renaming onto it would fail.
+ */
+async function skillNamed(organisationId: number, name: string, exceptId?: number) {
+  const query = SkillBankSkill.query()
+    .where('organisationId', organisationId)
+    .whereRaw('lower(trim(name)) = ?', [name.trim().toLowerCase()])
+  if (exceptId !== undefined) {
+    query.whereNot('id', exceptId)
+  }
+  return query.first()
+}
+
+function duplicateSkillMessage(existing: SkillBankSkill) {
+  if (!existing.isActive) {
+    return `A removed skill called "${existing.name}" still uses this name. Choose a different name.`
+  }
+  return `A skill called "${existing.name}" is already in the bank.`
+}
+
 export default class SkillBankSkillsController {
   @inject()
   async index(
@@ -153,6 +174,13 @@ export default class SkillBankSkillsController {
       return response.redirect().back()
     }
 
+    const duplicate = await skillNamed(organisationId, payload.name)
+    if (duplicate) {
+      session.flashAll()
+      session.flash('error', duplicateSkillMessage(duplicate))
+      return response.redirect().back()
+    }
+
     await SkillBankSkill.create({
       organisationId,
       sourceType: 'school',
@@ -199,6 +227,13 @@ export default class SkillBankSkillsController {
         .where('sourceKey', overrideSourceKey)
         .first()
 
+      const duplicate = await skillNamed(organisationId, payload.name, existingOverride?.id)
+      if (duplicate) {
+        session.flashAll()
+        session.flash('error', duplicateSkillMessage(duplicate))
+        return response.redirect().back()
+      }
+
       if (existingOverride) {
         existingOverride.merge({
           family: payload.familyKey,
@@ -229,6 +264,13 @@ export default class SkillBankSkillsController {
 
       session.flash('success', 'Skill updated.')
       return response.redirect().toRoute('skill_bank.index')
+    }
+
+    const duplicate = await skillNamed(organisationId, payload.name, skill.id)
+    if (duplicate) {
+      session.flashAll()
+      session.flash('error', duplicateSkillMessage(duplicate))
+      return response.redirect().back()
     }
 
     skill.merge({
@@ -266,6 +308,15 @@ export default class SkillBankSkillsController {
         await existingOverride.save()
         await removeActivitySkillTags(organisationId, existingOverride.id)
       } else {
+        const duplicate = await skillNamed(organisationId, skill.name)
+        if (duplicate) {
+          session.flash(
+            'error',
+            `"${duplicate.name}" in this organisation's bank has the same name. Rename or remove it first.`
+          )
+          return response.redirect().back()
+        }
+
         await SkillBankSkill.create({
           organisationId,
           sourceType: 'global',
@@ -282,7 +333,7 @@ export default class SkillBankSkillsController {
       }
       await removeActivitySkillTags(organisationId, skill.id)
 
-      session.flash('success', 'Skill removed from the school bank.')
+      session.flash('success', 'Skill removed from the organisation bank.')
       return response.redirect().toRoute('skill_bank.index')
     }
 
@@ -292,7 +343,7 @@ export default class SkillBankSkillsController {
     }
     await skill.save()
 
-    session.flash('success', 'Skill removed from the school bank.')
+    session.flash('success', 'Skill removed from the organisation bank.')
     return response.redirect().toRoute('skill_bank.index')
   }
 }

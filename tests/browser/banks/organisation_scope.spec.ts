@@ -159,7 +159,7 @@ test.group('Curriculum banks organisation scope', (group) => {
     await browserContext.loginAs(userB)
     const skillsB = await visit(route('skill_bank.index'))
     await skillsB.getByRole('button', { name: 'Remove Front float' }).click()
-    await skillsB.assertVisible('text=Skill removed from the school bank.')
+    await skillsB.assertVisible('text=Skill removed from the organisation bank.')
 
     const remainingTags = await dbService
       .from('school_activity_skill_bank_skills')

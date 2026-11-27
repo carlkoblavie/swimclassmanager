@@ -11,6 +11,21 @@ export default class ActivityBankCategoriesController {
       .where('organisationId', organisationId)
       .firstOrFail()
 
+    const duplicate = await SchoolActivityCategory.query()
+      .where('organisationId', organisationId)
+      .whereRaw('lower(trim(name)) = ?', [payload.name.trim().toLowerCase()])
+      .whereNot('id', category.id)
+      .first()
+    if (duplicate) {
+      session.flash(
+        'error',
+        duplicate.isActive
+          ? `A category called "${duplicate.name}" is already in the bank.`
+          : `A disabled category called "${duplicate.name}" still uses this name. Choose a different name.`
+      )
+      return response.redirect().back()
+    }
+
     category.name = payload.name
     await category.save()
 

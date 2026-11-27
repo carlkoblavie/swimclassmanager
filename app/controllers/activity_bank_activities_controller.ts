@@ -103,6 +103,27 @@ async function assertActivityTagsBelongToBank(
   }
 }
 
+/**
+ * The organisation's activity whose normalised name matches `name`, if any.
+ * `(organisation_id, name)` is unique, so creating or renaming onto it would fail.
+ */
+async function activityNamed(organisationId: number, name: string, exceptId?: number) {
+  const query = SchoolActivity.query()
+    .where('organisationId', organisationId)
+    .whereRaw('lower(trim(name)) = ?', [name.trim().toLowerCase()])
+  if (exceptId !== undefined) {
+    query.whereNot('id', exceptId)
+  }
+  return query.first()
+}
+
+function duplicateActivityMessage(existing: SchoolActivity) {
+  if (!existing.isActive) {
+    return `A removed activity called "${existing.name}" still uses this name. Choose a different name.`
+  }
+  return `An activity called "${existing.name}" is already in the bank.`
+}
+
 export default class ActivityBankActivitiesController {
   @inject()
   async index(
@@ -204,6 +225,13 @@ export default class ActivityBankActivitiesController {
     }
     await assertActivityTagsBelongToBank(organisationId, payload)
 
+    const duplicate = await activityNamed(organisationId, payload.name)
+    if (duplicate) {
+      session.flashAll()
+      session.flash('error', duplicateActivityMessage(duplicate))
+      return response.redirect().back()
+    }
+
     const activity = await SchoolActivity.create({
       organisationId,
       schoolActivityCategoryId: payload.schoolActivityCategoryId,
@@ -238,6 +266,13 @@ export default class ActivityBankActivitiesController {
       return response.redirect().back()
     }
     await assertActivityTagsBelongToBank(organisationId, payload)
+
+    const duplicate = await activityNamed(organisationId, payload.name, activity.id)
+    if (duplicate) {
+      session.flashAll()
+      session.flash('error', duplicateActivityMessage(duplicate))
+      return response.redirect().back()
+    }
 
     activity.merge({
       schoolActivityCategoryId: payload.schoolActivityCategoryId,
