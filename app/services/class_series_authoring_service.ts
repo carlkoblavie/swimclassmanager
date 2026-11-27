@@ -683,7 +683,7 @@ export default class ClassSeriesAuthoringService {
       .preload('category')
 
     if (activities.length !== activityIds.length) {
-      throw new ClassAuthoringException('Choose activities from this school’s activity bank.')
+      throw new ClassAuthoringException('Choose activities from this organisation’s activity bank.')
     }
 
     for (const activity of activities) {
@@ -786,7 +786,9 @@ export default class ClassSeriesAuthoringService {
       const categoryId = categoryIds[index]
       const category = categoryById.get(categoryId)
       if (!category) {
-        throw new ClassAuthoringException('Choose a category from this school’s activity bank.')
+        throw new ClassAuthoringException(
+          'Choose a category from this organisation’s activity bank.'
+        )
       }
 
       const duration = durations[index] ?? 1

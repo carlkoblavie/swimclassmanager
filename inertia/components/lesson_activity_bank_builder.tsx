@@ -758,8 +758,8 @@ export default function LessonActivityBankBuilder({
               {drawerActivities.length} of {allActivities.length} activities
             </Text>
             <Text size="xs" c="dimmed">
-              {bankMode === 'suggested' ? 'Suggested for this class' : 'School bank'} · Adding to{' '}
-              {activeCategory?.name ?? 'any category'}
+              {bankMode === 'suggested' ? 'Suggested for this class' : 'Organisation bank'} · Adding
+              to {activeCategory?.name ?? 'any category'}
             </Text>
           </Group>
 

@@ -232,6 +232,9 @@ export default function SkillsBank({ families, skills }: PageProps) {
               <Text c="dimmed" size="sm">
                 {skills.length} skills · {families.length} families
               </Text>
+              <Text c="dimmed" size="xs" mt={4}>
+                Shared across all locations in your organisation.
+              </Text>
             </div>
 
             <Group justify="space-between">

@@ -50,7 +50,7 @@ const starterBank = {
   version: '0.1',
   activityCount: 21,
   description:
-    'The foundation activity set every school starts with: entries, floats, propulsion, safety and lesson-ready planning.',
+    'The foundation activity set every organisation starts with: entries, floats, propulsion, safety and lesson-ready planning.',
 }
 
 export default function BankPacks({ packs }: PageProps) {
@@ -118,8 +118,8 @@ export default function BankPacks({ packs }: PageProps) {
               </Title>
               <Text c="blue.0" opacity={0.72} size="md" maw={760}>
                 Pro adds educator-written activities for water safety, stroke refinement, pre-school
-                play, and holiday intensives. Future releases can sync into each school activity
-                bank.
+                play, and holiday intensives. Future releases sync into your organisation&apos;s
+                shared activity bank.
               </Text>
             </Stack>
             <Button

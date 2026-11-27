@@ -42,7 +42,7 @@ export default function PlanLessonForm({
   if (activityBank.length === 0) {
     return (
       <Text size="sm" c="dimmed">
-        This school has no activity bank yet.
+        This organisation has no activity bank yet.
       </Text>
     )
   }

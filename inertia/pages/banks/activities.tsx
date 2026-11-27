@@ -356,6 +356,9 @@ export default function ActivityBank({
               <Text c="dimmed" size="sm">
                 {allActivities.length} activities · {categories.length} categories
               </Text>
+              <Text c="dimmed" size="xs" mt={4}>
+                Shared across all locations in your organisation.
+              </Text>
             </div>
 
             <Group justify="space-between">
