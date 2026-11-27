@@ -100,6 +100,48 @@ test.group('Curriculum stages', (group) => {
     assert.equal(stages[0].position, 2)
   })
 
+  test('rename and move in one request apply together', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    const { stages } = await curriculumWithStages(school.organisationId, ['Water', 'Floating'])
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curriculum_stages.show', { id: stages[1].id }))
+    await page.assertVisible('text=Stage 2 of 2')
+    const url = urlFor('curriculum_stages.update', { id: stages[1].id })
+    // The redirect back is not followed: a successful write answers with a redirect.
+    const outcome = await page.evaluate(async (target) => {
+      // Runs in the browser; the server tsconfig has no DOM lib.
+      const { document } = globalThis as unknown as { document: { cookie: string } }
+      const xsrf = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length)
+      const res = await fetch(target, {
+        method: 'PUT',
+        redirect: 'manual',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/html',
+          'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? ''),
+        },
+        body: JSON.stringify({ name: 'Floating basics', move: 'earlier' }),
+      })
+      return res.type
+    }, url)
+    assert.equal(outcome, 'opaqueredirect')
+
+    await stages[0].refresh()
+    await stages[1].refresh()
+    assert.equal(stages[1].name, 'Floating basics')
+    assert.equal(stages[1].position, 1)
+    assert.equal(stages[0].position, 2)
+  })
+
   test('delete a stage closes the gap', async ({ assert, visit, route, browserContext }) => {
     const { user, school } = await administrator()
     const { curriculum, stages } = await curriculumWithStages(school.organisationId, [

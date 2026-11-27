@@ -13,7 +13,8 @@ type SiblingsQuery = ModelQueryBuilderContract<any, any>
 export default class PositionService {
   /**
    * Swaps `row` with the sibling just before ('earlier') or after ('later') it.
-   * Does nothing at either end of the list.
+   * Does nothing at either end of the list. Binds `row` to `trx`, so callers
+   * must not save the same instance again once the transaction has committed.
    */
   async move(
     row: PositionedRow,

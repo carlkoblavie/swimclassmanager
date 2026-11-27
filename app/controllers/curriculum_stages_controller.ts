@@ -70,21 +70,27 @@ export default class CurriculumStagesController {
     const payload = await request.validateUsing(updateCurriculumStageValidator)
     const stage = await ownedStage(params.id, organisationId)
 
-    if (payload.move) {
-      const move = payload.move
-      await db.transaction(async (trx) => {
+    if (payload.name === undefined && !payload.move) {
+      return response.redirect().back()
+    }
+
+    // Rename and move commit together or not at all. The stage instance is bound
+    // to the transaction, so it must not be saved again after the callback.
+    await db.transaction(async (trx) => {
+      stage.useTransaction(trx)
+      if (payload.name !== undefined) {
+        stage.name = payload.name
+        await stage.save()
+      }
+      if (payload.move) {
         await positions.move(
           stage,
           CurriculumStage.query().where('curriculumId', stage.curriculumId),
-          move,
+          payload.move,
           trx
         )
-      })
-    }
-    if (payload.name !== undefined) {
-      stage.name = payload.name
-      await stage.save()
-    }
+      }
+    })
 
     session.flash('success', 'Stage saved.')
     return response.redirect().back()
