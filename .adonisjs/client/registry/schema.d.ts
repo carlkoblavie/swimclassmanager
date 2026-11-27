@@ -847,6 +847,354 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_categories_controller').default['destroy']>>>
     }
   }
+  'curriculum_imports.create': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum/import'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['create']>>>
+    }
+  }
+  'curriculum_imports.store': {
+    methods: ["POST"]
+    pattern: '/curriculum/import'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumImportValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumImportValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curricula.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['index']>>>
+    }
+  }
+  'curricula.store': {
+    methods: ["POST"]
+    pattern: '/curriculum'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curricula.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['show']>>>
+    }
+  }
+  'curricula.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/curriculum/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').updateCurriculumValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').updateCurriculumValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curricula.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_stages.store': {
+    methods: ["POST"]
+    pattern: '/curriculum/:curriculumId/stages'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumStageValidator)>>
+      paramsTuple: [ParamValue]
+      params: { curriculumId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumStageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_stages.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum-stages/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['show']>>>
+    }
+  }
+  'curriculum_stages.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/curriculum-stages/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').updateCurriculumStageValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').updateCurriculumStageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_stages.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-stages/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_stages_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_stage_skills.store': {
+    methods: ["POST"]
+    pattern: '/curriculum-stages/:stageId/skills'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumStageSkillValidator)>>
+      paramsTuple: [ParamValue]
+      params: { stageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumStageSkillValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_stage_skills_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_stage_skills_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_stage_skills.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-stages/:stageId/skills/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { stageId: ParamValue; id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_stage_skills_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_stage_skills_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_placements.store': {
+    methods: ["POST"]
+    pattern: '/curriculum-stages/:stageId/placements'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumPlacementValidator)>>
+      paramsTuple: [ParamValue]
+      params: { stageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumPlacementValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_placements.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum-placements/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['show']>>>
+    }
+  }
+  'curriculum_placements.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/curriculum-placements/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').updateCurriculumPlacementValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').updateCurriculumPlacementValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_placements.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-placements/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_placements_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_classes.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum-classes'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['index']>>>
+    }
+  }
+  'curriculum_classes.store': {
+    methods: ["POST"]
+    pattern: '/curriculum-classes'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumClassValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumClassValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_classes.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/curriculum-classes/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['show']>>>
+    }
+  }
+  'curriculum_classes.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/curriculum-classes/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').updateCurriculumClassValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').updateCurriculumClassValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_classes.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-classes/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_classes_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_class_goals.store': {
+    methods: ["POST"]
+    pattern: '/curriculum-classes/:classId/goals'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').curriculumClassGoalValidator)>>
+      paramsTuple: [ParamValue]
+      params: { classId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').curriculumClassGoalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_goals_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_goals_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_class_goals.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/curriculum-class-goals/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').curriculumClassGoalValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').curriculumClassGoalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_goals_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_goals_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_class_goals.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-class-goals/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_goals_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_goals_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_class_skills.store': {
+    methods: ["POST"]
+    pattern: '/curriculum-classes/:classId/skills'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumClassSkillValidator)>>
+      paramsTuple: [ParamValue]
+      params: { classId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumClassSkillValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_skills_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_skills_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_class_skills.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-classes/:classId/skills/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { classId: ParamValue; id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_skills_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_skills_controller').default['destroy']>>>
+    }
+  }
+  'curriculum_class_prerequisites.store': {
+    methods: ["POST"]
+    pattern: '/curriculum-classes/:classId/prerequisites'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumClassPrerequisiteValidator)>>
+      paramsTuple: [ParamValue]
+      params: { classId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumClassPrerequisiteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_prerequisites_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_prerequisites_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'curriculum_class_prerequisites.destroy': {
+    methods: ["DELETE"]
+    pattern: '/curriculum-classes/:classId/prerequisites/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { classId: ParamValue; id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_class_prerequisites_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_class_prerequisites_controller').default['destroy']>>>
+    }
+  }
   'swimming_classes.index': {
     methods: ["GET","HEAD"]
     pattern: '/classes'

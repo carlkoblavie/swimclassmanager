@@ -134,6 +134,53 @@ export interface ApiDefinition {
     update: typeof routes['activity_bank_categories.update']
     destroy: typeof routes['activity_bank_categories.destroy']
   }
+  curriculumImports: {
+    create: typeof routes['curriculum_imports.create']
+    store: typeof routes['curriculum_imports.store']
+  }
+  curricula: {
+    index: typeof routes['curricula.index']
+    store: typeof routes['curricula.store']
+    show: typeof routes['curricula.show']
+    update: typeof routes['curricula.update']
+    destroy: typeof routes['curricula.destroy']
+  }
+  curriculumStages: {
+    store: typeof routes['curriculum_stages.store']
+    show: typeof routes['curriculum_stages.show']
+    update: typeof routes['curriculum_stages.update']
+    destroy: typeof routes['curriculum_stages.destroy']
+  }
+  curriculumStageSkills: {
+    store: typeof routes['curriculum_stage_skills.store']
+    destroy: typeof routes['curriculum_stage_skills.destroy']
+  }
+  curriculumPlacements: {
+    store: typeof routes['curriculum_placements.store']
+    show: typeof routes['curriculum_placements.show']
+    update: typeof routes['curriculum_placements.update']
+    destroy: typeof routes['curriculum_placements.destroy']
+  }
+  curriculumClasses: {
+    index: typeof routes['curriculum_classes.index']
+    store: typeof routes['curriculum_classes.store']
+    show: typeof routes['curriculum_classes.show']
+    update: typeof routes['curriculum_classes.update']
+    destroy: typeof routes['curriculum_classes.destroy']
+  }
+  curriculumClassGoals: {
+    store: typeof routes['curriculum_class_goals.store']
+    update: typeof routes['curriculum_class_goals.update']
+    destroy: typeof routes['curriculum_class_goals.destroy']
+  }
+  curriculumClassSkills: {
+    store: typeof routes['curriculum_class_skills.store']
+    destroy: typeof routes['curriculum_class_skills.destroy']
+  }
+  curriculumClassPrerequisites: {
+    store: typeof routes['curriculum_class_prerequisites.store']
+    destroy: typeof routes['curriculum_class_prerequisites.destroy']
+  }
   swimmingClasses: {
     index: typeof routes['swimming_classes.index']
     store: typeof routes['swimming_classes.store']
