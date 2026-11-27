@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
 import {
@@ -20,6 +20,11 @@ import ClassLessons, {
 } from '~/components/curriculum/class_lessons'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import FactStrip from '~/components/curriculum/fact_strip'
+import SkillSearch, {
+  MatchButton,
+  MatchList,
+  type SkillOption,
+} from '~/components/curriculum/skill_search'
 import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   addAction,
@@ -35,8 +40,6 @@ import {
   textAction,
   ui,
 } from '~/components/curriculum/curriculum_ui'
-
-type SkillOption = { id: number; name: string; family: string }
 
 type Neighbour = { placementId: number; code: string; name: string } | null
 
@@ -56,6 +59,8 @@ type PageProps = InertiaProps<{
   activityOptions: ActivityOption[]
   goals: { id: number; text: string }[]
   skills: SkillOption[]
+  /** The stage's skills this class doesn't cover yet, offered first. */
+  stageSkills: SkillOption[]
   bank: SkillOption[]
   previous: Neighbour
   next: Neighbour
@@ -79,63 +84,6 @@ function SectionHead({ icon, label, count }: { icon: string; label: string; coun
 }
 
 /** Search results shown under a search box, each a button that adds the match. */
-function MatchList({ children }: { children: ReactNode }) {
-  return (
-    <div
-      style={{
-        marginTop: 8,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 4,
-        border: `1px solid ${ui.border}`,
-        borderRadius: 10,
-        padding: 6,
-        background: '#fff',
-        boxShadow: '0 4px 14px rgba(16,32,56,0.06)',
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-function MatchButton({
-  label,
-  ariaLabel,
-  processing,
-}: {
-  label: string
-  ariaLabel: string
-  processing: boolean
-}) {
-  return (
-    <button
-      type="submit"
-      aria-label={ariaLabel}
-      disabled={processing}
-      className={classes.row}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 8,
-        width: '100%',
-        border: 0,
-        background: 'transparent',
-        borderRadius: 7,
-        padding: '7px 9px',
-        fontSize: 13,
-        color: ui.ink,
-        textAlign: 'left',
-        cursor: 'pointer',
-      }}
-    >
-      {label}
-      <PathIcon d={paths.plus} size={12} strokeWidth={2.6} color={ui.link} />
-    </button>
-  )
-}
-
 function NeighbourLink({
   neighbour,
   direction,
@@ -291,6 +239,7 @@ export default function CurriculumClassPage({
   activityOptions,
   goals,
   skills,
+  stageSkills,
   bank,
   previous,
   next,
@@ -302,12 +251,6 @@ export default function CurriculumClassPage({
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [editingGoalId, setEditingGoalId] = useState<number | null>(null)
-  const [skillQuery, setSkillQuery] = useState('')
-  const skillMatches = skillQuery.trim()
-    ? bank
-        .filter((skill) => skill.name.toLowerCase().includes(skillQuery.trim().toLowerCase()))
-        .slice(0, 8)
-    : []
   const [prerequisiteQuery, setPrerequisiteQuery] = useState('')
   const prerequisiteMatches = prerequisiteQuery.trim()
     ? prerequisiteOptions
@@ -681,71 +624,65 @@ export default function CurriculumClassPage({
               label="Skills covered"
               count={`${skills.length} total`}
             />
-            <div style={{ marginTop: 11, display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-              <div data-testid="covered-skills" style={{ display: 'contents' }}>
-                {skills.map((skill) => (
-                  <span
-                    key={skill.id}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      border: '1px solid #e2e8f0',
-                      background: ui.strip,
-                      borderRadius: 20,
-                      padding: '4px 5px 4px 12px',
-                      fontSize: 13,
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      style={{ width: 5, height: 5, borderRadius: '50%', background: '#9db7d6' }}
-                    />
-                    <span>{skill.name}</span>
-                    <Form
-                      route="curriculum_class_skills.destroy"
-                      routeParams={{ classId: curriculumClass.id, id: skill.id }}
-                    >
-                      <button
-                        type="submit"
-                        aria-label={`Remove ${skill.name}`}
-                        className={classes.danger}
-                        style={{ ...iconButton, padding: 4, borderRadius: '50%' }}
+            <div style={{ marginTop: 11 }}>
+              <SkillSearch
+                groups={[
+                  {
+                    label: 'From this stage',
+                    skills: stageSkills,
+                    testId: 'stage-skill-options',
+                    showWhenEmpty: true,
+                  },
+                  { label: 'Other skills', skills: bank },
+                ]}
+                chips={
+                  <div data-testid="covered-skills" style={{ display: 'contents' }}>
+                    {skills.map((skill) => (
+                      <span
+                        key={skill.id}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 7,
+                          border: '1px solid #e2e8f0',
+                          background: ui.strip,
+                          borderRadius: 20,
+                          padding: '4px 5px 4px 12px',
+                          fontSize: 13,
+                        }}
                       >
-                        <PathIcon d={paths.close} size={10} strokeWidth={2.6} />
-                      </button>
-                    </Form>
-                  </span>
-                ))}
-              </div>
-              <input
-                aria-label="Search skills"
-                placeholder="+ Add skill"
-                value={skillQuery}
-                onChange={(event) => setSkillQuery(event.currentTarget.value)}
-                className={classes.quietInput}
-                style={{
-                  ...quietInput,
-                  flex: 'none',
-                  width: 140,
-                  borderRadius: 20,
-                  padding: '6px 12px',
-                }}
-              />
-            </div>
-            {skillQuery.trim() && (
-              <MatchList>
-                {skillMatches.length === 0 && (
-                  <span style={{ fontSize: 13, color: ui.faint, padding: '6px 9px' }}>
-                    No matching skills
-                  </span>
-                )}
-                {skillMatches.map((skill) => (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 5,
+                            height: 5,
+                            borderRadius: '50%',
+                            background: '#9db7d6',
+                          }}
+                        />
+                        <span>{skill.name}</span>
+                        <Form
+                          route="curriculum_class_skills.destroy"
+                          routeParams={{ classId: curriculumClass.id, id: skill.id }}
+                        >
+                          <button
+                            type="submit"
+                            aria-label={`Remove ${skill.name}`}
+                            className={classes.danger}
+                            style={{ ...iconButton, padding: 4, borderRadius: '50%' }}
+                          >
+                            <PathIcon d={paths.close} size={10} strokeWidth={2.6} />
+                          </button>
+                        </Form>
+                      </span>
+                    ))}
+                  </div>
+                }
+                renderOption={(skill, done) => (
                   <Form
-                    key={skill.id}
                     route="curriculum_class_skills.store"
                     routeParams={{ classId: curriculumClass.id }}
-                    onSuccess={() => setSkillQuery('')}
+                    onSuccess={done}
                   >
                     {({ processing }) => (
                       <>
@@ -758,9 +695,9 @@ export default function CurriculumClassPage({
                       </>
                     )}
                   </Form>
-                ))}
-              </MatchList>
-            )}
+                )}
+              />
+            </div>
           </div>
         </div>
 

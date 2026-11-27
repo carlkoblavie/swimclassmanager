@@ -8,6 +8,7 @@ import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
 import PositionService from '#services/position_service'
+import SkillBankService from '#services/skill_bank_service'
 import {
   storeCurriculumStageValidator,
   updateCurriculumStageValidator,
@@ -50,10 +51,12 @@ export default class CurriculumStagesController {
   async show(
     { auth, params, inertia }: HttpContext,
     outline: CurriculumOutlineService,
-    prerequisites: CurriculumPrerequisiteService
+    prerequisites: CurriculumPrerequisiteService,
+    skillBank: SkillBankService
   ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const stage = await ownedStage(params.id, organisationId)
+    await stage.load('skills', (query) => query.orderBy('curriculum_stage_skills.position'))
     const total = await CurriculumStage.query()
       .where('curriculumId', stage.curriculumId)
       .count('* as total')
@@ -64,7 +67,9 @@ export default class CurriculumStagesController {
       .where('curriculumStageId', stage.id)
       .orderBy('position')
       .preload('stage')
-      .preload('curriculumClass', (query) => query.withCount('goals').withCount('skills').withCount('lessons'))
+      .preload('curriculumClass', (query) =>
+        query.withCount('goals').withCount('lessons').preload('skills')
+      )
     // Library classes not yet in this curriculum, offered by "Pick from library".
     const placedIds = await CurriculumStageClass.query()
       .where('curriculumId', stage.curriculumId)
@@ -76,6 +81,12 @@ export default class CurriculumStagesController {
         placedIds.map((row) => row.curriculumClassId)
       )
       .orderBy('name')
+    // A stage skill is covered once any class placed in this stage has it.
+    const coveredIds = new Set(
+      placements.flatMap((placement) => placement.curriculumClass.skills.map((skill) => skill.id))
+    )
+    const stageSkillIds = new Set(stage.skills.map((skill) => skill.id))
+    const bank = await skillBank.forOrganisation(organisationId)
 
     return inertia.render('curriculum/stage', {
       tree,
@@ -88,8 +99,17 @@ export default class CurriculumStagesController {
         durationMinutes: placement.curriculumClass.durationMinutes,
         lessonCount: Number(placement.curriculumClass.$extras.lessons_count ?? 0),
         goalCount: Number(placement.curriculumClass.$extras.goals_count ?? 0),
-        skillCount: Number(placement.curriculumClass.$extras.skills_count ?? 0),
+        skillCount: placement.curriculumClass.skills.length,
       })),
+      stageSkills: stage.skills.map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        family: skill.family,
+        covered: coveredIds.has(skill.id),
+      })),
+      bank: bank
+        .filter((skill) => !stageSkillIds.has(skill.id))
+        .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
       library: library.map((entry) => ({
         id: entry.id,
         name: entry.name,

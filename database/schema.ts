@@ -216,6 +216,22 @@ export class CurriculumStageClassSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CurriculumStageSkillSchema extends BaseModel {
+  static $columns = ['createdAt', 'curriculumStageId', 'id', 'position', 'skillBankSkillId', 'updatedAt'] as const
+  $columns = CurriculumStageSkillSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare curriculumStageId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare position: number
+  @column()
+  declare skillBankSkillId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
 export class CurriculumStageSchema extends BaseModel {
   static $columns = ['createdAt', 'curriculumId', 'id', 'name', 'position', 'updatedAt'] as const
   $columns = CurriculumStageSchema.$columns

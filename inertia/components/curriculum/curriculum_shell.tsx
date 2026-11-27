@@ -90,6 +90,26 @@ function TreePanel({
           <PathIcon d={paths.plus} size={12} strokeWidth={2.6} />
           New
         </UnstyledButton>
+        <UnstyledButton
+          component={Link}
+          href={urlFor('curriculum_imports.create')}
+          aria-label="Import from a Program"
+          title="Import from a Program"
+          className={classes.row}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: ui.link,
+            padding: '4px 8px',
+            borderRadius: 7,
+          }}
+        >
+          <PathIcon d={paths.import} size={12} strokeWidth={2.6} />
+          Import
+        </UnstyledButton>
       </div>
       <div style={{ padding: 8 }}>
         {tree.map((node, index) => {

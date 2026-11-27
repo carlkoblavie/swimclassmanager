@@ -7,9 +7,11 @@ import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import AddClassModal, { type LibraryClass } from '~/components/curriculum/add_class_modal'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
+import SkillSearch, { MatchButton, type SkillOption } from '~/components/curriculum/skill_search'
 import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   classes,
+  iconButton,
   IconTile,
   Panel,
   PathIcon,
@@ -37,6 +39,9 @@ type PageProps = InertiaProps<{
     skillCount: number
   }[]
   library: LibraryClass[]
+  /** "Skills to cover": `covered` once a class placed in this stage has the skill. */
+  stageSkills: (SkillOption & { covered: boolean })[]
+  bank: SkillOption[]
   nextCode: string
   warnings: { placementId: number; code: string; className: string }[]
 }>
@@ -119,15 +124,90 @@ function MoveButton({
   )
 }
 
+const covered = '#2b8a3e'
+
+function StageSkillChip({
+  stageId,
+  skill,
+}: {
+  stageId: number
+  skill: SkillOption & { covered: boolean }
+}) {
+  return (
+    <span
+      data-testid="stage-skill"
+      data-covered={skill.covered ? 'true' : 'false'}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 7,
+        border: `1px solid ${skill.covered ? '#cfe8d5' : '#e2e8f0'}`,
+        background: skill.covered ? '#f3faf4' : ui.strip,
+        borderRadius: 20,
+        padding: '4px 5px 4px 9px',
+        fontSize: 13,
+      }}
+    >
+      {skill.covered ? (
+        <span
+          aria-hidden="true"
+          style={{
+            width: 15,
+            height: 15,
+            flex: 'none',
+            borderRadius: '50%',
+            background: covered,
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <PathIcon d="M5 12.5l4.5 4.5L19 7.5" size={10} strokeWidth={3.2} />
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          style={{
+            width: 15,
+            height: 15,
+            flex: 'none',
+            borderRadius: '50%',
+            border: '1.5px solid #b8c3d1',
+            boxSizing: 'border-box',
+          }}
+        />
+      )}
+      <span>{skill.name}</span>
+      <VisuallyHidden>
+        {skill.covered ? ', covered by a class' : ', not covered yet'}
+      </VisuallyHidden>
+      <Form route="curriculum_stage_skills.destroy" routeParams={{ stageId, id: skill.id }}>
+        <button
+          type="submit"
+          aria-label={`Remove ${skill.name}`}
+          className={classes.danger}
+          style={{ ...iconButton, padding: 4, borderRadius: '50%' }}
+        >
+          <PathIcon d={paths.close} size={10} strokeWidth={2.6} />
+        </button>
+      </Form>
+    </span>
+  )
+}
+
 export default function CurriculumStagePage({
   tree,
   curriculum,
   stage,
   placements,
   library,
+  stageSkills,
+  bank,
   nextCode,
   warnings,
 }: PageProps) {
+  const coveredCount = stageSkills.filter((skill) => skill.covered).length
   const warned = new Set(warnings.map((warning) => warning.placementId))
   const accent = stageAccent(stage.num)
   const lessons = placements.reduce((sum, entry) => sum + entry.lessonCount, 0)
@@ -183,6 +263,52 @@ export default function CurriculumStagePage({
           >
             Delete
           </button>
+        </div>
+      </Panel>
+
+      <Panel testId="stage-skills" style={{ marginTop: 14, padding: '16px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <PathIcon d={paths.star} size={13} strokeWidth={2.2} color="#6b7a90" />
+          <SmallLabel size={10} color={ui.muted}>
+            Skills to cover
+          </SmallLabel>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: ui.faint }}>
+            {stageSkills.length === 0
+              ? 'None yet'
+              : `${coveredCount} of ${stageSkills.length} covered`}
+          </span>
+        </div>
+        {stageSkills.length === 0 && (
+          <p style={{ margin: '8px 0 0', fontSize: 12.5, color: ui.faint }}>
+            The skills this stage&apos;s classes should cover between them. Each is ticked once a
+            class here has it.
+          </p>
+        )}
+        <div style={{ marginTop: 11 }}>
+          <SkillSearch
+            groups={[{ label: 'Skill Bank', skills: bank }]}
+            chips={stageSkills.map((skill) => (
+              <StageSkillChip key={skill.id} stageId={stage.id} skill={skill} />
+            ))}
+            renderOption={(skill, done) => (
+              <Form
+                route="curriculum_stage_skills.store"
+                routeParams={{ stageId: stage.id }}
+                onSuccess={done}
+              >
+                {({ processing }) => (
+                  <>
+                    <input type="hidden" name="skillBankSkillId" value={skill.id} />
+                    <MatchButton
+                      label={skill.name}
+                      ariaLabel={`Add ${skill.name}`}
+                      processing={processing}
+                    />
+                  </>
+                )}
+              </Form>
+            )}
+          />
         </div>
       </Panel>
 

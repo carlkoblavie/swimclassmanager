@@ -280,6 +280,13 @@ router
 router
   .group(() => {
     router
+      .get('curriculum/import', [controllers.CurriculumImports, 'create'])
+      .as('curriculum_imports.create')
+    router
+      .post('curriculum/import', [controllers.CurriculumImports, 'store'])
+      .as('curriculum_imports.store')
+
+    router
       .resource('curriculum', controllers.Curricula)
       .only(['index', 'store', 'show', 'update', 'destroy'])
       .as('curricula')
@@ -293,6 +300,19 @@ router
       .resource('curriculum-stages', controllers.CurriculumStages)
       .only(['show', 'update', 'destroy'])
       .as('curriculum_stages')
+      .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-stages/:stageId/skills', [controllers.CurriculumStageSkills, 'store'])
+      .as('curriculum_stage_skills.store')
+      .where('stageId', router.matchers.number())
+    router
+      .delete('curriculum-stages/:stageId/skills/:id', [
+        controllers.CurriculumStageSkills,
+        'destroy',
+      ])
+      .as('curriculum_stage_skills.destroy')
+      .where('stageId', router.matchers.number())
       .where('id', router.matchers.number())
 
     router

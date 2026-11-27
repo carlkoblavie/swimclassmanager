@@ -51,12 +51,21 @@ export default class CurriculumClass extends CurriculumClassSchema {
     name: string,
     options: { exceptId?: number; trx?: TransactionClientContract } = {}
   ) {
+    return (await CurriculumClass.findByName(organisationId, name, options)) !== null
+  }
+
+  /** The library class with this name, ignoring case. `name` must already be trimmed. */
+  static async findByName(
+    organisationId: number,
+    name: string,
+    options: { exceptId?: number; trx?: TransactionClientContract } = {}
+  ) {
     const query = CurriculumClass.query({ client: options.trx })
       .where('organisationId', organisationId)
       .whereRaw('lower(name) = ?', [name.toLowerCase()])
     if (options.exceptId) {
       query.whereNot('id', options.exceptId)
     }
-    return (await query.first()) !== null
+    return query.first()
   }
 }

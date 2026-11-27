@@ -117,6 +117,11 @@ export default class CurriculumPlacementsController {
     const categories = await activityBank.forOrganisation(organisationId)
     const bank = await skillBank.forOrganisation(organisationId)
     const coveredIds = new Set(curriculumClass.skills.map((skill) => skill.id))
+    await placement.stage.load('skills', (query) =>
+      query.orderBy('curriculum_stage_skills.position')
+    )
+    const stageSkillIds = new Set(placement.stage.skills.map((skill) => skill.id))
+    const offered = new Set(bank.map((skill) => skill.id))
     const tree = await outline.treeFor(organisationId)
     const ladder = (await outline.outline(placement.curriculumId)).stages.flatMap(
       (stage) => stage.placements
@@ -165,8 +170,12 @@ export default class CurriculumPlacementsController {
         name: skill.name,
         family: skill.family,
       })),
+      // "+ Add skill" lists the stage's skills first ("From this stage"), then the rest of the bank.
+      stageSkills: placement.stage.skills
+        .filter((skill) => offered.has(skill.id) && !coveredIds.has(skill.id))
+        .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
       bank: bank
-        .filter((skill) => !coveredIds.has(skill.id))
+        .filter((skill) => !coveredIds.has(skill.id) && !stageSkillIds.has(skill.id))
         .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
       prerequisites: curriculumClass.prerequisites.map((entry) => ({
         id: entry.id,

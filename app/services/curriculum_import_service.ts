@@ -1,0 +1,186 @@
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import Curriculum from '#models/curriculum'
+import CurriculumClass from '#models/curriculum_class'
+import CurriculumStage from '#models/curriculum_stage'
+import CurriculumStageClass from '#models/curriculum_stage_class'
+import CurriculumStageSkill from '#models/curriculum_stage_skill'
+import Level from '#models/level'
+import type LevelStageSkill from '#models/level_stage_skill'
+import SkillBankSkill from '#models/skill_bank_skill'
+import SkillBankService from '#services/skill_bank_service'
+
+/** How long a class made by an import lasts, until the author changes it. */
+const IMPORTED_CLASS_MINUTES = 30
+
+export type ImportableLevel = { id: number; label: string; stageCount: number }
+
+function normalised(name: string) {
+  return name.trim().toLowerCase()
+}
+
+/**
+ * Builds a draft curriculum from a Program Level: its stages, each stage's
+ * skills (taken into the organisation's Skill Bank) and empty classes for the
+ * author to combine skills into. Programs, Levels and their stages and skills
+ * are only read.
+ */
+@inject()
+export default class CurriculumImportService {
+  constructor(protected skillBank: SkillBankService) {}
+
+  /** Every Program's Levels, as "Program · Level", by program and then level code. */
+  async levels(): Promise<ImportableLevel[]> {
+    const levels = await Level.query()
+      .preload('program')
+      .withCount('stages')
+      .join('programs', 'programs.id', 'levels.program_id')
+      .select('levels.*')
+      .orderBy('programs.name')
+      .orderBy('levels.code')
+      .orderBy('levels.id')
+
+    return levels.map((level) => ({
+      id: level.id,
+      label: `${level.program.name} · ${level.name}`,
+      stageCount: Number(level.$extras.stages_count ?? 0),
+    }))
+  }
+
+  async importLevel(organisationId: number, levelId: number): Promise<Curriculum> {
+    const level = await Level.query()
+      .where('id', levelId)
+      .preload('program')
+      .preload('stages', (stages) =>
+        stages
+          .orderBy('position')
+          .orderBy('id')
+          .preload('skills', (skills) => skills.orderBy('id'))
+      )
+      .firstOrFail()
+
+    // Global default skills first, so a Level skill with a default's name resolves to it.
+    await this.skillBank.ensureDefaults()
+
+    return db.transaction(async (trx) => {
+      await this.skillBank.syncLegacyStageSkillModels(
+        organisationId,
+        level.stages.flatMap((stage) => stage.skills),
+        trx
+      )
+      const bank = await SkillBankSkill.query({ client: trx }).where((query) => {
+        query
+          .where('organisationId', organisationId)
+          .orWhere((global) => global.whereNull('organisationId').where('isActive', true))
+      })
+
+      const curriculum = await Curriculum.create(
+        {
+          organisationId,
+          name: await this.freeName(organisationId, `${level.program.name} · ${level.name}`, trx),
+          status: 'draft',
+        },
+        { client: trx }
+      )
+
+      const placed = new Set<number>()
+      for (const [index, levelStage] of level.stages.entries()) {
+        const name = levelStage.name.trim()
+        const stage = await CurriculumStage.create(
+          { curriculumId: curriculum.id, name, position: index + 1 },
+          { client: trx }
+        )
+
+        const skillIds: number[] = []
+        for (const skill of levelStage.skills) {
+          const resolved = this.resolve(organisationId, bank, skill)
+          if (resolved && !skillIds.includes(resolved.id)) {
+            skillIds.push(resolved.id)
+          }
+        }
+        for (const [skillIndex, skillBankSkillId] of skillIds.entries()) {
+          await CurriculumStageSkill.create(
+            { curriculumStageId: stage.id, skillBankSkillId, position: skillIndex + 1 },
+            { client: trx }
+          )
+        }
+
+        const count =
+          levelStage.classesCount && levelStage.classesCount >= 1 ? levelStage.classesCount : 1
+        let position = 0
+        for (let number = 1; number <= count; number++) {
+          const className = count === 1 ? name : `${name} ${number}`
+          // A library class with the same name is placed rather than duplicated.
+          const curriculumClass =
+            (await CurriculumClass.findByName(organisationId, className, { trx })) ??
+            (await CurriculumClass.create(
+              { organisationId, name: className, durationMinutes: IMPORTED_CLASS_MINUTES },
+              { client: trx }
+            ))
+          if (placed.has(curriculumClass.id)) {
+            continue
+          }
+          placed.add(curriculumClass.id)
+          await CurriculumStageClass.create(
+            {
+              curriculumId: curriculum.id,
+              curriculumStageId: stage.id,
+              curriculumClassId: curriculumClass.id,
+              position: ++position,
+            },
+            { client: trx }
+          )
+        }
+      }
+
+      return curriculum
+    })
+  }
+
+  /** `base`, or `base (2)`, `base (3)`… when the organisation already has that name. */
+  private async freeName(organisationId: number, base: string, trx: TransactionClientContract) {
+    const existing = await Curriculum.query({ client: trx })
+      .where('organisationId', organisationId)
+      .select('name')
+    const taken = new Set(existing.map((row) => normalised(row.name)))
+    let candidate = base
+    for (let number = 2; taken.has(normalised(candidate)); number++) {
+      candidate = `${base} (${number})`
+    }
+    return candidate
+  }
+
+  /**
+   * The organisation bank skill a Level skill became: the one synced from it
+   * (by source key), else the organisation's own skill with its name, else a
+   * global skill with its name.
+   */
+  private resolve(organisationId: number, bank: SkillBankSkill[], skill: LevelStageSkill) {
+    const own = bank.filter((entry) => entry.organisationId === organisationId)
+    const bySource = own.find((entry) => entry.sourceKey === `level_stage_skill:${skill.id}`)
+    if (bySource?.isActive) {
+      return bySource
+    }
+    const name = normalised(skill.name)
+    // A global skill the organisation overrides (its own copy, or hidden) is not offered to it.
+    const overridden = new Set(
+      own.flatMap((entry) =>
+        entry.sourceType === 'global' && entry.sourceKey
+          ? [Number(entry.sourceKey.split(':')[1])]
+          : []
+      )
+    )
+    return (
+      own.find((entry) => entry.isActive && normalised(entry.name) === name) ??
+      bank.find(
+        (entry) =>
+          entry.organisationId === null &&
+          !overridden.has(entry.id) &&
+          normalised(entry.name) === name
+      ) ??
+      bySource ??
+      null
+    )
+  }
+}

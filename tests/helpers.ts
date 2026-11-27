@@ -123,6 +123,47 @@ export async function seedCurriculum(
   return { program, level, stage, skill, activity }
 }
 
+/**
+ * Seed the Program Level the curriculum import tests read: "Aquatic Program ·
+ * Aquatic therapy" with a stage of two classes and two skills, then a stage
+ * with no class count and one skill.
+ */
+export async function seedProgramLevel(
+  stages: { name: string; classesCount: number | null; skills: string[] }[] = [
+    { name: 'Water entry', classesCount: 2, skills: ['Bubbles', 'Front float'] },
+    { name: 'Floating', classesCount: null, skills: ['Star float'] },
+  ]
+) {
+  const { program, level, stage: first, skill, activity } = await seedCurriculum()
+  // seedCurriculum's own stage, skill and drill are replaced by the stages asked for.
+  await activity.delete()
+  await skill.delete()
+  await first.delete()
+
+  const levelStages: LevelStage[] = []
+  for (const [index, entry] of stages.entries()) {
+    const stage = await LevelStage.create({
+      levelId: level.id,
+      code: `L01ST0${index + 1}`,
+      name: entry.name,
+      position: index + 1,
+      classesCount: entry.classesCount,
+      description: null,
+    })
+    for (const name of entry.skills) {
+      await LevelStageSkill.create({
+        levelStageId: stage.id,
+        name,
+        passCriteria: `${name} on their own`,
+        description: null,
+      })
+    }
+    levelStages.push(stage)
+  }
+
+  return { program, level, stages: levelStages }
+}
+
 export async function seedBankSkill(
   organisationId: number,
   skill: LevelStageSkill,
@@ -150,7 +191,7 @@ export async function seedBankSkill(
  */
 export async function sendPageRequest(
   page: Page,
-  method: 'PUT' | 'DELETE',
+  method: 'POST' | 'PUT' | 'DELETE',
   url: string,
   body: Record<string, unknown> = {}
 ): Promise<number> {
