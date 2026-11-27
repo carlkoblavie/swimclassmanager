@@ -3,7 +3,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import {
   assertBankConsistency,
   backfillBankOrganisations,
-  syncOrganisationBankPacks,
+  mergeBankDuplicates,
 } from '#services/bank_ownership_migration'
 
 /**
@@ -40,11 +40,14 @@ export default class extends BaseSchema {
            * previous one, writing bank rows with `school_id` and no
            * `organisation_id`, and changing `school_bank_packs`. Bring those
            * writes across before `school_id` goes: a skill left with a NULL
-           * organisation would otherwise become a global skill. New rows
-           * that collide with merged ones fail the checks and abort.
+           * organisation would otherwise become a global skill. A school
+           * whose rows were merged away gets default families, age groups and
+           * categories re-seeded by the old release on its next visit, so
+           * merge again: new rows that duplicate merged ones fold into them
+           * (a no-op when nothing was written).
            */
           await backfillBankOrganisations(trx)
-          await syncOrganisationBankPacks(trx)
+          await mergeBankDuplicates(trx)
           await assertBankConsistency(trx)
 
           await this.dropSchoolScope(trx)
