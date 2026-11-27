@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import SkillBankSkill from '#models/skill_bank_skill'
 import BankPackService from '#services/bank_pack_service'
+import CurriculumSkillLinksService from '#services/curriculum_skill_links_service'
 import SkillBankFamilyService from '#services/skill_bank_family_service'
 import SkillBankService, { globalSkillOverrideSourceKey } from '#services/skill_bank_service'
 import { storeSkillBankSkillValidator, updateSkillBankSkillValidator } from '#validators/bank'
@@ -13,6 +14,27 @@ async function organisationActivityIds(organisationId: number): Promise<number[]
     .where('organisation_id', organisationId)
     .select('id')
   return rows.map((row) => Number(row.id))
+}
+
+/** Moves the organisation's activity tags and curriculum skill links onto another skill. */
+async function moveSkillLinks(
+  links: CurriculumSkillLinksService,
+  organisationId: number,
+  fromSkillId: number,
+  toSkillId: number
+) {
+  await moveActivitySkillTags(organisationId, fromSkillId, toSkillId)
+  await links.repoint(organisationId, fromSkillId, toSkillId)
+}
+
+/** Removes a skill's activity tags and curriculum skill links within the organisation. */
+async function removeSkillLinks(
+  links: CurriculumSkillLinksService,
+  organisationId: number,
+  skillId: number
+) {
+  await removeActivitySkillTags(organisationId, skillId)
+  await links.remove(organisationId, skillId)
 }
 
 async function moveActivitySkillTags(
@@ -202,7 +224,8 @@ export default class SkillBankSkillsController {
   async update(
     { auth, request, response, params, session }: HttpContext,
     families: SkillBankFamilyService,
-    bank: SkillBankService
+    bank: SkillBankService,
+    links: CurriculumSkillLinksService
   ) {
     const user = auth.getUserOrFail()
     const organisationId = user.activeOrganisationId!
@@ -244,7 +267,7 @@ export default class SkillBankSkillsController {
           isActive: true,
         })
         await existingOverride.save()
-        await moveActivitySkillTags(organisationId, skill.id, existingOverride.id)
+        await moveSkillLinks(links, organisationId, skill.id, existingOverride.id)
       } else {
         const override = await SkillBankSkill.create({
           organisationId,
@@ -259,7 +282,7 @@ export default class SkillBankSkillsController {
           isActive: true,
           createdByUserId: user.id,
         })
-        await moveActivitySkillTags(organisationId, skill.id, override.id)
+        await moveSkillLinks(links, organisationId, skill.id, override.id)
       }
 
       session.flash('success', 'Skill updated.')
@@ -286,7 +309,11 @@ export default class SkillBankSkillsController {
     return response.redirect().toRoute('skill_bank.index')
   }
 
-  async destroy({ auth, response, params, session }: HttpContext) {
+  @inject()
+  async destroy(
+    { auth, response, params, session }: HttpContext,
+    links: CurriculumSkillLinksService
+  ) {
     const user = auth.getUserOrFail()
     const organisationId = user.activeOrganisationId!
     const skill = await SkillBankSkill.query()
@@ -306,7 +333,7 @@ export default class SkillBankSkillsController {
         existingOverride.isActive = false
         existingOverride.sourceVersion = null
         await existingOverride.save()
-        await removeActivitySkillTags(organisationId, existingOverride.id)
+        await removeSkillLinks(links, organisationId, existingOverride.id)
       } else {
         const duplicate = await skillNamed(organisationId, skill.name)
         if (duplicate) {
@@ -331,7 +358,7 @@ export default class SkillBankSkillsController {
           createdByUserId: user.id,
         })
       }
-      await removeActivitySkillTags(organisationId, skill.id)
+      await removeSkillLinks(links, organisationId, skill.id)
 
       session.flash('success', 'Skill removed from the organisation bank.')
       return response.redirect().toRoute('skill_bank.index')
@@ -342,6 +369,7 @@ export default class SkillBankSkillsController {
       skill.sourceVersion = null
     }
     await skill.save()
+    await links.remove(organisationId, skill.id)
 
     session.flash('success', 'Skill removed from the organisation bank.')
     return response.redirect().toRoute('skill_bank.index')
