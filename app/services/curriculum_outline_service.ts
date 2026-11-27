@@ -23,13 +23,20 @@ export default class CurriculumOutlineService {
     const curricula = await Curriculum.query()
       .where('organisationId', organisationId)
       .orderBy('name')
+      .preload('stages')
 
     return curricula.map((curriculum) => ({
       id: curriculum.id,
       name: curriculum.name,
-      stageCount: 0,
+      stageCount: curriculum.stages.length,
       classCount: 0,
-      stages: [],
+      stages: curriculum.stages.map((stage) => ({
+        id: stage.id,
+        num: stage.position,
+        name: stage.name,
+        classCount: 0,
+        classes: [],
+      })),
     }))
   }
 }

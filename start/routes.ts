@@ -284,6 +284,16 @@ router
       .only(['index', 'store', 'show', 'update', 'destroy'])
       .as('curricula')
       .where('id', router.matchers.number())
+
+    router
+      .post('curriculum/:curriculumId/stages', [controllers.CurriculumStages, 'store'])
+      .as('curriculum_stages.store')
+      .where('curriculumId', router.matchers.number())
+    router
+      .resource('curriculum-stages', controllers.CurriculumStages)
+      .only(['show', 'update', 'destroy'])
+      .as('curriculum_stages')
+      .where('id', router.matchers.number())
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

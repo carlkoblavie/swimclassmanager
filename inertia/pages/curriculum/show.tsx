@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
+import { Link } from '@inertiajs/react'
 import {
   Badge,
   Button,
@@ -15,6 +16,7 @@ import {
   Title,
 } from '@mantine/core'
 import {
+  IconChevronRight,
   IconClock,
   IconFlag,
   IconLayersSubtract,
@@ -64,6 +66,8 @@ function LadderEnd({ icon, title, text }: { icon: React.ReactNode; title: string
 }
 
 export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
+  const stages = tree.find((node) => node.id === curriculum.id)?.stages ?? []
+  const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -143,7 +147,39 @@ export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
               title="Entry"
               text="New learners start at stage 1"
             />
-            <Button variant="light" leftSection={<IconPlus size={16} />} w="fit-content">
+            {stages.map((stage) => (
+              <Card
+                key={stage.id}
+                component={Link}
+                href={urlFor('curriculum_stages.show', { id: stage.id })}
+                withBorder
+                radius="md"
+                padding="md"
+              >
+                <Group justify="space-between" wrap="nowrap">
+                  <Group gap="md" wrap="nowrap">
+                    <Text size="xs" fw={800} c="blue" style={{ letterSpacing: 1.4 }}>
+                      STAGE {stage.num}
+                    </Text>
+                    <Text fw={700}>{stage.name}</Text>
+                  </Group>
+                  <Group gap="xs" wrap="nowrap">
+                    <Text size="sm" c="dimmed">
+                      {stage.classCount === 0
+                        ? 'No classes yet'
+                        : `${stage.classCount} ${stage.classCount === 1 ? 'class' : 'classes'}`}
+                    </Text>
+                    <IconChevronRight size={16} />
+                  </Group>
+                </Group>
+              </Card>
+            ))}
+            <Button
+              variant="light"
+              leftSection={<IconPlus size={16} />}
+              w="fit-content"
+              onClick={() => setAdding(true)}
+            >
               Add stage {stats.stages + 1}
             </Button>
             <LadderEnd
@@ -184,6 +220,41 @@ export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
                 </Button>
                 <Button type="submit" loading={processing}>
                   Save changes
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      </Modal>
+
+      <Modal
+        opened={adding}
+        onClose={() => setAdding(false)}
+        title={`Add stage ${stats.stages + 1}`}
+        centered
+      >
+        <Form
+          route="curriculum_stages.store"
+          routeParams={{ curriculumId: curriculum.id }}
+          resetOnSuccess
+          onSuccess={() => setAdding(false)}
+        >
+          {({ processing, errors }) => (
+            <Stack gap="sm">
+              <TextInput
+                name="name"
+                label="Stage name"
+                placeholder="Water confidence"
+                required
+                data-autofocus
+                error={errors.name}
+              />
+              <Group justify="flex-end" gap="xs">
+                <Button variant="default" onClick={() => setAdding(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={processing}>
+                  Add stage
                 </Button>
               </Group>
             </Stack>
