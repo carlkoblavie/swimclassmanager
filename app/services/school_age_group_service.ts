@@ -22,34 +22,34 @@ const DEFAULT_AGE_GROUPS = [
 ]
 
 export default class SchoolAgeGroupService {
-  async allForSchool(schoolId: number): Promise<SchoolAgeGroup[]> {
-    await this.ensureDefaults(schoolId)
+  async allForOrganisation(organisationId: number): Promise<SchoolAgeGroup[]> {
+    await this.ensureDefaults(organisationId)
 
     return SchoolAgeGroup.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .orderBy('position')
       .orderBy('displayName')
   }
 
-  async forSchool(schoolId: number): Promise<SchoolAgeGroup[]> {
-    await this.ensureDefaults(schoolId)
+  async forOrganisation(organisationId: number): Promise<SchoolAgeGroup[]> {
+    await this.ensureDefaults(organisationId)
 
     return SchoolAgeGroup.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('isActive', true)
       .orderBy('position')
       .orderBy('displayName')
   }
 
-  async ensureDefaults(schoolId: number): Promise<void> {
-    const existing = await SchoolAgeGroup.query().where('schoolId', schoolId).first()
+  async ensureDefaults(organisationId: number): Promise<void> {
+    const existing = await SchoolAgeGroup.query().where('organisationId', organisationId).first()
     if (existing) {
       return
     }
 
     await SchoolAgeGroup.createMany(
       DEFAULT_AGE_GROUPS.map((group, index) => ({
-        schoolId,
+        organisationId,
         ...group,
         position: index + 1,
         isActive: true,

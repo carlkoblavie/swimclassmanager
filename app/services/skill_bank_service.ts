@@ -97,15 +97,15 @@ const DEFAULT_SKILLS = [
 ]
 
 export default class SkillBankService {
-  async forSchool(schoolId: number): Promise<SkillBankSkill[]> {
+  async forOrganisation(organisationId: number): Promise<SkillBankSkill[]> {
     await this.ensureDefaults()
-    await this.syncLegacyStageSkills(schoolId)
+    await this.syncLegacyStageSkills(organisationId)
 
     const skills = await SkillBankSkill.query()
       .where((query) => {
         query
-          .where((globalQuery) => globalQuery.whereNull('schoolId').where('isActive', true))
-          .orWhere('schoolId', schoolId)
+          .where((globalQuery) => globalQuery.whereNull('organisationId').where('isActive', true))
+          .orWhere('organisationId', organisationId)
       })
       .orderBy('family')
       .orderBy('position')
@@ -113,7 +113,11 @@ export default class SkillBankService {
 
     const overriddenGlobalSkillIds = new Set(
       skills.flatMap((skill) => {
-        if (skill.schoolId !== schoolId || skill.sourceType !== 'global' || !skill.sourceKey) {
+        if (
+          skill.organisationId !== organisationId ||
+          skill.sourceType !== 'global' ||
+          !skill.sourceKey
+        ) {
           return []
         }
 
@@ -123,7 +127,7 @@ export default class SkillBankService {
     )
 
     return skills.filter((skill) => {
-      if (skill.schoolId === null) {
+      if (skill.organisationId === null) {
         return !overriddenGlobalSkillIds.has(skill.id)
       }
 
@@ -136,7 +140,7 @@ export default class SkillBankService {
 
     for (const [index, skill] of DEFAULT_SKILLS.entries()) {
       const existing = await SkillBankSkill.query()
-        .whereNull('schoolId')
+        .whereNull('organisationId')
         .where('sourceType', 'global')
         .where('sourceKey', 'core')
         .where('name', skill.name)
@@ -147,7 +151,7 @@ export default class SkillBankService {
       }
 
       await SkillBankSkill.create({
-        schoolId: null,
+        organisationId: null,
         sourceType: 'global',
         sourceKey: 'core',
         ...skill,
@@ -167,26 +171,26 @@ export default class SkillBankService {
   }
 
   async syncLegacyStageSkills(
-    schoolId: number,
+    organisationId: number,
     trx?: TransactionClientContract
   ): Promise<LegacySkillImportSummary> {
     const queryOptions = trx ? { client: trx } : undefined
     const legacySkills = await LevelStageSkill.query(queryOptions).orderBy('id')
-    return this.syncLegacyStageSkillModels(schoolId, legacySkills, trx)
+    return this.syncLegacyStageSkillModels(organisationId, legacySkills, trx)
   }
 
   async syncLegacyStageSkillModels(
-    schoolId: number,
+    organisationId: number,
     legacySkills: LevelStageSkill[],
     trx?: TransactionClientContract
   ): Promise<LegacySkillImportSummary> {
     const queryOptions = trx ? { client: trx } : undefined
     const existing = await SkillBankSkill.query(queryOptions).where((query) => {
-      query.whereNull('schoolId').orWhere('schoolId', schoolId)
+      query.whereNull('organisationId').orWhere('organisationId', organisationId)
     })
     const existingSourceKeys = new Set(
       existing.flatMap((skill) =>
-        skill.schoolId === schoolId && skill.sourceKey ? [skill.sourceKey] : []
+        skill.organisationId === organisationId && skill.sourceKey ? [skill.sourceKey] : []
       )
     )
     const existingNames = new Set(existing.map((skill) => normalizedSkillName(skill.name)))
@@ -204,7 +208,7 @@ export default class SkillBankService {
       const family = inferLegacySkillFamily(skill)
       await SkillBankSkill.create(
         {
-          schoolId,
+          organisationId,
           sourceType: 'legacy',
           sourceKey,
           sourceVersion: null,
@@ -212,7 +216,7 @@ export default class SkillBankService {
           name,
           description: skill.description ?? null,
           passCriteria: skill.passCriteria ?? null,
-          position: await this.nextSchoolPosition(schoolId, family, trx),
+          position: await this.nextOrganisationPosition(organisationId, family, trx),
           isActive: true,
           createdByUserId: null,
         },
@@ -228,7 +232,7 @@ export default class SkillBankService {
   }
 
   async syncStageSkillModel(
-    schoolId: number,
+    organisationId: number,
     skill: LevelStageSkill,
     familyOverride?: string,
     trx?: TransactionClientContract
@@ -238,7 +242,7 @@ export default class SkillBankService {
     const family = familyOverride ?? inferLegacySkillFamily(skill)
     const name = skill.name.trim()
     const existingBySource = await SkillBankSkill.query(queryOptions)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('sourceKey', sourceKey)
       .first()
 
@@ -256,7 +260,7 @@ export default class SkillBankService {
     }
 
     const existingName = await SkillBankSkill.query(queryOptions)
-      .where((query) => query.whereNull('schoolId').orWhere('schoolId', schoolId))
+      .where((query) => query.whereNull('organisationId').orWhere('organisationId', organisationId))
       .whereRaw('lower(name) = ?', [normalizedSkillName(name)])
       .first()
     if (existingName) {
@@ -265,7 +269,7 @@ export default class SkillBankService {
 
     await SkillBankSkill.create(
       {
-        schoolId,
+        organisationId,
         sourceType: 'legacy',
         sourceKey,
         sourceVersion: null,
@@ -273,7 +277,7 @@ export default class SkillBankService {
         name,
         description: skill.description ?? null,
         passCriteria: skill.passCriteria ?? null,
-        position: await this.nextSchoolPosition(schoolId, family, trx),
+        position: await this.nextOrganisationPosition(organisationId, family, trx),
         isActive: true,
         createdByUserId: null,
       },
@@ -283,13 +287,13 @@ export default class SkillBankService {
     return 'imported'
   }
 
-  async nextSchoolPosition(
-    schoolId: number,
+  async nextOrganisationPosition(
+    organisationId: number,
     familyKey: string,
     trx?: TransactionClientContract
   ): Promise<number> {
     const total = await SkillBankSkill.query(trx ? { client: trx } : undefined)
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('family', familyKey)
       .count('* as total')
 

@@ -22,7 +22,7 @@ type BankPackRow = {
   is_active: boolean | number
 }
 
-type SchoolBankPackRow = {
+type OrganisationBankPackRow = {
   bank_pack_id: number
   enabled_version: string
   last_synced_version: string | null
@@ -57,21 +57,21 @@ function versionIsBehind(current: string | null | undefined, latest: string) {
 }
 
 export default class BankPackService {
-  async forSchool(schoolId: number): Promise<BankPackState[]> {
+  async forOrganisation(organisationId: number): Promise<BankPackState[]> {
     await this.ensureCatalog()
 
-    const [packs, schoolPacks] = await Promise.all([
+    const [packs, organisationPacks] = await Promise.all([
       db.from('bank_packs').where('is_active', true).orderBy('name'),
-      db.from('school_bank_packs').where('school_id', schoolId),
+      db.from('organisation_bank_packs').where('organisation_id', organisationId),
     ])
-    const schoolPackByPackId = new Map<number, SchoolBankPackRow>(
-      schoolPacks.map((row) => [Number(row.bank_pack_id), row as SchoolBankPackRow])
+    const organisationPackByPackId = new Map<number, OrganisationBankPackRow>(
+      organisationPacks.map((row) => [Number(row.bank_pack_id), row as OrganisationBankPackRow])
     )
 
     return packs.map((pack: BankPackRow) => {
       const definition = DEFAULT_BANK_PACKS.find((candidate) => candidate.key === pack.key)
-      const schoolPack = schoolPackByPackId.get(Number(pack.id))
-      const enabled = schoolPack ? normalizeBoolean(schoolPack.is_enabled) : false
+      const organisationPack = organisationPackByPackId.get(Number(pack.id))
+      const enabled = organisationPack ? normalizeBoolean(organisationPack.is_enabled) : false
 
       return {
         id: Number(pack.id),
@@ -81,16 +81,17 @@ export default class BankPackService {
         version: pack.version,
         planTier: pack.plan_tier,
         enabled,
-        enabledVersion: schoolPack?.enabled_version ?? null,
-        lastSyncedVersion: schoolPack?.last_synced_version ?? null,
-        updateAvailable: enabled && versionIsBehind(schoolPack?.last_synced_version, pack.version),
+        enabledVersion: organisationPack?.enabled_version ?? null,
+        lastSyncedVersion: organisationPack?.last_synced_version ?? null,
+        updateAvailable:
+          enabled && versionIsBehind(organisationPack?.last_synced_version, pack.version),
         skillCount: definition?.skills.length ?? 0,
         activityCount: definition?.activities.length ?? 0,
       }
     })
   }
 
-  async enablePack(schoolId: number, packId: number): Promise<void> {
+  async enablePack(organisationId: number, packId: number): Promise<void> {
     await this.ensureCatalog()
 
     const pack = (await db
@@ -104,20 +105,20 @@ export default class BankPackService {
 
     const now = timestamp()
     const existing = await db
-      .from('school_bank_packs')
-      .where('school_id', schoolId)
+      .from('organisation_bank_packs')
+      .where('organisation_id', organisationId)
       .where('bank_pack_id', pack.id)
       .first()
 
     if (existing) {
-      await db.from('school_bank_packs').where('id', existing.id).update({
+      await db.from('organisation_bank_packs').where('id', existing.id).update({
         enabled_version: pack.version,
         is_enabled: true,
         updated_at: now,
       })
     } else {
-      await db.table('school_bank_packs').insert({
-        school_id: schoolId,
+      await db.table('organisation_bank_packs').insert({
+        organisation_id: organisationId,
         bank_pack_id: pack.id,
         enabled_version: pack.version,
         last_synced_version: null,
@@ -127,22 +128,22 @@ export default class BankPackService {
       })
     }
 
-    await this.syncPackForSchool(schoolId, pack)
+    await this.syncPackForOrganisation(organisationId, pack)
   }
 
-  async syncEnabledPacks(schoolId: number): Promise<void> {
+  async syncEnabledPacks(organisationId: number): Promise<void> {
     await this.ensureCatalog()
 
     const packs = (await db
       .from('bank_packs')
-      .join('school_bank_packs', 'school_bank_packs.bank_pack_id', 'bank_packs.id')
-      .where('school_bank_packs.school_id', schoolId)
-      .where('school_bank_packs.is_enabled', true)
+      .join('organisation_bank_packs', 'organisation_bank_packs.bank_pack_id', 'bank_packs.id')
+      .where('organisation_bank_packs.organisation_id', organisationId)
+      .where('organisation_bank_packs.is_enabled', true)
       .where('bank_packs.is_active', true)
       .select('bank_packs.*')) as BankPackRow[]
 
     for (const pack of packs) {
-      await this.syncPackForSchool(schoolId, pack)
+      await this.syncPackForOrganisation(organisationId, pack)
     }
   }
 
@@ -175,23 +176,26 @@ export default class BankPackService {
     }
   }
 
-  protected async syncPackForSchool(schoolId: number, pack: BankPackRow): Promise<void> {
+  protected async syncPackForOrganisation(
+    organisationId: number,
+    pack: BankPackRow
+  ): Promise<void> {
     const definition = DEFAULT_BANK_PACKS.find((candidate) => candidate.key === pack.key)
     if (!definition) {
       return
     }
 
-    await new SkillBankFamilyService().ensureDefaults(schoolId)
+    await new SkillBankFamilyService().ensureDefaults(organisationId)
     await new SkillBankService().ensureDefaults()
-    await new SchoolAgeGroupService().ensureDefaults(schoolId)
-    await new SchoolActivityBankService().ensureStarterBank(schoolId)
+    await new SchoolAgeGroupService().ensureDefaults(organisationId)
+    await new SchoolActivityBankService().ensureStarterBank(organisationId)
 
-    await this.syncPackSkills(schoolId, definition)
-    await this.syncPackActivities(schoolId, definition)
+    await this.syncPackSkills(organisationId, definition)
+    await this.syncPackActivities(organisationId, definition)
 
     await db
-      .from('school_bank_packs')
-      .where('school_id', schoolId)
+      .from('organisation_bank_packs')
+      .where('organisation_id', organisationId)
       .where('bank_pack_id', pack.id)
       .update({
         last_synced_version: pack.version,
@@ -199,14 +203,14 @@ export default class BankPackService {
       })
   }
 
-  protected async syncPackSkills(schoolId: number, definition: BankPackDefinition) {
-    let fallbackPosition = await this.nextSkillPosition(schoolId)
+  protected async syncPackSkills(organisationId: number, definition: BankPackDefinition) {
+    let fallbackPosition = await this.nextSkillPosition(organisationId)
 
     for (const [index, skill] of definition.skills.entries()) {
       const sourceKey = bankPackSkillSourceKey(definition.key, skill.key)
       const existing = await db
         .from('skill_bank_skills')
-        .where('school_id', schoolId)
+        .where('organisation_id', organisationId)
         .where('source_key', sourceKey)
         .first()
       if (existing && existing.source_version === null) {
@@ -214,7 +218,7 @@ export default class BankPackService {
       }
       const position = existing ? Number(existing.position) : fallbackPosition + index
       const values = {
-        school_id: schoolId,
+        organisation_id: organisationId,
         source_type: 'pack',
         source_key: sourceKey,
         source_version: definition.version,
@@ -239,7 +243,7 @@ export default class BankPackService {
     }
   }
 
-  protected async syncPackActivities(schoolId: number, definition: BankPackDefinition) {
+  protected async syncPackActivities(organisationId: number, definition: BankPackDefinition) {
     const packSkillSourceKeys = definition.skills.map((skill) =>
       bankPackSkillSourceKey(definition.key, skill.key)
     )
@@ -247,7 +251,7 @@ export default class BankPackService {
       packSkillSourceKeys.length > 0
         ? await db
             .from('skill_bank_skills')
-            .where('school_id', schoolId)
+            .where('organisation_id', organisationId)
             .where('source_type', 'pack')
             .whereIn('source_key', packSkillSourceKeys)
             .select('id', 'source_key')
@@ -257,7 +261,7 @@ export default class BankPackService {
     )
     const ageRows = await db
       .from('school_age_groups')
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .where('is_active', true)
       .select('id', 'age_group_key')
     const ageGroupIdByKey = new Map(
@@ -266,14 +270,14 @@ export default class BankPackService {
 
     for (const activity of definition.activities) {
       const categoryId = await this.ensureActivityCategory(
-        schoolId,
+        organisationId,
         activity.categoryName,
         activity.categoryPurpose
       )
       const sourceKey = bankPackActivitySourceKey(definition.key, activity.key)
       const existing = await db
         .from('school_activities')
-        .where('school_id', schoolId)
+        .where('organisation_id', organisationId)
         .where('source_key', sourceKey)
         .first()
       if (existing && existing.source_version === null) {
@@ -283,7 +287,7 @@ export default class BankPackService {
         ? Number(existing.position)
         : await this.nextActivityPosition(categoryId)
       const values = {
-        school_id: schoolId,
+        organisation_id: organisationId,
         school_activity_category_id: categoryId,
         source_type: 'pack',
         source_key: sourceKey,
@@ -327,13 +331,13 @@ export default class BankPackService {
   }
 
   protected async ensureActivityCategory(
-    schoolId: number,
+    organisationId: number,
     name: string,
     purpose: number
   ): Promise<number> {
     const existing = await db
       .from('school_activity_categories')
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .where('name', name)
       .first()
     if (existing) {
@@ -342,10 +346,10 @@ export default class BankPackService {
 
     const total = await db
       .from('school_activity_categories')
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .count('* as total')
     const [id] = await db.table('school_activity_categories').insert({
-      school_id: schoolId,
+      organisation_id: organisationId,
       name,
       purpose,
       position: Number(total[0].total) + 1,
@@ -357,10 +361,10 @@ export default class BankPackService {
     return Number(id)
   }
 
-  protected async nextSkillPosition(schoolId: number): Promise<number> {
+  protected async nextSkillPosition(organisationId: number): Promise<number> {
     const total = await db
       .from('skill_bank_skills')
-      .where('school_id', schoolId)
+      .where('organisation_id', organisationId)
       .count('* as total')
 
     return Number(total[0].total) + 1

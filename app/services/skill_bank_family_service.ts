@@ -19,20 +19,20 @@ function familyKeyFromName(name: string): string {
 }
 
 export default class SkillBankFamilyService {
-  async forSchool(schoolId: number): Promise<SchoolSkillBankFamily[]> {
-    await this.ensureDefaults(schoolId)
+  async forOrganisation(organisationId: number): Promise<SchoolSkillBankFamily[]> {
+    await this.ensureDefaults(organisationId)
 
     return SchoolSkillBankFamily.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('isActive', true)
       .orderBy('position')
       .orderBy('displayName')
   }
 
-  async ensureDefaults(schoolId: number): Promise<void> {
-    await this.normalizeLegacyFamilies(schoolId)
+  async ensureDefaults(organisationId: number): Promise<void> {
+    await this.normalizeLegacyFamilies(organisationId)
 
-    const existing = await SchoolSkillBankFamily.query().where('schoolId', schoolId)
+    const existing = await SchoolSkillBankFamily.query().where('organisationId', organisationId)
     const existingKeys = new Set(existing.map((family) => family.familyKey))
     let nextPosition = existing.reduce((max, family) => Math.max(max, family.position), 0) + 1
 
@@ -42,7 +42,7 @@ export default class SkillBankFamilyService {
       }
 
       await SchoolSkillBankFamily.create({
-        schoolId,
+        organisationId,
         familyKey: family.familyKey,
         displayName: family.displayName,
         position: existing.length === 0 ? index + 1 : nextPosition,
@@ -52,8 +52,8 @@ export default class SkillBankFamilyService {
     }
   }
 
-  async normalizeLegacyFamilies(schoolId: number): Promise<void> {
-    const families = await SchoolSkillBankFamily.query().where('schoolId', schoolId)
+  async normalizeLegacyFamilies(organisationId: number): Promise<void> {
+    const families = await SchoolSkillBankFamily.query().where('organisationId', organisationId)
 
     for (const family of families) {
       const normalizedFamilyKey =
@@ -82,7 +82,7 @@ export default class SkillBankFamilyService {
       }
 
       const canonicalFamily = await SchoolSkillBankFamily.query()
-        .where('schoolId', schoolId)
+        .where('organisationId', organisationId)
         .where('familyKey', normalizedFamilyKey)
         .whereNot('id', family.id)
         .first()
@@ -107,15 +107,15 @@ export default class SkillBankFamilyService {
     }
   }
 
-  async nextPosition(schoolId: number): Promise<number> {
+  async nextPosition(organisationId: number): Promise<number> {
     const total = await SchoolSkillBankFamily.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .count('* as total')
 
     return Number(total[0].$extras.total) + 1
   }
 
-  async uniqueFamilyKey(schoolId: number, displayName: string): Promise<string> {
+  async uniqueFamilyKey(organisationId: number, displayName: string): Promise<string> {
     const legacyKey = LEGACY_SKILL_BANK_FAMILY_KEYS.get(displayName.trim().toLowerCase())
     const baseKey = legacyKey ?? familyKeyFromName(displayName)
     let candidate = baseKey
@@ -123,7 +123,7 @@ export default class SkillBankFamilyService {
 
     while (
       await SchoolSkillBankFamily.query()
-        .where('schoolId', schoolId)
+        .where('organisationId', organisationId)
         .where('familyKey', candidate)
         .first()
     ) {

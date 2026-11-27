@@ -292,14 +292,17 @@ const STARTER_BANK: StarterCategory[] = [
 ]
 
 export default class SchoolActivityBankService {
-  async forSchool(schoolId: number, scope?: ActivityBankScope): Promise<SchoolActivityCategory[]> {
-    await this.ensureStarterBank(schoolId)
+  async forOrganisation(
+    organisationId: number,
+    scope?: ActivityBankScope
+  ): Promise<SchoolActivityCategory[]> {
+    await this.ensureStarterBank(organisationId)
     if (scope) {
-      await this.ensureScopedCurriculumActivities(schoolId, scope)
+      await this.ensureScopedCurriculumActivities(organisationId, scope)
     }
 
     return SchoolActivityCategory.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('isActive', true)
       .preload('activities', (activityQuery) => {
         activityQuery.where('isActive', true)
@@ -399,14 +402,14 @@ export default class SchoolActivityBankService {
   }
 
   protected async ensureScopedCurriculumActivities(
-    schoolId: number,
+    organisationId: number,
     scope: ActivityBankScope
   ): Promise<void> {
     if (scope.levelStageActivityIds.length === 0) {
       return
     }
 
-    const category = await this.ensureCoreSkillsCategory(schoolId)
+    const category = await this.ensureCoreSkillsCategory(organisationId)
     const curriculumActivities = await LevelStageActivity.query()
       .whereIn('id', scope.levelStageActivityIds)
       .preload('levelStageSkill', (skillQuery) => skillQuery.preload('levelStage'))
@@ -415,7 +418,7 @@ export default class SchoolActivityBankService {
     let position = await this.nextActivityPosition(category.id)
     for (const curriculumActivity of curriculumActivities) {
       const existing = await SchoolActivity.query()
-        .where('schoolId', schoolId)
+        .where('organisationId', organisationId)
         .where('levelStageActivityId', curriculumActivity.id)
         .first()
       if (existing) {
@@ -429,13 +432,13 @@ export default class SchoolActivityBankService {
       }
 
       await SchoolActivity.create({
-        schoolId,
+        organisationId,
         schoolActivityCategoryId: category.id,
         levelId: stage.levelId,
         levelStageId: stage.id,
         levelStageSkillId: skill.id,
         levelStageActivityId: curriculumActivity.id,
-        name: await this.uniqueActivityName(schoolId, curriculumActivity.name, skill.name),
+        name: await this.uniqueActivityName(organisationId, curriculumActivity.name, skill.name),
         focusArea: skill.name,
         ledBy: LessonActivityLeader.INSTRUCTOR,
         description: curriculumActivity.description,
@@ -452,9 +455,11 @@ export default class SchoolActivityBankService {
     }
   }
 
-  protected async ensureCoreSkillsCategory(schoolId: number): Promise<SchoolActivityCategory> {
+  protected async ensureCoreSkillsCategory(
+    organisationId: number
+  ): Promise<SchoolActivityCategory> {
     const existing = await SchoolActivityCategory.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('name', 'Core Skills')
       .first()
     if (existing) {
@@ -462,11 +467,11 @@ export default class SchoolActivityBankService {
     }
 
     const total = await SchoolActivityCategory.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .count('* as total')
 
     return SchoolActivityCategory.create({
-      schoolId,
+      organisationId,
       name: 'Core Skills',
       purpose: LessonActivityCategoryPurpose.CORE_SKILLS,
       position: Number(total[0].$extras.total) + 1,
@@ -483,13 +488,13 @@ export default class SchoolActivityBankService {
   }
 
   protected async uniqueActivityName(
-    schoolId: number,
+    organisationId: number,
     preferredName: string,
     skillName: string
   ): Promise<string> {
     const baseName = preferredName.trim() || skillName
     const alreadyUsed = await SchoolActivity.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('name', baseName)
       .first()
     if (!alreadyUsed) {
@@ -498,7 +503,7 @@ export default class SchoolActivityBankService {
 
     const skillScopedName = `${baseName} - ${skillName}`
     const skillScopedUsed = await SchoolActivity.query()
-      .where('schoolId', schoolId)
+      .where('organisationId', organisationId)
       .where('name', skillScopedName)
       .first()
     if (!skillScopedUsed) {
@@ -509,7 +514,7 @@ export default class SchoolActivityBankService {
     while (true) {
       const candidate = `${skillScopedName} ${suffix}`
       const exists = await SchoolActivity.query()
-        .where('schoolId', schoolId)
+        .where('organisationId', organisationId)
         .where('name', candidate)
         .first()
       if (!exists) {
@@ -519,8 +524,10 @@ export default class SchoolActivityBankService {
     }
   }
 
-  async ensureStarterBank(schoolId: number): Promise<void> {
-    const existing = await SchoolActivityCategory.query().where('schoolId', schoolId).first()
+  async ensureStarterBank(organisationId: number): Promise<void> {
+    const existing = await SchoolActivityCategory.query()
+      .where('organisationId', organisationId)
+      .first()
     if (existing) {
       return
     }
@@ -530,7 +537,7 @@ export default class SchoolActivityBankService {
         const category = new SchoolActivityCategory()
         category.useTransaction(trx)
         category.merge({
-          schoolId,
+          organisationId,
           name: categoryTemplate.name,
           purpose: categoryTemplate.purpose,
           position: categoryIndex + 1,
@@ -540,7 +547,7 @@ export default class SchoolActivityBankService {
 
         await SchoolActivity.createMany(
           categoryTemplate.activities.map((activity, activityIndex) => ({
-            schoolId,
+            organisationId,
             schoolActivityCategoryId: category.id,
             name: activity.name,
             focusArea: activity.focusArea,
