@@ -22,8 +22,8 @@ function normalised(name: string) {
 
 /**
  * Builds a draft curriculum from a Program Level: its stages, each stage's
- * skills (taken into the organisation's Skill Bank) and empty classes for the
- * author to combine skills into. Programs, Levels and their stages and skills
+ * skills (taken into the organisation's Skill Bank) and new, empty classes for
+ * the author to combine skills into. Programs, Levels and their stages and skills
  * are only read.
  */
 @inject()
@@ -84,7 +84,6 @@ export default class CurriculumImportService {
         { client: trx }
       )
 
-      const placed = new Set<number>()
       for (const [index, levelStage] of level.stages.entries()) {
         const name = levelStage.name.trim()
         const stage = await CurriculumStage.create(
@@ -108,26 +107,26 @@ export default class CurriculumImportService {
 
         const count =
           levelStage.classesCount && levelStage.classesCount >= 1 ? levelStage.classesCount : 1
-        let position = 0
         for (let number = 1; number <= count; number++) {
-          const className = count === 1 ? name : `${name} ${number}`
-          // A library class with the same name is placed rather than duplicated.
-          const curriculumClass =
-            (await CurriculumClass.findByName(organisationId, className, { trx })) ??
-            (await CurriculumClass.create(
-              { organisationId, name: className, durationMinutes: IMPORTED_CLASS_MINUTES },
-              { client: trx }
-            ))
-          if (placed.has(curriculumClass.id)) {
-            continue
-          }
-          placed.add(curriculumClass.id)
+          // Imports always make new classes; a taken name gets " (2)", " (3)"…
+          const curriculumClass = await CurriculumClass.create(
+            {
+              organisationId,
+              name: await this.freeClassName(
+                organisationId,
+                `${level.name.trim()} · ${name} · Class ${number}`,
+                trx
+              ),
+              durationMinutes: IMPORTED_CLASS_MINUTES,
+            },
+            { client: trx }
+          )
           await CurriculumStageClass.create(
             {
               curriculumId: curriculum.id,
               curriculumStageId: stage.id,
               curriculumClassId: curriculumClass.id,
-              position: ++position,
+              position: number,
             },
             { client: trx }
           )
@@ -136,6 +135,23 @@ export default class CurriculumImportService {
 
       return curriculum
     })
+  }
+
+  /** `base`, or `base (2)`, `base (3)`… when the organisation's library has that class name. */
+  private async freeClassName(
+    organisationId: number,
+    base: string,
+    trx: TransactionClientContract
+  ) {
+    let candidate = base
+    for (
+      let number = 2;
+      await CurriculumClass.nameTaken(organisationId, candidate, { trx });
+      number++
+    ) {
+      candidate = `${base} (${number})`
+    }
+    return candidate
   }
 
   /** `base`, or `base (2)`, `base (3)`… when the organisation already has that name. */

@@ -49,7 +49,11 @@ test.group('Curriculum import from a Program', (group) => {
     // The tree lists the stages; the ladder lists the classes with their codes.
     await page.assertVisible(page.getByText('1. Water entry', { exact: true }))
     await page.assertVisible(page.getByText('2. Floating', { exact: true }))
-    for (const title of ['1.1 Water entry 1', '1.2 Water entry 2', '2.1 Floating']) {
+    for (const title of [
+      '1.1 Aquatic therapy · Water entry · Class 1',
+      '1.2 Aquatic therapy · Water entry · Class 2',
+      '2.1 Aquatic therapy · Floating · Class 1',
+    ]) {
       // The ladder row, and a warning: an imported class has no skills until the author adds some.
       await page.assertVisible(
         page.getByRole('link', { name: new RegExp(`^${title.replace('.', '\\.')} Needs`) })

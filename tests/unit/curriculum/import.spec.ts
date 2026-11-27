@@ -73,10 +73,10 @@ test.group('Curriculum import from a Program Level', (group) => {
       outline.stages.map((stage) => stage.placements.map((entry) => [entry.code, entry.name])),
       [
         [
-          ['1.1', 'Water entry 1'],
-          ['1.2', 'Water entry 2'],
+          ['1.1', 'Aquatic therapy · Water entry · Class 1'],
+          ['1.2', 'Aquatic therapy · Water entry · Class 2'],
         ],
-        [['2.1', 'Floating']],
+        [['2.1', 'Aquatic therapy · Floating · Class 1']],
       ]
     )
 
@@ -95,23 +95,34 @@ test.group('Curriculum import from a Program Level', (group) => {
         Number(entry.$extras.lessons_count),
       ]),
       [
-        ['Floating', 30, 0, 0, 0],
-        ['Water entry 1', 30, 0, 0, 0],
-        ['Water entry 2', 30, 0, 0, 0],
+        ['Aquatic therapy · Floating · Class 1', 30, 0, 0, 0],
+        ['Aquatic therapy · Water entry · Class 1', 30, 0, 0, 0],
+        ['Aquatic therapy · Water entry · Class 2', 30, 0, 0, 0],
       ]
     )
 
-    // A second import gets a numbered name and reuses the library classes.
+    // A second import gets a numbered name and new classes with suffixed names.
     const second = await service().importLevel(org.id, level.id)
     assert.equal(second.name, 'Aquatic Program · Aquatic therapy (2)')
+    const secondOutline = await new CurriculumOutlineService().outline(second.id)
+    const firstIds = outline.stages.flatMap((stage) => stage.placements.map((e) => e.classId))
+    const secondPlacements = secondOutline.stages.flatMap((stage) => stage.placements)
+    assert.deepEqual(
+      secondPlacements.map((entry) => [entry.code, entry.name]),
+      [
+        ['1.1', 'Aquatic therapy · Water entry · Class 1 (2)'],
+        ['1.2', 'Aquatic therapy · Water entry · Class 2 (2)'],
+        ['2.1', 'Aquatic therapy · Floating · Class 1 (2)'],
+      ]
+    )
+    assert.isTrue(secondPlacements.every((entry) => !firstIds.includes(entry.classId)))
+    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 6)
     const third = await service().importLevel(org.id, level.id)
     assert.equal(third.name, 'Aquatic Program · Aquatic therapy (3)')
-    const secondOutline = await new CurriculumOutlineService().outline(second.id)
-    assert.deepEqual(
-      secondOutline.stages.flatMap((stage) => stage.placements.map((entry) => entry.classId)),
-      outline.stages.flatMap((stage) => stage.placements.map((entry) => entry.classId))
+    assert.isNotNull(
+      await CurriculumClass.findByName(org.id, 'Aquatic therapy · Floating · Class 1 (3)')
     )
-    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 3)
+    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 9)
 
     // Another organisation gets its own bank skills and its own classes.
     const foreign = await service().importLevel(other.id, level.id)
@@ -128,23 +139,25 @@ test.group('Curriculum import from a Program Level', (group) => {
         .every((skill) => skill.organisationId === null || skill.organisationId === other.id)
     )
     const foreignLibrary = await CurriculumClass.query().where('organisationId', other.id)
-    assert.lengthOf(foreignLibrary, 3)
-    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 3)
+    assert.deepEqual(foreignLibrary.map((entry) => entry.name).sort(), [
+      'Aquatic therapy · Floating · Class 1',
+      'Aquatic therapy · Water entry · Class 1',
+      'Aquatic therapy · Water entry · Class 2',
+    ])
+    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 9)
 
     // Programs, Levels, Stages and their skills are only read.
     assert.deepEqual(await programRows(), before)
   })
 
-  test('a library class with the same name is placed rather than duplicated', async ({
-    assert,
-  }) => {
+  test('imports never reuse a library class: a taken name gets a suffix', async ({ assert }) => {
     const org = await OrganisationFactory.create()
     const existing = await CurriculumClass.create({
       organisationId: org.id,
-      name: 'floating',
+      name: 'aquatic THERAPY · Floating · Class 1',
       durationMinutes: 45,
     })
-    // Two Level stages with one name: the shared class is placed once only.
+    // Two Level stages with one name, and a class count of 0 (taken as 1).
     const { level } = await seedProgramLevel([
       { name: 'Floating', classesCount: 1, skills: [] },
       { name: 'Floating', classesCount: 0, skills: [] },
@@ -153,9 +166,12 @@ test.group('Curriculum import from a Program Level', (group) => {
     const curriculum = await service().importLevel(org.id, level.id)
     const outline = await new CurriculumOutlineService().outline(curriculum.id)
     assert.deepEqual(
-      outline.stages.map((stage) => stage.placements.map((entry) => entry.classId)),
-      [[existing.id], []]
+      outline.stages.map((stage) => stage.placements.map((entry) => entry.name)),
+      [['Aquatic therapy · Floating · Class 1 (2)'], ['Aquatic therapy · Floating · Class 1 (3)']]
     )
-    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 1)
+    assert.isTrue(
+      outline.stages.every((stage) => stage.placements.every((e) => e.classId !== existing.id))
+    )
+    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 3)
   })
 })
