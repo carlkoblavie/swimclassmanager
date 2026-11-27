@@ -3,25 +3,18 @@ import {
   planActivityMerge,
   planCategoryMerge,
   planKeyedMerge,
-  planPackEnablement,
   planSkillMerge,
   type MergePlan,
   type MergeRow,
 } from '#services/bank_merge_planner'
+import {
+  BANK_TABLES,
+  assertBankConsistency,
+  backfillBankOrganisations,
+  syncOrganisationBankPacks,
+} from '#services/bank_ownership_migration'
 
 type Db = Parameters<Parameters<BaseSchema['defer']>[0]>[0]
-
-/**
- * Tables whose rows move from school ownership to organisation ownership.
- * `skill_bank_skills` keeps NULL for global skills.
- */
-const BANK_TABLES = [
-  'skill_bank_skills',
-  'school_skill_bank_families',
-  'school_activity_categories',
-  'school_activities',
-  'school_age_groups',
-] as const
 
 /**
  * Step 1 of moving banks to organisations: add `organisation_id`, backfill it
@@ -33,12 +26,6 @@ const BANK_TABLES = [
  */
 export default class extends BaseSchema {
   async up() {
-    /**
-     * `school_activity_tag_links` only exists on databases that ran the
-     * activity tags migrations. Keep its links when activities merge.
-     */
-    const hasTagLinks = await this.schema.hasTable('school_activity_tag_links')
-
     /**
      * Plain `ADD COLUMN ... REFERENCES` keeps SQLite from rebuilding the
      * tables (knex rebuilds a table to add a foreign key, and a rebuild inside
@@ -77,7 +64,13 @@ export default class extends BaseSchema {
     })
 
     this.defer(async (db) => {
-      await this.backfillOrganisations(db)
+      /**
+       * `school_activity_tag_links` only exists on databases that ran the
+       * activity tags migrations. Keep its links when activities merge.
+       */
+      const hasTagLinks = await db.schema.hasTable('school_activity_tag_links')
+
+      await backfillBankOrganisations(db)
 
       await this.mergeFamilies(db)
       const ageGroupPlan = await this.planAgeGroups(db)
@@ -85,22 +78,14 @@ export default class extends BaseSchema {
       await this.mergeSkills(db)
       await this.mergeActivities(db, hasTagLinks)
       await this.mergeAgeGroups(db, ageGroupPlan)
-      await this.copyPackEnablement(db)
+      await syncOrganisationBankPacks(db)
 
-      await this.assertNoOrphans(db, hasTagLinks)
+      await assertBankConsistency(db)
     })
   }
 
   async down() {
     throw new Error('Irreversible: banks merged per organisation')
-  }
-
-  protected async backfillOrganisations(db: Db) {
-    for (const table of BANK_TABLES) {
-      await db.rawQuery(
-        `UPDATE \`${table}\` SET organisation_id = (SELECT organisation_id FROM schools WHERE schools.id = \`${table}\`.school_id) WHERE school_id IS NOT NULL`
-      )
-    }
   }
 
   protected async mergeFamilies(db: Db) {
@@ -215,47 +200,6 @@ export default class extends BaseSchema {
     await this.deleteMergedAway(db, 'school_activities', plan)
   }
 
-  protected async copyPackEnablement(db: Db) {
-    const rows = await db
-      .from('school_bank_packs')
-      .join('schools', 'schools.id', 'school_bank_packs.school_id')
-      .select(
-        'schools.organisation_id',
-        'school_bank_packs.bank_pack_id',
-        'school_bank_packs.is_enabled',
-        'school_bank_packs.enabled_version',
-        'school_bank_packs.last_synced_version'
-      )
-
-    const merged = planPackEnablement(
-      rows.map((row) => ({
-        organisationId: Number(row.organisation_id),
-        bankPackId: Number(row.bank_pack_id),
-        isEnabled: Boolean(row.is_enabled),
-        enabledVersion: String(row.enabled_version),
-        lastSyncedVersion:
-          row.last_synced_version === null ? null : String(row.last_synced_version),
-      }))
-    )
-
-    if (merged.length === 0) {
-      return
-    }
-
-    const now = new Date().toISOString().slice(0, 19).replace('T', ' ')
-    await db.table('organisation_bank_packs').multiInsert(
-      merged.map((row) => ({
-        organisation_id: row.organisationId,
-        bank_pack_id: row.bankPackId,
-        is_enabled: row.isEnabled,
-        enabled_version: row.enabledVersion,
-        last_synced_version: row.lastSyncedVersion,
-        created_at: now,
-        updated_at: null,
-      }))
-    )
-  }
-
   protected toIdentityRow(row: Record<string, any>): MergeRow {
     return {
       id: Number(row.id),
@@ -305,69 +249,6 @@ export default class extends BaseSchema {
     }
     if (plan.reactivate.length > 0) {
       await db.from(table).whereIn('id', plan.reactivate).update({ is_active: true })
-    }
-  }
-
-  protected async assertNoOrphans(db: Db, hasTagLinks: boolean) {
-    const checks: Record<string, string> = {
-      'skill_bank_skills owned by a school without an organisation':
-        'SELECT count(*) AS total FROM skill_bank_skills WHERE school_id IS NOT NULL AND organisation_id IS NULL',
-      'school_skill_bank_families without an organisation':
-        'SELECT count(*) AS total FROM school_skill_bank_families WHERE organisation_id IS NULL',
-      'school_activity_categories without an organisation':
-        'SELECT count(*) AS total FROM school_activity_categories WHERE organisation_id IS NULL',
-      'school_activities without an organisation':
-        'SELECT count(*) AS total FROM school_activities WHERE organisation_id IS NULL',
-      'school_age_groups without an organisation':
-        'SELECT count(*) AS total FROM school_age_groups WHERE organisation_id IS NULL',
-      'class_skills pointing at a missing skill':
-        'SELECT count(*) AS total FROM class_skills cs LEFT JOIN skill_bank_skills s ON s.id = cs.skill_bank_skill_id WHERE s.id IS NULL',
-      'lesson_activities pointing at a missing activity':
-        'SELECT count(*) AS total FROM lesson_activities la LEFT JOIN school_activities a ON a.id = la.school_activity_id WHERE la.school_activity_id IS NOT NULL AND a.id IS NULL',
-      'school_activity_age_groups pointing at a missing age group':
-        'SELECT count(*) AS total FROM school_activity_age_groups t LEFT JOIN school_age_groups g ON g.id = t.school_age_group_id WHERE g.id IS NULL',
-      'school_activity_age_groups pointing at a missing activity':
-        'SELECT count(*) AS total FROM school_activity_age_groups t LEFT JOIN school_activities a ON a.id = t.school_activity_id WHERE a.id IS NULL',
-      'school_activity_skill_bank_skills pointing at a missing skill':
-        'SELECT count(*) AS total FROM school_activity_skill_bank_skills t LEFT JOIN skill_bank_skills s ON s.id = t.skill_bank_skill_id WHERE s.id IS NULL',
-      'school_activity_skill_bank_skills pointing at a missing activity':
-        'SELECT count(*) AS total FROM school_activity_skill_bank_skills t LEFT JOIN school_activities a ON a.id = t.school_activity_id WHERE a.id IS NULL',
-      'duplicate school_activity_skill_bank_skills pairs':
-        'SELECT count(*) AS total FROM (SELECT school_activity_id, skill_bank_skill_id FROM school_activity_skill_bank_skills GROUP BY 1, 2 HAVING count(*) > 1)',
-      'school_activities pointing at a missing category':
-        'SELECT count(*) AS total FROM school_activities a LEFT JOIN school_activity_categories c ON c.id = a.school_activity_category_id WHERE c.id IS NULL',
-      'duplicate skill names per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, name FROM skill_bank_skills WHERE organisation_id IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1)',
-      'duplicate skill source keys per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, source_key FROM skill_bank_skills WHERE organisation_id IS NOT NULL AND source_key IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1)',
-      'duplicate activity names per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, name FROM school_activities GROUP BY 1, 2 HAVING count(*) > 1)',
-      'duplicate activity source keys per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, source_key FROM school_activities WHERE source_key IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1)',
-      'duplicate family keys per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, family_key FROM school_skill_bank_families GROUP BY 1, 2 HAVING count(*) > 1)',
-      'duplicate category names per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, name FROM school_activity_categories GROUP BY 1, 2 HAVING count(*) > 1)',
-      'duplicate age group keys per organisation':
-        'SELECT count(*) AS total FROM (SELECT organisation_id, age_group_key FROM school_age_groups GROUP BY 1, 2 HAVING count(*) > 1)',
-    }
-
-    if (hasTagLinks) {
-      checks['school_activity_tag_links pointing at a missing activity'] =
-        'SELECT count(*) AS total FROM school_activity_tag_links t LEFT JOIN school_activities a ON a.id = t.school_activity_id WHERE a.id IS NULL'
-    }
-
-    const failures: string[] = []
-    for (const [label, sql] of Object.entries(checks)) {
-      const result = await db.rawQuery(sql)
-      const total = Number(result[0]?.total ?? 0)
-      if (total !== 0) {
-        failures.push(`${label}: ${total}`)
-      }
-    }
-
-    if (failures.length > 0) {
-      throw new Error(`Bank merge left inconsistent rows:\n${failures.join('\n')}`)
     }
   }
 }

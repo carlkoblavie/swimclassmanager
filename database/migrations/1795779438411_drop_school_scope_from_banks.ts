@@ -1,5 +1,10 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import {
+  assertBankConsistency,
+  backfillBankOrganisations,
+  syncOrganisationBankPacks,
+} from '#services/bank_ownership_migration'
 
 /**
  * Step 2 of moving banks to organisations: drop the `school_id` scope from the
@@ -29,6 +34,18 @@ export default class extends BaseSchema {
           if (Number(pragma?.foreign_keys) !== 0) {
             throw new Error('Foreign key enforcement must be off before rebuilding bank tables')
           }
+
+          /**
+           * The old release keeps running between this migration and the
+           * previous one, writing bank rows with `school_id` and no
+           * `organisation_id`, and changing `school_bank_packs`. Bring those
+           * writes across before `school_id` goes: a skill left with a NULL
+           * organisation would otherwise become a global skill. New rows
+           * that collide with merged ones fail the checks and abort.
+           */
+          await backfillBankOrganisations(trx)
+          await syncOrganisationBankPacks(trx)
+          await assertBankConsistency(trx)
 
           await this.dropSchoolScope(trx)
           await this.addOrganisationIndexes(trx)
