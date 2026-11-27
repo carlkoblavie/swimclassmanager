@@ -7,7 +7,8 @@ import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import CurriculumImportService from '#services/curriculum_import_service'
-import SkillBankService from '#services/skill_bank_service'
+import SkillBankSkill from '#models/skill_bank_skill'
+import SkillBankService, { globalSkillOverrideSourceKey } from '#services/skill_bank_service'
 import { seedProgramLevel } from '#tests/helpers'
 
 function service() {
@@ -41,10 +42,11 @@ test.group('Curriculum import from a Program Level', (group) => {
     const { level } = await seedProgramLevel()
     const before = await programRows()
 
-    const curriculum = await service().importLevel(org.id, level.id)
+    const { curriculum, skippedSkills } = await service().importLevel(org.id, level.id)
     assert.equal(curriculum.name, 'Aquatic Program · Aquatic therapy')
     assert.equal(curriculum.organisationId, org.id)
     assert.equal(curriculum.status, 'draft')
+    assert.deepEqual(skippedSkills, [])
 
     const stages = await stagesOf(curriculum)
     assert.deepEqual(
@@ -100,7 +102,7 @@ test.group('Curriculum import from a Program Level', (group) => {
     )
 
     // A second import gets a numbered name and new classes with suffixed names.
-    const second = await service().importLevel(org.id, level.id)
+    const { curriculum: second } = await service().importLevel(org.id, level.id)
     assert.equal(second.name, 'Aquatic Program · Aquatic therapy (2)')
     const secondOutline = await new CurriculumOutlineService().outline(second.id)
     const firstIds = outline.stages.flatMap((stage) => stage.placements.map((e) => e.classId))
@@ -115,7 +117,7 @@ test.group('Curriculum import from a Program Level', (group) => {
     )
     assert.isTrue(secondPlacements.every((entry) => !firstIds.includes(entry.classId)))
     assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 6)
-    const third = await service().importLevel(org.id, level.id)
+    const { curriculum: third } = await service().importLevel(org.id, level.id)
     assert.equal(third.name, 'Aquatic Program · Aquatic therapy (3)')
     assert.isNotNull(
       await CurriculumClass.findByName(org.id, 'Aquatic therapy · Floating · Class 1 (3)')
@@ -123,7 +125,7 @@ test.group('Curriculum import from a Program Level', (group) => {
     assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 9)
 
     // Another organisation gets its own bank skills and its own classes.
-    const foreign = await service().importLevel(other.id, level.id)
+    const { curriculum: foreign } = await service().importLevel(other.id, level.id)
     assert.equal(foreign.name, 'Aquatic Program · Aquatic therapy')
     const foreignStages = await stagesOf(foreign)
     const bubbles = stages[0].skills[0]
@@ -161,7 +163,7 @@ test.group('Curriculum import from a Program Level', (group) => {
       { name: 'Floating', classesCount: 0, skills: [] },
     ])
 
-    const curriculum = await service().importLevel(org.id, level.id)
+    const { curriculum } = await service().importLevel(org.id, level.id)
     const outline = await new CurriculumOutlineService().outline(curriculum.id)
     assert.deepEqual(
       outline.stages.map((stage) => stage.placements.map((entry) => entry.name)),
@@ -171,5 +173,43 @@ test.group('Curriculum import from a Program Level', (group) => {
       outline.stages.every((stage) => stage.placements.every((e) => e.classId !== existing.id))
     )
     assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 3)
+  })
+
+  test('hidden or archived bank skills are skipped, not made stage skills', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const { level } = await seedProgramLevel()
+    // The first import takes "Bubbles" into the bank; then it is archived.
+    await service().importLevel(org.id, level.id)
+    await SkillBankSkill.query()
+      .where('organisationId', org.id)
+      .where('name', 'Bubbles')
+      .update({ isActive: false })
+    // The global "Front float" is hidden from the organisation.
+    const frontFloat = await SkillBankSkill.query()
+      .whereNull('organisationId')
+      .where('name', 'Front float')
+      .firstOrFail()
+    await SkillBankSkill.create({
+      organisationId: org.id,
+      sourceType: 'global',
+      sourceKey: globalSkillOverrideSourceKey(frontFloat.id),
+      sourceVersion: null,
+      family: frontFloat.family,
+      name: frontFloat.name,
+      description: null,
+      passCriteria: null,
+      position: frontFloat.position,
+      isActive: false,
+      createdByUserId: null,
+    })
+
+    const { curriculum, skippedSkills } = await service().importLevel(org.id, level.id)
+    assert.deepEqual(skippedSkills, ['Bubbles', 'Front float'])
+    const stages = await stagesOf(curriculum)
+    assert.deepEqual(
+      stages.map((stage) => stage.skills.map((skill) => skill.name)),
+      [[], ['Star float']]
+    )
+    assert.isTrue(stages.flatMap((stage) => stage.skills).every((skill) => skill.isActive))
   })
 })

@@ -21,6 +21,12 @@ function normalised(name: string) {
   return name.trim().toLowerCase()
 }
 
+export type CurriculumImport = {
+  curriculum: Curriculum
+  /** Level skill names left off their stages: hidden or archived in the Skill Bank. */
+  skippedSkills: string[]
+}
+
 /**
  * Builds a draft curriculum from a Program Level: its stages, each stage's
  * skills (taken into the organisation's Skill Bank) and new, empty classes for
@@ -50,7 +56,12 @@ export default class CurriculumImportService {
     }))
   }
 
-  async importLevel(organisationId: number, levelId: number): Promise<Curriculum> {
+  /**
+   * Imports a Level as a new draft curriculum. A Level skill whose bank skill
+   * is hidden or archived in the organisation's Skill Bank is not added to
+   * its stage; its name is returned in `skippedSkills`.
+   */
+  async importLevel(organisationId: number, levelId: number): Promise<CurriculumImport> {
     const level = await Level.query()
       .where('id', levelId)
       .preload('program')
@@ -86,6 +97,7 @@ export default class CurriculumImportService {
         { client: trx }
       )
 
+      const skipped = new Map<string, string>()
       for (const [index, levelStage] of level.stages.entries()) {
         const name = levelStage.name.trim()
         const stage = await CurriculumStage.create(
@@ -96,7 +108,10 @@ export default class CurriculumImportService {
         const skillIds: number[] = []
         for (const skill of levelStage.skills) {
           const resolved = this.resolve(organisationId, bank, skill)
-          if (resolved && !skillIds.includes(resolved.id)) {
+          if (!resolved) {
+            const skippedName = skill.name.trim()
+            skipped.set(normalised(skippedName), skippedName)
+          } else if (!skillIds.includes(resolved.id)) {
             skillIds.push(resolved.id)
           }
         }
@@ -135,7 +150,7 @@ export default class CurriculumImportService {
         }
       }
 
-      return curriculum
+      return { curriculum, skippedSkills: [...skipped.values()] }
     })
   }
 
@@ -170,9 +185,10 @@ export default class CurriculumImportService {
   }
 
   /**
-   * The organisation bank skill a Level skill became: the one synced from it
-   * (by source key), else the organisation's own skill with its name, else a
-   * global skill with its name.
+   * The active organisation bank skill a Level skill became: the one synced
+   * from it (by source key), else the organisation's own skill with its name,
+   * else a global skill with its name. Null when that skill is hidden or
+   * archived, so it is never a stage skill nobody can cover.
    */
   private resolve(organisationId: number, bank: SkillBankSkill[], skill: LevelStageSkill) {
     const own = bank.filter((entry) => entry.organisationId === organisationId)
@@ -197,7 +213,6 @@ export default class CurriculumImportService {
           !overridden.has(entry.id) &&
           normalised(entry.name) === name
       ) ??
-      bySource ??
       null
     )
   }
