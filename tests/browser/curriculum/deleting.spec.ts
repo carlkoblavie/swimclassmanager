@@ -94,40 +94,54 @@ test.group('Deleting library classes', (group) => {
     browserContext,
   }) => {
     const { user, school } = await administrator()
-    const floating = await libraryClass(school.organisationId, 'Floating basics')
-    const kicking = await libraryClass(school.organisationId, 'Kicking')
+    const { stage } = await curriculumWithStage(school.organisationId)
+    const placed = await libraryClass(school.organisationId, 'Floating basics')
+    await place(stage, placed, 1)
+    const required = await libraryClass(school.organisationId, 'Kicking')
+    const dependant = await libraryClass(school.organisationId, 'Streamlining')
     await CurriculumClassPrerequisite.create({
-      curriculumClassId: kicking.id,
-      prerequisiteClassId: floating.id,
+      curriculumClassId: dependant.id,
+      prerequisiteClassId: required.id,
     })
     await browserContext.loginAs(user)
 
-    const page = await visit(route('curriculum_classes.show', { id: floating.id }))
-    await page.assertTextContains(
-      page.getByTestId('delete-reason'),
-      'Required by Kicking — remove it as a prerequisite first'
-    )
+    // The library list doesn't show deletion reasons, so text in the toast is the flash.
+    const page = await visit(route('curriculum_classes.index'))
+    const refuse = (id: number) =>
+      page.evaluate(
+        async (target: string) => {
+          const { document } = globalThis as unknown as { document: { cookie: string } }
+          const xsrf = document.cookie
+            .split('; ')
+            .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+            ?.slice('XSRF-TOKEN='.length)
+          const response = await fetch(target, {
+            method: 'DELETE',
+            redirect: 'manual',
+            headers: { 'Accept': 'text/html', 'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? '') },
+          })
+          return response.type === 'opaqueredirect'
+        },
+        urlFor('curriculum_classes.destroy', { id })
+      )
 
-    // The DELETE redirects back to the class page, which shows the flashed reason.
-    const redirected = await page.evaluate(async (target: string) => {
-      const { document } = globalThis as unknown as { document: { cookie: string } }
-      const xsrf = document.cookie
-        .split('; ')
-        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
-        ?.slice('XSRF-TOKEN='.length)
-      const response = await fetch(target, {
-        method: 'DELETE',
-        redirect: 'manual',
-        headers: { 'Accept': 'text/html', 'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? '') },
-      })
-      return response.type === 'opaqueredirect'
-    }, urlFor('curriculum_classes.destroy', { id: floating.id }))
-    assert.isTrue(redirected)
-    await page.goto(route('curriculum_classes.show', { id: floating.id }))
-    await page.assertVisible(
-      page.getByText('Required by Kicking \u2014 remove it as a prerequisite first').first()
+    // Another class's prerequisite: the flash names the dependant class.
+    assert.isTrue(await refuse(required.id))
+    await page.goto(route('curriculum_classes.index'))
+    await page.assertTextContains(
+      page.locator('[data-sonner-toast]'),
+      'Required by Streamlining — remove it as a prerequisite first'
     )
-    assert.isNotNull(await CurriculumClass.find(floating.id))
+    assert.isNotNull(await CurriculumClass.find(required.id))
+
+    // A placed class.
+    assert.isTrue(await refuse(placed.id))
+    await page.goto(route('curriculum_classes.index'))
+    await page.assertTextContains(
+      page.locator('[data-sonner-toast]'),
+      'Used in 1 curriculum — remove it from every stage first'
+    )
+    assert.isNotNull(await CurriculumClass.find(placed.id))
   })
 
   test('deleting a stage or curriculum keeps its classes', async ({
@@ -160,11 +174,7 @@ test.group('Deleting library classes', (group) => {
     await page.assertVisible(page.getByText('Floating basics', { exact: true }).last())
 
     await place(second.stage, floating, 1)
-    await sendPageRequest(
-      page,
-      'DELETE',
-      urlFor('curricula.destroy', { id: second.curriculum.id })
-    )
+    await sendPageRequest(page, 'DELETE', urlFor('curricula.destroy', { id: second.curriculum.id }))
     assert.lengthOf(await CurriculumStageClass.all(), 0)
     assert.isNull(await Curriculum.find(second.curriculum.id))
     assert.lengthOf(await CurriculumClass.all(), 2)

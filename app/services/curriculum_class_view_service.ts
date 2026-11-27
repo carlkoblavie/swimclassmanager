@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import CurriculumClass from '#models/curriculum_class'
 import type CurriculumStage from '#models/curriculum_stage'
+import { byName } from '#services/natural_sort'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import SkillBankService from '#services/skill_bank_service'
 
@@ -25,11 +26,16 @@ export default class CurriculumClassViewService {
   async propsFor(
     curriculumClass: CurriculumClass,
     organisationId: number,
-    context: { stage: CurriculumStage; ladder: { id: number; code: string; classId: number }[] } | null
+    context: {
+      stage: CurriculumStage
+      ladder: { id: number; code: string; classId: number }[]
+    } | null
   ) {
     await curriculumClass.load('goals')
-    await curriculumClass.load('skills', (query) => query.orderBy('name'))
-    await curriculumClass.load('prerequisites', (query) => query.orderBy('name'))
+    await curriculumClass.load('skills')
+    await curriculumClass.load('prerequisites')
+    curriculumClass.skills.sort((a, b) => byName(a.name, b.name))
+    curriculumClass.prerequisites.sort((a, b) => byName(a.name, b.name))
     const bank = await this.skillBank.forOrganisation(organisationId)
     const coveredIds = new Set(curriculumClass.skills.map((skill) => skill.id))
 
@@ -51,7 +57,7 @@ export default class CurriculumClassViewService {
     const candidates = await CurriculumClass.query()
       .where('organisationId', organisationId)
       .whereNot('id', curriculumClass.id)
-      .orderBy('name')
+    candidates.sort((a, b) => byName(a.name, b.name))
 
     return {
       tree: await this.outline.treeFor(organisationId),

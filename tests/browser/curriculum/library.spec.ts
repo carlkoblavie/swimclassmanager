@@ -76,6 +76,19 @@ test.group('Class library', (group) => {
     await page.assertVisible(page.getByText('Spare class', { exact: true }))
   })
 
+  test('library sorts class names naturally', async ({ assert, visit, route, browserContext }) => {
+    const { user, school } = await administrator()
+    for (const name of ['Class 10', 'Class 2', 'Class 1']) {
+      await libraryClass(school.organisationId, name)
+    }
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curriculum_classes.index'))
+    await page.assertVisible(page.getByTestId('library-row').first())
+    const names = await page.getByTestId('library-row').locator('a').allInnerTexts()
+    assert.deepEqual(names, ['Class 1', 'Class 2', 'Class 10'])
+  })
+
   test('create an unplaced class from the library', async ({
     assert,
     visit,

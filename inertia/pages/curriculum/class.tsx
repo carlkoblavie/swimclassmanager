@@ -817,30 +817,30 @@ export default function CurriculumClassPage({
       </Modal>
 
       {placement && stage && (
-      <Modal
-        opened={removing}
-        onClose={() => setRemoving(false)}
-        title="Remove from stage"
-        centered
-      >
-        <Form route="curriculum_placements.destroy" routeParams={{ id: placement.id }}>
-          {({ processing }) => (
-            <Stack gap="sm">
-              <Text size="sm">
-                Remove {title} from stage {stage.num}? The class stays in the library.
-              </Text>
-              <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={() => setRemoving(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" color="red" loading={processing}>
-                  Remove
-                </Button>
-              </Group>
-            </Stack>
-          )}
-        </Form>
-      </Modal>
+        <Modal
+          opened={removing}
+          onClose={() => setRemoving(false)}
+          title="Remove from stage"
+          centered
+        >
+          <Form route="curriculum_placements.destroy" routeParams={{ id: placement.id }}>
+            {({ processing }) => (
+              <Stack gap="sm">
+                <Text size="sm">
+                  Remove {title} from stage {stage.num}? The class stays in the library.
+                </Text>
+                <Group justify="flex-end" gap="xs">
+                  <Button variant="default" onClick={() => setRemoving(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" color="red" loading={processing}>
+                    Remove
+                  </Button>
+                </Group>
+              </Stack>
+            )}
+          </Form>
+        </Modal>
       )}
     </CurriculumShell>
   )

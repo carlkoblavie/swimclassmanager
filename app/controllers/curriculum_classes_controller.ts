@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import { inject } from '@adonisjs/core'
+import { byName } from '#services/natural_sort'
 import CurriculumClassViewService from '#services/curriculum_class_view_service'
 import {
   storeCurriculumClassValidator,
@@ -17,7 +18,7 @@ export default class CurriculumClassesController {
       .where('organisationId', organisationId)
       .withCount('skills')
       .withCount('goals')
-      .orderBy('name')
+    library.sort((a, b) => byName(a.name, b.name))
     const usage = await outline.usageByClass(organisationId)
 
     return inertia.render('curriculum/library', {
