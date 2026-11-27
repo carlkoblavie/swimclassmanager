@@ -1,46 +1,22 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Button, Group, Loader, TextInput } from '@mantine/core'
 import type { StageAccent } from '~/components/curriculum/stage_accent'
 import {
   addAction,
   classes,
+  iconButton,
   IconTile,
   PathIcon,
   paths,
   plural,
+  quietInput,
   ui,
 } from '~/components/curriculum/curriculum_ui'
 
 export type LessonActivity = { id: number; name: string; durationMinutes: number | null }
 export type Lesson = { id: number; title: string; activities: LessonActivity[] }
 export type ActivityOption = { id: number; name: string; category: string }
-
-const iconButton: CSSProperties = {
-  flex: 'none',
-  display: 'flex',
-  padding: 6,
-  borderRadius: 7,
-  border: 0,
-  background: 'transparent',
-  color: '#8592a6',
-  cursor: 'pointer',
-}
-
-const quietInput: CSSProperties = {
-  font: 'inherit',
-  flex: 1,
-  minWidth: 0,
-  border: '1px dashed #cdd8e6',
-  borderRadius: 8,
-  padding: '7px 10px',
-  fontSize: 13,
-  background: '#fff',
-  color: ui.ink,
-  outline: 'none',
-}
-
-const pencil = 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4'
 
 function MoveButton({
   route,
@@ -342,7 +318,7 @@ export default function ClassLessons({
                     className={classes.row}
                     style={iconButton}
                   >
-                    <PathIcon d={pencil} size={12} strokeWidth={2.2} />
+                    <PathIcon d={paths.pencil} size={12} strokeWidth={2.2} />
                   </button>
                   <Form route="curriculum_class_lessons.destroy" routeParams={{ id: lesson.id }}>
                     <button

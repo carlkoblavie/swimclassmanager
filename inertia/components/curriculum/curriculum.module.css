@@ -40,9 +40,24 @@
   outline-offset: 2px;
 }
 
-.chipInput::placeholder,
 .quietInput::placeholder {
   color: #627087;
+}
+
+/* Inputs draw no outline of their own: show a ring whenever they have focus. */
+.quietInput:focus {
+  border-color: #0b6fd0 !important;
+  border-style: solid !important;
+  box-shadow: 0 0 0 2px rgba(11, 111, 208, 0.25);
+}
+
+.pill:focus-within {
+  border-color: #0b6fd0 !important;
+  box-shadow: 0 0 0 2px rgba(11, 111, 208, 0.25);
+}
+
+.pillInvalid {
+  border-color: #c92a2a !important;
 }
 
 .number::-webkit-inner-spin-button,

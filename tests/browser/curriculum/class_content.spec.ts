@@ -199,6 +199,40 @@ test.group('Curriculum class content', (group) => {
     assert.equal(curriculumClass.name, 'Kicking')
   })
 
+  test('the minutes pill saves the duration when it loses focus', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    const { placement, curriculumClass } = await placedClass(school.organisationId, 'Kicking')
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curriculum_placements.show', { id: placement.id }))
+    const pill = page.getByLabel('Duration in minutes')
+    await pill.fill('50')
+    await pill.press('Tab')
+    await page.assertVisible('text=Class saved.')
+    await page.assertVisible(page.getByText('50 min', { exact: true }))
+    await curriculumClass.refresh()
+    assert.equal(curriculumClass.durationMinutes, 50)
+
+    // A value the server refuses shows its error under the pill and is not saved.
+    // Drop the browser's own range check so the request reaches the server.
+    // Runs in the browser; the server tsconfig has no DOM lib.
+    await pill.evaluate((input) => {
+      const field = input as unknown as { removeAttribute(name: string): void }
+      field.removeAttribute('min')
+      field.removeAttribute('max')
+    })
+    await pill.fill('0')
+    await pill.press('Tab')
+    await page.assertVisible(page.locator('#duration-error'))
+    await curriculumClass.refresh()
+    assert.equal(curriculumClass.durationMinutes, 50)
+  })
+
   test('editing a shared class changes it in every curriculum', async ({
     assert,
     visit,

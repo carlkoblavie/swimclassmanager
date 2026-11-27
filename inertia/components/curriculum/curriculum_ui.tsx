@@ -48,6 +48,7 @@ export const paths = {
   flag: 'M4 21V4M4 4h11l-2 4 2 4H4',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
+  pencil: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
   chevronRight: 'M9 6l6 6-6 6',
   chevronLeft: 'M15 6l-6 6 6 6',
   chevronUp: 'M6 15l6-6 6 6',
@@ -221,6 +222,35 @@ export const addAction: CSSProperties = {
   background: 'transparent',
   border: 0,
   cursor: 'pointer',
+}
+
+/** Small icon-only button (move, edit, remove). Always give it an aria-label. */
+export const iconButton: CSSProperties = {
+  flex: 'none',
+  display: 'flex',
+  padding: 6,
+  borderRadius: 7,
+  border: 0,
+  background: 'transparent',
+  color: '#8592a6',
+  cursor: 'pointer',
+}
+
+/**
+ * Dashed inline input ("To be able to…", "+ Add skill"). Pair it with
+ * `classes.quietInput`, which draws the focus ring.
+ */
+export const quietInput: CSSProperties = {
+  font: 'inherit',
+  flex: 1,
+  minWidth: 0,
+  border: '1px dashed #cdd8e6',
+  borderRadius: 8,
+  padding: '6px 10px',
+  fontSize: 13,
+  background: '#fff',
+  color: '#0b1220',
+  outline: 'none',
 }
 
 export const truncate: CSSProperties = {

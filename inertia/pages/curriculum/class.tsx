@@ -24,11 +24,13 @@ import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   addAction,
   classes,
+  iconButton,
   IconTile,
   Panel,
   PathIcon,
   paths,
   plural,
+  quietInput,
   SmallLabel,
   textAction,
   ui,
@@ -63,30 +65,6 @@ type PageProps = InertiaProps<{
 }>
 
 const section: CSSProperties = { padding: '16px 20px', borderTop: `1px solid ${ui.divider}` }
-
-const iconButton: CSSProperties = {
-  flex: 'none',
-  display: 'flex',
-  padding: 6,
-  borderRadius: 7,
-  border: 0,
-  background: 'transparent',
-  color: '#8592a6',
-  cursor: 'pointer',
-}
-
-const quietInput: CSSProperties = {
-  font: 'inherit',
-  flex: 1,
-  minWidth: 0,
-  border: '1px dashed #cdd8e6',
-  borderRadius: 8,
-  padding: '6px 10px',
-  fontSize: 13,
-  background: '#fff',
-  color: ui.ink,
-  outline: 'none',
-}
 
 function SectionHead({ icon, label, count }: { icon: string; label: string; count?: string }) {
   return (
@@ -228,55 +206,76 @@ function NeighbourLink({
   )
 }
 
-/** The editable minutes pill: saves the class duration on Enter or when it loses focus. */
+/**
+ * The editable minutes pill: saves the class duration on Enter or when it loses
+ * focus after a change. Out-of-range values and server errors show under it.
+ */
 function DurationPill({ classId, minutes }: { classId: number; minutes: number }) {
   return (
     <Form key={minutes} route="curriculum_classes.update" routeParams={{ id: classId }}>
-      {({ processing }) => (
-        <label
-          style={{
-            flex: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            border: '1px solid #e2e8f0',
-            borderRadius: 9,
-            padding: '0 10px',
-            background: '#fff',
-            opacity: processing ? 0.6 : 1,
-          }}
-        >
-          <PathIcon d={paths.clock} size={13} strokeWidth={2.2} color="#8592a6" />
-          <input
-            name="durationMinutes"
-            type="number"
-            min={1}
-            max={600}
-            required
-            defaultValue={minutes}
-            aria-label="Duration in minutes"
-            className={classes.number}
-            onBlur={(event) => {
-              const input = event.currentTarget
-              if (input.value !== String(minutes) && input.checkValidity()) {
-                input.form?.requestSubmit()
-              }
-            }}
+      {({ processing, errors }) => (
+        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label
+            className={`${classes.pill} ${errors.durationMinutes ? classes.pillInvalid : ''}`}
             style={{
-              width: 34,
-              border: 0,
-              outline: 'none',
-              padding: '8px 0',
-              fontSize: 13.5,
-              fontWeight: 700,
-              textAlign: 'right',
-              background: 'transparent',
-              color: ui.ink,
-              MozAppearance: 'textfield',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              border: '1px solid #e2e8f0',
+              borderRadius: 9,
+              padding: '0 10px',
+              background: '#fff',
+              opacity: processing ? 0.6 : 1,
             }}
-          />
-          <span style={{ fontSize: 12, color: ui.faint }}>min</span>
-        </label>
+          >
+            <PathIcon d={paths.clock} size={13} strokeWidth={2.2} color="#8592a6" />
+            <input
+              name="durationMinutes"
+              type="number"
+              min={1}
+              max={600}
+              required
+              defaultValue={minutes}
+              aria-label="Duration in minutes"
+              aria-invalid={errors.durationMinutes ? true : undefined}
+              aria-describedby={errors.durationMinutes ? 'duration-error' : undefined}
+              className={classes.number}
+              onBlur={(event) => {
+                const input = event.currentTarget
+                if (input.value === String(minutes)) {
+                  return
+                }
+                if (!input.checkValidity()) {
+                  input.reportValidity()
+                  return
+                }
+                input.form?.requestSubmit()
+              }}
+              style={{
+                width: 34,
+                border: 0,
+                outline: 'none',
+                padding: '8px 0',
+                fontSize: 13.5,
+                fontWeight: 700,
+                textAlign: 'right',
+                background: 'transparent',
+                color: ui.ink,
+                MozAppearance: 'textfield',
+              }}
+            />
+            <span style={{ fontSize: 12, color: ui.faint }}>min</span>
+          </label>
+          {errors.durationMinutes && (
+            <span
+              id="duration-error"
+              role="alert"
+              style={{ maxWidth: 160, fontSize: 12, color: '#c92a2a' }}
+            >
+              {errors.durationMinutes}
+            </span>
+          )}
+        </div>
       )}
     </Form>
   )
@@ -492,7 +491,7 @@ export default function CurriculumClassPage({
               placeholder="+ Add pre-requisite"
               value={prerequisiteQuery}
               onChange={(event) => setPrerequisiteQuery(event.currentTarget.value)}
-              className={classes.chipInput}
+              className={classes.quietInput}
               style={{
                 ...quietInput,
                 flex: 'none',
@@ -627,11 +626,7 @@ export default function CurriculumClassPage({
                       style={iconButton}
                       onClick={() => setEditingGoalId(goal.id)}
                     >
-                      <PathIcon
-                        d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"
-                        size={12}
-                        strokeWidth={2.2}
-                      />
+                      <PathIcon d={paths.pencil} size={12} strokeWidth={2.2} />
                     </button>
                     <Form route="curriculum_class_goals.destroy" routeParams={{ id: goal.id }}>
                       <button
@@ -728,7 +723,7 @@ export default function CurriculumClassPage({
                 placeholder="+ Add skill"
                 value={skillQuery}
                 onChange={(event) => setSkillQuery(event.currentTarget.value)}
-                className={classes.chipInput}
+                className={classes.quietInput}
                 style={{
                   ...quietInput,
                   flex: 'none',
