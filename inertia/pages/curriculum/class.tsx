@@ -49,6 +49,8 @@ type PageProps = InertiaProps<{
   bank: SkillOption[]
   previous: Neighbour
   next: Neighbour
+  prerequisites: { id: number; name: string; placementId: number | null; code: string | null }[]
+  prerequisiteOptions: { id: number; name: string }[]
   usedIn: { curriculumId: number; curriculumName: string; placementId: number; code: string }[]
 }>
 
@@ -124,6 +126,8 @@ export default function CurriculumClassPage({
   bank,
   previous,
   next,
+  prerequisites,
+  prerequisiteOptions,
   usedIn,
 }: PageProps) {
   const [editing, setEditing] = useState(false)
@@ -133,6 +137,14 @@ export default function CurriculumClassPage({
   const skillMatches = skillQuery.trim()
     ? bank
         .filter((skill) => skill.name.toLowerCase().includes(skillQuery.trim().toLowerCase()))
+        .slice(0, 8)
+    : []
+  const [prerequisiteQuery, setPrerequisiteQuery] = useState('')
+  const prerequisiteMatches = prerequisiteQuery.trim()
+    ? prerequisiteOptions
+        .filter((option) =>
+          option.name.toLowerCase().includes(prerequisiteQuery.trim().toLowerCase())
+        )
         .slice(0, 8)
     : []
   const title = `${placement.code} ${curriculumClass.name}`
@@ -354,11 +366,86 @@ export default function CurriculumClassPage({
         </Paper>
 
         <Paper withBorder radius="md" p="lg">
-          <Stack gap="xs">
+          <Stack gap="sm">
             <SectionLabel>Pre-requisites</SectionLabel>
-            <Text size="sm" c="dimmed">
-              No pre-requisite
-            </Text>
+            <div data-testid="prerequisites">
+              <Stack gap="xs">
+                {prerequisites.length === 0 && (
+                  <Text size="sm" c="dimmed">
+                    No pre-requisite
+                  </Text>
+                )}
+                {prerequisites.map((entry) => (
+                  <Group key={entry.id} justify="space-between" wrap="nowrap">
+                    {entry.placementId ? (
+                      <Anchor
+                        component={Link}
+                        size="sm"
+                        href={urlFor('curriculum_placements.show', { id: entry.placementId })}
+                      >
+                        {`${entry.code} ${entry.name}`}
+                      </Anchor>
+                    ) : (
+                      <Text size="sm">
+                        {entry.name}{' '}
+                        <Text span size="xs" c="dimmed">
+                          (not in this curriculum)
+                        </Text>
+                      </Text>
+                    )}
+                    <Form
+                      route="curriculum_class_prerequisites.destroy"
+                      routeParams={{ classId: curriculumClass.id, id: entry.id }}
+                    >
+                      <ActionIcon
+                        type="submit"
+                        variant="subtle"
+                        color="gray"
+                        aria-label={`Remove pre-requisite ${entry.name}`}
+                      >
+                        <IconX size={16} />
+                      </ActionIcon>
+                    </Form>
+                  </Group>
+                ))}
+              </Stack>
+            </div>
+            <TextInput
+              label="Search classes"
+              placeholder="Search the class library"
+              value={prerequisiteQuery}
+              onChange={(event) => setPrerequisiteQuery(event.currentTarget.value)}
+            />
+            {prerequisiteQuery.trim() && prerequisiteMatches.length === 0 && (
+              <Text size="sm" c="dimmed">
+                No matching classes
+              </Text>
+            )}
+            {prerequisiteMatches.map((option) => (
+              <Form
+                key={option.id}
+                route="curriculum_class_prerequisites.store"
+                routeParams={{ classId: curriculumClass.id }}
+                onSuccess={() => setPrerequisiteQuery('')}
+              >
+                {({ processing }) => (
+                  <>
+                    <input type="hidden" name="prerequisiteClassId" value={option.id} />
+                    <Button
+                      type="submit"
+                      variant="default"
+                      fullWidth
+                      justify="space-between"
+                      loading={processing}
+                      aria-label={`Add pre-requisite ${option.name}`}
+                      rightSection={<IconPlus size={16} />}
+                    >
+                      {option.name}
+                    </Button>
+                  </>
+                )}
+              </Form>
+            ))}
           </Stack>
         </Paper>
 

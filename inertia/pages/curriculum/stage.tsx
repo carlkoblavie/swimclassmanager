@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
-import { ActionIcon, Button, Group, Modal, Paper, Stack, Text, Title } from '@mantine/core'
-import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react'
+import { ActionIcon, Badge, Button, Group, Modal, Paper, Stack, Text, Title } from '@mantine/core'
+import {
+  IconAlertTriangle,
+  IconArrowDown,
+  IconArrowUp,
+  IconPlus,
+  IconTrash,
+} from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import AddClassModal, { type LibraryClass } from '~/components/curriculum/add_class_modal'
@@ -24,6 +30,7 @@ type PageProps = InertiaProps<{
   }[]
   library: LibraryClass[]
   nextCode: string
+  warnings: { placementId: number; code: string; className: string }[]
 }>
 
 function plural(count: number, one: string, many: string) {
@@ -100,7 +107,9 @@ export default function CurriculumStagePage({
   placements,
   library,
   nextCode,
+  warnings,
 }: PageProps) {
+  const warned = new Set(warnings.map((warning) => warning.placementId))
   const [deleting, setDeleting] = useState(false)
   const [adding, setAdding] = useState(false)
 
@@ -157,6 +166,17 @@ export default function CurriculumStagePage({
                       </Text>{' '}
                       {entry.name}
                     </Text>
+                    {warned.has(entry.id) && (
+                      <Badge
+                        data-testid="placement-warning"
+                        color="yellow"
+                        variant="light"
+                        leftSection={<IconAlertTriangle size={12} />}
+                        mt={4}
+                      >
+                        Needs attention
+                      </Badge>
+                    )}
                     {entry.mainObjective && (
                       <Text size="sm" c="dimmed">
                         {entry.mainObjective}

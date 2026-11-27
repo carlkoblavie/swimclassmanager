@@ -42,3 +42,7 @@ export const curriculumClassGoalValidator = vine.create({
 export const storeCurriculumClassSkillValidator = vine.create({
   skillBankSkillId: vine.number().positive(),
 })
+
+export const storeCurriculumClassPrerequisiteValidator = vine.create({
+  prerequisiteClassId: vine.number().positive(),
+})

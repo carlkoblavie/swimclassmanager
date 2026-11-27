@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
 import {
+  Anchor,
   Badge,
   Button,
   Card,
@@ -17,6 +18,7 @@ import {
   UnstyledButton,
 } from '@mantine/core'
 import {
+  IconAlertTriangle,
   IconChevronRight,
   IconClock,
   IconFlag,
@@ -36,6 +38,13 @@ import StatCard from '~/components/stat_card'
 type PageProps = InertiaProps<{
   tree: CurriculumTreeNode[]
   curriculum: { id: number; name: string; description: string | null; status: string }
+  warnings: {
+    placementId: number
+    code: string
+    className: string
+    prerequisiteName: string | null
+    reason: 'placed_later' | 'missing' | 'no_skills'
+  }[]
   stats: { stages: number; classes: number; lessons: number; totalMinutes: number }
 }>
 
@@ -70,7 +79,20 @@ function LadderEnd({ icon, title, text }: { icon: React.ReactNode; title: string
   )
 }
 
-export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
+function warningText(warning: PageProps['warnings'][number]) {
+  const who = `${warning.code} ${warning.className}`
+  if (warning.reason === 'no_skills') {
+    return `${who} has no skills yet`
+  }
+  if (warning.reason === 'missing') {
+    return `${who} needs ${warning.prerequisiteName} first, but it is not in this curriculum`
+  }
+  return `${who} needs ${warning.prerequisiteName} first`
+}
+
+export default function CurriculumShow({ tree, curriculum, warnings, stats }: PageProps) {
+  const warned = new Set(warnings.map((warning) => warning.placementId))
+  const published = curriculum.status === 'published'
   const stages = tree.find((node) => node.id === curriculum.id)?.stages ?? []
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -100,7 +122,27 @@ export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
               </Text>
             )}
           </div>
-          <Group gap="xs" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" align="flex-start">
+            <Form route="curricula.update" routeParams={{ id: curriculum.id }}>
+              {({ processing }) => (
+                <Stack gap={4} align="flex-end">
+                  <input type="hidden" name="name" value={curriculum.name} />
+                  <input type="hidden" name="status" value={published ? 'draft' : 'published'} />
+                  <Button
+                    type="submit"
+                    loading={processing}
+                    disabled={!published && warnings.length > 0}
+                  >
+                    {published ? 'Unpublish' : 'Publish'}
+                  </Button>
+                  {!published && warnings.length > 0 && (
+                    <Text size="xs" c="dimmed">
+                      {`Resolve ${plural(warnings.length, 'warning', 'warnings')} to publish.`}
+                    </Text>
+                  )}
+                </Stack>
+              )}
+            </Form>
             <Button
               variant="default"
               leftSection={<IconPencil size={16} />}
@@ -141,6 +183,29 @@ export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
             icon={<IconClock size={20} stroke={1.6} />}
           />
         </SimpleGrid>
+
+        {warnings.length > 0 && (
+          <Paper withBorder radius="md" p="lg" data-testid="warnings">
+            <Stack gap="xs">
+              <Group gap="xs">
+                <IconAlertTriangle size={18} color="var(--mantine-color-yellow-7)" />
+                <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 1 }}>
+                  {`Warnings · ${warnings.length}`}
+                </Text>
+              </Group>
+              {warnings.map((warning) => (
+                <Anchor
+                  key={`${warning.placementId}-${warning.reason}-${warning.prerequisiteName}`}
+                  component={Link}
+                  size="sm"
+                  href={urlFor('curriculum_placements.show', { id: warning.placementId })}
+                >
+                  {warningText(warning)}
+                </Anchor>
+              ))}
+            </Stack>
+          </Paper>
+        )}
 
         <Paper withBorder radius="md" p="lg">
           <Stack gap="md">
@@ -195,6 +260,13 @@ export default function CurriculumShow({ tree, curriculum, stats }: PageProps) {
                           </Text>{' '}
                           {entry.name}
                         </Text>
+                        {warned.has(entry.placementId) && (
+                          <IconAlertTriangle
+                            size={16}
+                            aria-label="Needs attention"
+                            color="var(--mantine-color-yellow-7)"
+                          />
+                        )}
                         <Text size="xs" c="dimmed">
                           {plural(entry.lessonCount, 'lesson', 'lessons')}
                         </Text>

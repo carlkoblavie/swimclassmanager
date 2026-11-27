@@ -108,12 +108,19 @@ export default class CurriculumPlacementsController {
     const curriculumClass = placement.curriculumClass
     await curriculumClass.load('goals')
     await curriculumClass.load('skills', (query) => query.orderBy('name'))
+    await curriculumClass.load('prerequisites', (query) => query.orderBy('name'))
     const bank = await skillBank.forOrganisation(organisationId)
     const coveredIds = new Set(curriculumClass.skills.map((skill) => skill.id))
     const tree = await outline.treeFor(organisationId)
     const ladder = (await outline.outline(placement.curriculumId)).stages.flatMap(
       (stage) => stage.placements
     )
+    const placementOf = new Map(ladder.map((entry) => [entry.classId, entry]))
+    const prerequisiteIds = new Set(curriculumClass.prerequisites.map((entry) => entry.id))
+    const candidates = await CurriculumClass.query()
+      .where('organisationId', organisationId)
+      .whereNot('id', curriculumClass.id)
+      .orderBy('name')
     const index = ladder.findIndex((entry) => entry.id === placement.id)
     const neighbour = (entry?: { id: number; code: string; name: string }) =>
       entry ? { placementId: entry.id, code: entry.code, name: entry.name } : null
@@ -138,6 +145,15 @@ export default class CurriculumPlacementsController {
       bank: bank
         .filter((skill) => !coveredIds.has(skill.id))
         .map((skill) => ({ id: skill.id, name: skill.name, family: skill.family })),
+      prerequisites: curriculumClass.prerequisites.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        placementId: placementOf.get(entry.id)?.id ?? null,
+        code: placementOf.get(entry.id)?.code ?? null,
+      })),
+      prerequisiteOptions: candidates
+        .filter((entry) => !prerequisiteIds.has(entry.id))
+        .map((entry) => ({ id: entry.id, name: entry.name })),
       previous: neighbour(ladder[index - 1]),
       next: neighbour(ladder[index + 1]),
       usedIn: await outline.usedIn(curriculumClass.id, organisationId),

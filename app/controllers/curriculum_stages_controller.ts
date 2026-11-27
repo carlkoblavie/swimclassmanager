@@ -6,6 +6,7 @@ import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
+import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
 import PositionService from '#services/position_service'
 import {
   storeCurriculumStageValidator,
@@ -46,7 +47,11 @@ export default class CurriculumStagesController {
   }
 
   @inject()
-  async show({ auth, params, inertia }: HttpContext, outline: CurriculumOutlineService) {
+  async show(
+    { auth, params, inertia }: HttpContext,
+    outline: CurriculumOutlineService,
+    prerequisites: CurriculumPrerequisiteService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const stage = await ownedStage(params.id, organisationId)
     const total = await CurriculumStage.query()
@@ -74,6 +79,7 @@ export default class CurriculumStagesController {
 
     return inertia.render('curriculum/stage', {
       tree,
+      warnings: await prerequisites.warningsFor(stage.curriculumId),
       placements: placements.map((placement) => ({
         id: placement.id,
         code: outline.codeFor(placement),

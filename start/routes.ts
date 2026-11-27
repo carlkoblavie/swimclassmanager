@@ -333,6 +333,22 @@ router
       .as('curriculum_class_skills.destroy')
       .where('classId', router.matchers.number())
       .where('id', router.matchers.number())
+
+    router
+      .post('curriculum-classes/:classId/prerequisites', [
+        controllers.CurriculumClassPrerequisites,
+        'store',
+      ])
+      .as('curriculum_class_prerequisites.store')
+      .where('classId', router.matchers.number())
+    router
+      .delete('curriculum-classes/:classId/prerequisites/:id', [
+        controllers.CurriculumClassPrerequisites,
+        'destroy',
+      ])
+      .as('curriculum_class_prerequisites.destroy')
+      .where('classId', router.matchers.number())
+      .where('id', router.matchers.number())
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

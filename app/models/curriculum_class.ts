@@ -30,6 +30,14 @@ export default class CurriculumClass extends CurriculumClassSchema {
   })
   declare skills: ManyToMany<typeof SkillBankSkill>
 
+  @manyToMany(() => CurriculumClass, {
+    pivotTable: 'curriculum_class_prerequisites',
+    pivotForeignKey: 'curriculum_class_id',
+    pivotRelatedForeignKey: 'prerequisite_class_id',
+    pivotTimestamps: true,
+  })
+  declare prerequisites: ManyToMany<typeof CurriculumClass>
+
   /** Library names are unique per organisation, ignoring case. `name` must already be trimmed. */
   static async nameTaken(
     organisationId: number,

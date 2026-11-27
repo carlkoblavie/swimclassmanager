@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import Curriculum from '#models/curriculum'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
+import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
 import { storeCurriculumValidator, updateCurriculumValidator } from '#validators/curriculum'
 
 const DUPLICATE_MESSAGE = 'A curriculum with this name already exists.'
@@ -46,7 +47,11 @@ export default class CurriculaController {
   }
 
   @inject()
-  async show({ auth, params, inertia }: HttpContext, outline: CurriculumOutlineService) {
+  async show(
+    { auth, params, inertia }: HttpContext,
+    outline: CurriculumOutlineService,
+    prerequisites: CurriculumPrerequisiteService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const curriculum = await Curriculum.query()
       .where('id', params.id)
@@ -67,6 +72,7 @@ export default class CurriculaController {
         description: curriculum.description,
         status: curriculum.status,
       },
+      warnings: await prerequisites.warningsFor(curriculum.id),
       stats: {
         stages: node?.stageCount ?? 0,
         classes: node?.classCount ?? 0,
@@ -76,7 +82,11 @@ export default class CurriculaController {
     })
   }
 
-  async update({ auth, params, request, response, session }: HttpContext) {
+  @inject()
+  async update(
+    { auth, params, request, response, session }: HttpContext,
+    prerequisites: CurriculumPrerequisiteService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateCurriculumValidator)
     const curriculum = await Curriculum.query()
@@ -87,6 +97,14 @@ export default class CurriculaController {
     if (await nameTaken(organisationId, payload.name, curriculum.id)) {
       session.flash('error', DUPLICATE_MESSAGE)
       return response.redirect().back()
+    }
+
+    if (payload.status === 'published' && curriculum.status !== 'published') {
+      const warnings = await prerequisites.warningsFor(curriculum.id)
+      if (warnings.length > 0) {
+        session.flash('error', 'Resolve the warnings before publishing this curriculum.')
+        return response.redirect().back()
+      }
     }
 
     curriculum.name = payload.name
