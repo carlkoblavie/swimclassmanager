@@ -56,4 +56,11 @@ test.group('Program organisation', (group) => {
       [inA.id]
     )
   })
+
+  test('a program cannot be saved without an organisation', async ({ assert }) => {
+    await assert.rejects(
+      () => Program.create({ name: 'Orphan', code: 'ZZP000009', description: 'x' }),
+      'A program must belong to an organisation'
+    )
+  })
 })

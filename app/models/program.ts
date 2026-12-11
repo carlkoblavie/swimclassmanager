@@ -1,4 +1,4 @@
-import { beforeCreate, belongsTo, hasMany, scope } from '@adonisjs/lucid/orm'
+import { beforeCreate, beforeSave, belongsTo, hasMany, scope } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import { DateTime } from 'luxon'
 import { randomUUID } from 'node:crypto'
@@ -16,6 +16,14 @@ export default class Program extends ProgramSchema {
 
   @belongsTo(() => Organisation)
   declare organisation: BelongsTo<typeof Organisation>
+
+  /** The column is nullable in SQLite, so presence is enforced here. */
+  @beforeSave()
+  static requireOrganisation(program: Program) {
+    if (program.organisationId === null || program.organisationId === undefined) {
+      throw new Error('A program must belong to an organisation')
+    }
+  }
 
   @hasMany(() => Level)
   declare levels: HasMany<typeof Level>

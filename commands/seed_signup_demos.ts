@@ -50,7 +50,7 @@ export default class SeedSignupDemos extends BaseCommand {
       return
     }
 
-    const level = await this.ensureLevel()
+    const level = await this.ensureLevel(school)
     const swimYear = await this.ensureCurrentSwimYear(school)
     const term = await this.ensureTerm(swimYear)
 
@@ -110,7 +110,7 @@ export default class SeedSignupDemos extends BaseCommand {
     return School.query().orderBy('id').first()
   }
 
-  private async ensureLevel(): Promise<Level> {
+  private async ensureLevel(school: School): Promise<Level> {
     const existing = await Level.query().orderBy('id').first()
     if (existing) {
       return existing
@@ -119,6 +119,7 @@ export default class SeedSignupDemos extends BaseCommand {
     const program = await Program.create({
       name: 'Demo Learn To Swim',
       code: 'DEMO01',
+      organisationId: school.organisationId,
       description: 'Demo programme for local sign-up testing.',
       activatedAt: DateTime.now(),
     })
