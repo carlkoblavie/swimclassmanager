@@ -23,8 +23,13 @@ test.group('Program activation', (group) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.PARENT)
-    await ProgramFactory.merge({ name: 'Live Program' }).create()
-    await ProgramFactory.apply('draft').merge({ name: 'Hidden Draft Program' }).create()
+    await ProgramFactory.merge({
+      name: 'Live Program',
+      organisationId: school.organisationId,
+    }).create()
+    await ProgramFactory.apply('draft')
+      .merge({ name: 'Hidden Draft Program', organisationId: school.organisationId })
+      .create()
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index'))
@@ -32,16 +37,17 @@ test.group('Program activation', (group) => {
     await page.assertNotExists('text=Hidden Draft Program')
   })
 
-  test('managers see draft programs marked as drafts', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
+  test('managers see draft programs marked as drafts', async ({ visit, route, browserContext }) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    await ProgramFactory.merge({ name: 'Live Program' }).create()
-    await ProgramFactory.apply('draft').merge({ name: 'Splash Sandbox' }).create()
+    await ProgramFactory.merge({
+      name: 'Live Program',
+      organisationId: school.organisationId,
+    }).create()
+    await ProgramFactory.apply('draft')
+      .merge({ name: 'Splash Sandbox', organisationId: school.organisationId })
+      .create()
     await browserContext.loginAs(manager)
 
     const page = await visit(route('programs.index'))
@@ -55,7 +61,9 @@ test.group('Program activation', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.apply('draft').merge({ name: 'Splash Sandbox' }).create()
+    const program = await ProgramFactory.apply('draft')
+      .merge({ name: 'Splash Sandbox', organisationId: school.organisationId })
+      .create()
     await browserContext.loginAs(manager)
 
     const page = await visit(route('programs.index'))
@@ -69,16 +77,12 @@ test.group('Program activation', (group) => {
     assert.isTrue(fresh.isActive)
   })
 
-  test('draft program levels offer no class creation', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
+  test('draft program levels offer no class creation', async ({ visit, route, browserContext }) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     const draftProgram = await ProgramFactory.apply('draft')
-      .merge({ name: 'Splash Sandbox' })
+      .merge({ name: 'Splash Sandbox', organisationId: school.organisationId })
       .create()
     await Level.create({
       code: 'P90L902',

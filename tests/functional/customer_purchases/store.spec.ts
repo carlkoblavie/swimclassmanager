@@ -69,7 +69,10 @@ async function publishedSchool() {
 
 async function seedPurchasableContext() {
   const { school } = await publishedSchool()
-  const { level } = await seedCurriculum({ level: 'Swim without Stress' })
+  const { level } = await seedCurriculum({
+    level: 'Swim without Stress',
+    organisationId: school.organisationId,
+  })
   const swimYear = await SwimYear.create({
     schoolId: school.id,
     name: '2026',
@@ -122,6 +125,26 @@ test.group('Customer purchases API', (group) => {
     return truncate
   })
 
+  test('a purchase refuses a level from another organisation', async ({
+    client,
+    assert,
+    cleanup,
+  }) => {
+    app.container.swap(PaystackClient, () => new FakePaystackClient())
+    cleanup(() => app.container.restore(PaystackClient))
+    await seedPurchasableContext()
+    const { level: foreignLevel } = await seedCurriculum({ program: 'Other Program' })
+
+    const response = await client
+      .post('/api/register/seaside-swim/seaside-main/purchases')
+      .json(checkoutPayload(foreignLevel.publicId!))
+
+    response.assertStatus(400)
+    assert.include(response.text(), 'One or more selected levels are not available.')
+    const purchases = await Purchase.query().count('* as total').first()
+    assert.equal(purchases?.$extras.total, 0)
+  })
+
   test('initializes a Paystack checkout from public level ids', async (ctx) => {
     const fakePaystack = new FakePaystackClient()
     app.container.swap(PaystackClient, () => fakePaystack)
@@ -163,14 +186,16 @@ test.group('Customer purchases API', (group) => {
 
   test('captures a tryout inquiry without learner details or checkout', async (ctx) => {
     const { school } = await publishedSchool()
-    const response = await ctx.client.post('/api/register/seaside-swim/seaside-main/purchases').json({
-      intent: 'tryout',
-      contactName: 'Ama Mensah',
-      contactEmail: 'ama@example.com',
-      contactPhone: '0555000111',
-      whatsapp: '0555000111',
-      message: 'Tryout request for African Sharks Swim Team.',
-    })
+    const response = await ctx.client
+      .post('/api/register/seaside-swim/seaside-main/purchases')
+      .json({
+        intent: 'tryout',
+        contactName: 'Ama Mensah',
+        contactEmail: 'ama@example.com',
+        contactPhone: '0555000111',
+        whatsapp: '0555000111',
+        message: 'Tryout request for African Sharks Swim Team.',
+      })
 
     response.assertStatus(201)
     response.assertBodyContains({ status: 'received' })
@@ -179,7 +204,13 @@ test.group('Customer purchases API', (group) => {
     ctx.assert.equal(signup.schoolId, school.id)
     ctx.assert.equal(signup.contactName, 'Ama Mensah')
     ctx.assert.equal(signup.message, 'Tryout request for African Sharks Swim Team.')
-    ctx.assert.equal(await Purchase.query().count('* as total').first().then((row) => Number(row!.$extras.total)), 0)
+    ctx.assert.equal(
+      await Purchase.query()
+        .count('* as total')
+        .first()
+        .then((row) => Number(row!.$extras.total)),
+      0
+    )
   })
 
   test('captures a registration submission without checkout', async (ctx) => {
@@ -199,8 +230,20 @@ test.group('Customer purchases API', (group) => {
     ctx.assert.equal(signup.contactName, 'Ama Mensah')
     ctx.assert.lengthOf(signup.learners, 1)
     ctx.assert.equal(signup.learners[0].firstName, 'Kofi')
-    ctx.assert.equal(await Purchase.query().count('* as total').first().then((row) => Number(row!.$extras.total)), 0)
-    ctx.assert.equal(await PaymentTransaction.query().count('* as total').first().then((row) => Number(row!.$extras.total)), 0)
+    ctx.assert.equal(
+      await Purchase.query()
+        .count('* as total')
+        .first()
+        .then((row) => Number(row!.$extras.total)),
+      0
+    )
+    ctx.assert.equal(
+      await PaymentTransaction.query()
+        .count('* as total')
+        .first()
+        .then((row) => Number(row!.$extras.total)),
+      0
+    )
   })
 
   test('verifies a successful Paystack transaction and activates enrollments', async (ctx) => {

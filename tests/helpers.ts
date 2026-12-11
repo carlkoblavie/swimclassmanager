@@ -85,9 +85,11 @@ export async function seedCurriculum(
     stage?: string
     skill?: string
     activity?: string
+    organisationId?: number
   } = {}
 ) {
   const program = await ProgramFactory.merge({
+    ...(names.organisationId ? { organisationId: names.organisationId } : {}),
     name: names.program ?? 'Aquatic Program',
     code: 'SAGP01',
   }).create()
@@ -191,7 +193,7 @@ export async function seedBankSkill(
  */
 export async function sendPageRequest(
   page: Page,
-  method: 'POST' | 'PUT' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   body: Record<string, unknown> = {}
 ): Promise<number> {

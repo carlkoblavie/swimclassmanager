@@ -5,8 +5,14 @@ import { updateLevelSettingsValidator } from '#validators/level_setting'
 
 export default class LevelSettingsController {
   async update({ params, auth, request, response, session }: HttpContext) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
-    const level = await Level.findOrFail(params.id)
+    const user = auth.getUserOrFail()
+    const schoolId = user.activeSchoolId!
+    const level = await Level.query()
+      .where('id', params.id)
+      .whereHas('program', (programQuery) =>
+        programQuery.where('organisationId', user.activeOrganisationId!)
+      )
+      .firstOrFail()
     const { fee, available } = await request.validateUsing(updateLevelSettingsValidator)
 
     await SchoolLevelSetting.updateOrCreate(

@@ -29,7 +29,10 @@ test.group('Programs index', (group) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     const level = await Level.create({
       code: 'P90L903',
       programId: program.id,
@@ -74,7 +77,10 @@ test.group('Programs index', (group) => {
     const owner = await UserFactory.apply('completed').create()
     const schoolA = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
     const schoolB = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: schoolA.organisationId,
+    }).create()
     const level = await Level.create({
       code: 'P90L904',
       programId: program.id,
@@ -109,7 +115,10 @@ test.group('Programs index', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     const level = await Level.create({
       code: 'P90L905',
       programId: program.id,
@@ -158,6 +167,7 @@ test.group('Programs index', (group) => {
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     const program = await ProgramFactory.merge({
       name: 'Learn to Swim',
+      organisationId: school.organisationId,
       description: 'This is Learn to swim for kids',
     }).create()
     await browserContext.loginAs(manager)
@@ -193,7 +203,10 @@ test.group('Programs index', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     const level = await Level.create({
       code: 'P90L910',
       programId: program.id,
@@ -234,7 +247,10 @@ test.group('Programs index', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     const level = await Level.create({
       code: 'P90L907',
       programId: program.id,
@@ -320,7 +336,10 @@ test.group('Programs index', (group) => {
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     const { term } = await seedSwimYear(school)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     const sourceLevel = await Level.create({
       code: 'P90L908',
       programId: program.id,
@@ -424,7 +443,10 @@ test.group('Programs index', (group) => {
       const user = await UserFactory.apply('completed').create()
       const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
       await joinSchool(user, school, roleName)
-      const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+      const program = await ProgramFactory.merge({
+        name: 'Learn to Swim',
+        organisationId: school.organisationId,
+      }).create()
       const level = await Level.create({
         code: 'P90L906',
         programId: program.id,

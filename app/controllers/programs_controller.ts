@@ -98,6 +98,7 @@ export default class ProgramsController {
     const canViewClasses = access?.allows('class.view') ?? false
 
     const programs = await Program.query()
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .if(!canManage, (query) => query.withScopes((scopes) => scopes.active()))
       .preload('levels', (levelsQuery) =>
         levelsQuery
@@ -212,6 +213,7 @@ export default class ProgramsController {
     // Draft programs stay hidden from members without program.manage.
     const program = await Program.query()
       .where('id', params.id)
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .if(!canManage, (query) => query.withScopes((scopes) => scopes.active()))
       .preload('levels', (levelsQuery) =>
         levelsQuery
@@ -299,6 +301,7 @@ export default class ProgramsController {
 
     const program = await Program.query()
       .where('id', params.id)
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .preload('levels', (levelsQuery) =>
         levelsQuery
           .preload('stages', (stagesQuery) =>
@@ -322,7 +325,10 @@ export default class ProgramsController {
     authoring: ProgramAuthoringService
   ) {
     const user = auth.getUserOrFail()
-    const program = await Program.findOrFail(params.id)
+    const program = await Program.query()
+      .where('id', params.id)
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
+      .firstOrFail()
 
     if (request.input('intent') === 'activate') {
       await program.activate()
@@ -344,10 +350,13 @@ export default class ProgramsController {
 
   @inject()
   async destroy(
-    { params, request, response, session }: HttpContext,
+    { auth, params, request, response, session }: HttpContext,
     authoring: ProgramAuthoringService
   ) {
-    const program = await Program.findOrFail(params.id)
+    const program = await Program.query()
+      .where('id', params.id)
+      .withScopes((scopes) => scopes.forOrganisation(auth.getUserOrFail().activeOrganisationId!))
+      .firstOrFail()
 
     // Destructive: deletes the program's levels, stages, classes, and
     // lessons. The client must echo the program name to confirm.

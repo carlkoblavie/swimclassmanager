@@ -63,6 +63,7 @@ export default class CustomerCatalogService {
 
   private baseProgramQuery(school: School) {
     return Program.query()
+      .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
       .withScopes((scopes) => scopes.active())
       .preload('levels', (levelsQuery) =>
         levelsQuery

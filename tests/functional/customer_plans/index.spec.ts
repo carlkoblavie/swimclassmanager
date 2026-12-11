@@ -26,7 +26,7 @@ test.group('Customer plans API', (group) => {
     assert,
   }) => {
     const { school } = await publishedSchool()
-    const { program, level } = await seedCurriculum()
+    const { program, level } = await seedCurriculum({ organisationId: school.organisationId })
 
     const swimYear = await SwimYear.create({
       schoolId: school.id,
@@ -68,7 +68,7 @@ test.group('Customer plans API', (group) => {
 
   test('a level marked unavailable for the school is excluded', async ({ client, assert }) => {
     const { school } = await publishedSchool()
-    const { level } = await seedCurriculum()
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
     await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, available: false })
 
     const response = await client.get('/api/register/seaside-swim/seaside-main/plans')
@@ -78,8 +78,8 @@ test.group('Customer plans API', (group) => {
   })
 
   test('a single program is fetched by its public id', async ({ client, assert }) => {
-    await publishedSchool()
-    const { program, level } = await seedCurriculum()
+    const { school } = await publishedSchool()
+    const { program, level } = await seedCurriculum({ organisationId: school.organisationId })
 
     const response = await client.get(
       `/api/register/seaside-swim/seaside-main/programs/${program.publicId}/levels`
@@ -94,5 +94,17 @@ test.group('Customer plans API', (group) => {
   test('an unknown school returns 404', async ({ client }) => {
     const response = await client.get('/api/register/nope/nope/plans')
     response.assertStatus(404)
+  })
+
+  test("a school only lists its own organisation's programs", async ({ client, assert }) => {
+    const { school } = await publishedSchool()
+    await seedCurriculum({ program: 'Own Program', organisationId: school.organisationId })
+    await seedCurriculum({ program: 'Other Program' })
+
+    const response = await client.get('/api/register/seaside-swim/seaside-main/plans')
+
+    response.assertStatus(200)
+    const names = response.body().programs.map((program: { name: string }) => program.name)
+    assert.deepEqual(names, ['Own Program'])
   })
 })

@@ -25,7 +25,9 @@ test.group('Swimming classes show', (group) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.PARENT)
-    const { level, stage, skill, activity } = await seedCurriculum()
+    const { level, stage, skill, activity } = await seedCurriculum({
+      organisationId: school.organisationId,
+    })
     const bankSkill = await seedBankSkill(school.organisationId, skill)
     const swimmingClass = await SwimmingClassFactory.merge({
       schoolId: school.id,

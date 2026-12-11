@@ -30,7 +30,7 @@ test.group('Sign-ups index', (group) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
-    const { level } = await seedCurriculum()
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
     const { swimYear, term } = await seedSwimYear(school)
     const signup = await Signup.create({
       schoolId: school.id,

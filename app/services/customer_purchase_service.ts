@@ -488,6 +488,9 @@ export default class CustomerPurchaseService {
   private async loadLevels(school: School, publicIds: string[]): Promise<Map<string, Level>> {
     const levels = await Level.query()
       .whereIn('publicId', [...new Set(publicIds)])
+      .whereHas('program', (programQuery) =>
+        programQuery.where('organisationId', school.organisationId)
+      )
       .preload('program')
       .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
 

@@ -34,7 +34,10 @@ test.group('Programs destroy', (group) => {
     db,
   }) => {
     const { user, school } = await manager()
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     const level = await Level.create({
       code: 'P90L901',
       programId: program.id,
@@ -70,7 +73,9 @@ test.group('Programs destroy', (group) => {
     db,
   }) => {
     const { user, school } = await manager()
-    const { program, level, stage } = await seedCurriculum()
+    const { program, level, stage } = await seedCurriculum({
+      organisationId: school.organisationId,
+    })
     const swimmingClass = await SwimmingClassFactory.merge({
       schoolId: school.id,
       levelId: level.id,
@@ -102,8 +107,11 @@ test.group('Programs destroy', (group) => {
     browserContext,
     db,
   }) => {
-    const { user } = await manager()
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const { user, school } = await manager()
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: school.organisationId,
+    }).create()
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index'))

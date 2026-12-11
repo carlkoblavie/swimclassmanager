@@ -51,7 +51,7 @@ async function setupContext() {
   const manager = await UserFactory.apply('completed').create()
   const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
   await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-  const curriculum = await seedCurriculum()
+  const curriculum = await seedCurriculum({ organisationId: school.organisationId })
   const bankSkill = await SkillBankSkill.create({
     organisationId: school.organisationId,
     sourceType: 'legacy',
@@ -162,7 +162,9 @@ test.group('Class series authoring service', (group) => {
 
   test('draft program levels cannot be used for class creation', async ({ assert }) => {
     const { school, term, classInput } = await setupContext()
-    const draftProgram = await ProgramFactory.apply('draft').create()
+    const draftProgram = await ProgramFactory.apply('draft')
+      .merge({ organisationId: school.organisationId })
+      .create()
     const draftLevel = await LevelFactory.merge({ programId: draftProgram.id }).create()
     const draftStage = await LevelStage.create({
       code: 'L90ST905',

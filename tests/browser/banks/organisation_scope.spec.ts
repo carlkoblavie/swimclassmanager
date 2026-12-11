@@ -173,7 +173,9 @@ test.group('Curriculum banks organisation scope', (group) => {
     browserContext,
   }) => {
     const { userB, schoolB } = await seedOrganisationWithTwoSchools()
-    const { level, stage, skill, activity } = await seedCurriculum()
+    const { level, stage, skill, activity } = await seedCurriculum({
+      organisationId: schoolB.organisationId,
+    })
     const bankSkill = await seedBankSkill(schoolB.organisationId, skill)
     // A bank-only name, so the page can only show it by reading the bank skill.
     bankSkill.name = 'Sculling on the back'

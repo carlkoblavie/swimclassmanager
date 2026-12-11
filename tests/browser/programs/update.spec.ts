@@ -30,8 +30,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     await LevelFactory.merge({
       programId: program.id,
       name: 'Beginners',
@@ -57,9 +61,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    const user = await manager()
-    await browserContext.loginAs(user)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
     const stage = await LevelStage.create({
       code: 'L90ST901',
@@ -70,7 +77,7 @@ test.group('Programs update', (group) => {
       description: null,
     })
     await SwimmingClassFactory.merge({
-      schoolId: user.activeSchoolId!,
+      schoolId: admin.activeSchoolId!,
       levelId: level.id,
       levelStageId: stage.id,
     }).create()
@@ -92,9 +99,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    const user = await manager()
-    await browserContext.loginAs(user)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
     const stage = await LevelStage.create({
       code: 'L90ST902',
@@ -105,7 +115,7 @@ test.group('Programs update', (group) => {
       description: null,
     })
     await SwimmingClassFactory.merge({
-      schoolId: user.activeSchoolId!,
+      schoolId: admin.activeSchoolId!,
       levelId: level.id,
       levelStageId: stage.id,
     }).create()
@@ -119,8 +129,12 @@ test.group('Programs update', (group) => {
   })
 
   test('replaces a level stage when editing', async ({ visit, route, browserContext, db }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
     await LevelStage.create({
       code: 'L90ST903',
@@ -162,9 +176,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    const user = await manager()
-    await browserContext.loginAs(user)
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
     const stage = await LevelStage.create({
       code: 'L90ST904',
@@ -187,7 +204,7 @@ test.group('Programs update', (group) => {
     await page.assertPath(route('programs.index'))
     await db.assertMissing('level_stage_skills', { id: skill.id })
     await db.assertHas('skill_bank_skills', {
-      organisation_id: user.activeOrganisationId!,
+      organisation_id: admin.activeOrganisationId!,
       source_type: 'legacy',
       source_key: `level_stage_skill:${skill.id}`,
       name: 'Legacy tread water',
@@ -197,8 +214,12 @@ test.group('Programs update', (group) => {
   })
 
   test('adds a level to a program', async ({ visit, route, browserContext, db }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
 
     const page = await visit(route('programs.edit', { id: program.id }))
@@ -227,8 +248,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
 
     const page = await visit(route('programs.show', { id: program.id }))
@@ -252,8 +277,12 @@ test.group('Programs update', (group) => {
   })
 
   test('removes a level from a program', async ({ visit, route, browserContext, db }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Intermediate' }).create()
 
@@ -272,8 +301,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
 
     const page = await visit(route('programs.edit', { id: program.id }))
@@ -290,8 +323,12 @@ test.group('Programs update', (group) => {
     browserContext,
     db,
   }) => {
-    await browserContext.loginAs(await manager())
-    const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
     await ProgramFactory.merge({
       name: 'Adult Lessons',

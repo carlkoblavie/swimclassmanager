@@ -34,7 +34,7 @@ test.group('Swimming classes store', (group) => {
     await teacher.save()
     const teacherMembership = await joinSchool(teacher, school, RoleName.TEACHER)
     await browserContext.loginAs(user)
-    await seedCurriculum()
+    await seedCurriculum({ organisationId: school.organisationId })
     await seedSwimYear(school)
 
     const page = await visit(route('programs.index'))
@@ -83,7 +83,7 @@ test.group('Swimming classes store', (group) => {
   test('a single day creates a single class', async ({ visit, route, browserContext, db }) => {
     const { user, school } = await manager()
     await browserContext.loginAs(user)
-    await seedCurriculum()
+    await seedCurriculum({ organisationId: school.organisationId })
     await seedSwimYear(school)
 
     const page = await visit(route('programs.index'))
@@ -112,7 +112,7 @@ test.group('Swimming classes store', (group) => {
   }) => {
     const { user, school } = await manager()
     await browserContext.loginAs(user)
-    await seedCurriculum()
+    await seedCurriculum({ organisationId: school.organisationId })
     await seedSwimYear(school)
 
     const page = await visit(route('programs.index'))

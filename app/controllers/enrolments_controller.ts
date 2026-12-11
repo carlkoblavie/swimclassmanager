@@ -82,6 +82,7 @@ export default class EnrolmentsController {
 
     // The school's curriculum catalog for the Program → Level → Stage picker.
     const programs = await Program.query()
+      .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
       .withScopes((scopes) => scopes.active())
       .preload('levels', (levelQuery) =>
         levelQuery

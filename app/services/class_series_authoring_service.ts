@@ -928,6 +928,9 @@ export default class ClassSeriesAuthoringService {
   ): Promise<Level> {
     const level = await Level.query({ client: trx })
       .where('id', levelId)
+      .whereHas('program', (programQuery) =>
+        programQuery.where('organisationId', school.organisationId)
+      )
       .preload('program')
       .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
       .preload('stages', (stagesQuery) =>

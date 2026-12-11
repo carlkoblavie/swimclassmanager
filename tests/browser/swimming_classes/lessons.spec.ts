@@ -15,7 +15,7 @@ async function setupClass() {
   const user = await UserFactory.apply('completed').create()
   const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
   await joinSchool(user, school, RoleName.ADMINISTRATOR)
-  const curriculum = await seedCurriculum()
+  const curriculum = await seedCurriculum({ organisationId: school.organisationId })
   const bankSkill = await seedBankSkill(school.organisationId, curriculum.skill)
   const swimmingClass = await SwimmingClassFactory.merge({
     schoolId: school.id,
@@ -150,7 +150,7 @@ test.group('Class lessons', (group) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
-    const { level, stage } = await seedCurriculum()
+    const { level, stage } = await seedCurriculum({ organisationId: school.organisationId })
     const swimmingClass = await SwimmingClassFactory.merge({
       schoolId: school.id,
       levelId: level.id,
@@ -381,7 +381,7 @@ test.group('Class lessons', (group) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.PARENT)
-    const { level, stage } = await seedCurriculum()
+    const { level, stage } = await seedCurriculum({ organisationId: school.organisationId })
     const swimmingClass = await SwimmingClassFactory.merge({
       schoolId: school.id,
       levelId: level.id,

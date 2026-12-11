@@ -25,6 +25,7 @@ test.group('Programs edit', (group) => {
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
     const program = await ProgramFactory.merge({
       name: 'Learn to Swim',
+      organisationId: school.organisationId,
       description: 'Flagship program.',
     }).create()
     await LevelFactory.merge({

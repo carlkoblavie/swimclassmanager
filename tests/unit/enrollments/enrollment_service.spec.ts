@@ -57,7 +57,7 @@ async function makeLearner(school: School): Promise<Learner> {
 
 async function context(overrides: { capacity?: number | null } = {}) {
   const school = await SchoolFactory.create()
-  const { program, level } = await seedCurriculum()
+  const { program, level } = await seedCurriculum({ organisationId: school.organisationId })
   if (overrides.capacity !== undefined) {
     level.capacity = overrides.capacity
     await level.save()
