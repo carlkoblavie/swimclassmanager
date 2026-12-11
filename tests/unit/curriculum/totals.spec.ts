@@ -90,16 +90,25 @@ test.group('Curriculum stat totals', (group) => {
 test.group('Curriculum side tree order', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
-  test('curricula are in natural, case-insensitive name order', async ({ assert }) => {
+  test('curricula are in their chosen order, new ones last, not by name', async ({ assert }) => {
     const organisation = await OrganisationFactory.create()
-    for (const name of ['Stage 10', 'beginners', 'Stage 2', 'Adults']) {
+    const other = await OrganisationFactory.create()
+    for (const name of ['Watersmart', 'Elementary', 'Intermediate']) {
       await Curriculum.create({ organisationId: organisation.id, name })
     }
+    // Another organisation's curricula are numbered on their own.
+    const foreign = await Curriculum.create({ organisationId: other.id, name: 'Adults' })
+    assert.equal(foreign.position, 1)
 
-    const tree = await new CurriculumOutlineService().treeFor(organisation.id)
+    const outline = new CurriculumOutlineService()
+    let tree = await outline.treeFor(organisation.id)
     assert.deepEqual(
       tree.map((node) => node.name),
-      ['Adults', 'beginners', 'Stage 2', 'Stage 10']
+      ['Watersmart', 'Elementary', 'Intermediate']
     )
+
+    await Curriculum.query().where('name', 'Intermediate').update({ position: 0 })
+    tree = await outline.treeFor(organisation.id)
+    assert.equal(tree[0].name, 'Intermediate')
   })
 })

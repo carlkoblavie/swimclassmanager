@@ -51,6 +51,38 @@ function warningText(warning: PageProps['warnings'][number]) {
   return `${who} needs ${warning.prerequisiteName} first`
 }
 
+function MoveCurriculum({
+  id,
+  move,
+  disabled,
+}: {
+  id: number
+  move: 'earlier' | 'later'
+  disabled: boolean
+}) {
+  return (
+    <Form route="curricula.update" routeParams={{ id }}>
+      {({ processing }) => (
+        <>
+          <input type="hidden" name="move" value={move} />
+          <button
+            type="submit"
+            disabled={disabled || processing}
+            className={disabled ? undefined : classes.row}
+            style={{
+              ...textAction,
+              color: disabled ? '#b8c3d1' : ui.label,
+              cursor: disabled ? 'default' : 'pointer',
+            }}
+          >
+            {move === 'earlier' ? 'Move earlier' : 'Move later'}
+          </button>
+        </>
+      )}
+    </Form>
+  )
+}
+
 export default function CurriculumShow({ tree, curriculum, warnings, stats }: PageProps) {
   const warned = new Set(warnings.map((warning) => warning.placementId))
   const published = curriculum.status === 'published'
@@ -143,6 +175,12 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
             >
               Edit details
             </button>
+            <MoveCurriculum id={curriculum.id} move="earlier" disabled={curriculum.ordinal <= 1} />
+            <MoveCurriculum
+              id={curriculum.id}
+              move="later"
+              disabled={curriculum.ordinal >= tree.length}
+            />
             <button
               type="button"
               className={classes.danger}

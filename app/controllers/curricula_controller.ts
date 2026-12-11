@@ -1,8 +1,10 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import db from '@adonisjs/lucid/services/db'
 import Curriculum from '#models/curriculum'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
+import PositionService from '#services/position_service'
 import { storeCurriculumValidator, updateCurriculumValidator } from '#validators/curriculum'
 
 const DUPLICATE_MESSAGE = 'A curriculum with this name already exists.'
@@ -83,7 +85,8 @@ export default class CurriculaController {
   @inject()
   async update(
     { auth, params, request, response, session }: HttpContext,
-    prerequisites: CurriculumPrerequisiteService
+    prerequisites: CurriculumPrerequisiteService,
+    positions: PositionService
   ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateCurriculumValidator)
@@ -91,6 +94,23 @@ export default class CurriculaController {
       .where('id', params.id)
       .where('organisationId', organisationId)
       .firstOrFail()
+
+    if (payload.move) {
+      await db.transaction(async (trx) => {
+        await positions.move(
+          curriculum,
+          Curriculum.query().where('organisationId', organisationId),
+          payload.move!,
+          trx
+        )
+      })
+      session.flash('success', 'Curriculum moved.')
+      return response.redirect().back()
+    }
+
+    if (payload.name === undefined) {
+      return response.redirect().back()
+    }
 
     if (await nameTaken(organisationId, payload.name, curriculum.id)) {
       session.flash('error', DUPLICATE_MESSAGE)
@@ -118,14 +138,19 @@ export default class CurriculaController {
     return response.redirect().back()
   }
 
-  async destroy({ auth, params, response, session }: HttpContext) {
+  @inject()
+  async destroy({ auth, params, response, session }: HttpContext, positions: PositionService) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const curriculum = await Curriculum.query()
       .where('id', params.id)
       .where('organisationId', organisationId)
       .firstOrFail()
 
-    await curriculum.delete()
+    await db.transaction(async (trx) => {
+      curriculum.useTransaction(trx)
+      await curriculum.delete()
+      await positions.compact(Curriculum.query().where('organisationId', organisationId), trx)
+    })
 
     session.flash('success', 'Curriculum deleted.')
     return response.redirect().toRoute('curricula.index')

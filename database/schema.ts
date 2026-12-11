@@ -94,7 +94,7 @@ export class CurriculumClassPrerequisiteSchema extends BaseModel {
 }
 
 export class CurriculumSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'id', 'name', 'organisationId', 'status', 'updatedAt'] as const
+  static $columns = ['createdAt', 'description', 'id', 'name', 'organisationId', 'position', 'status', 'updatedAt'] as const
   $columns = CurriculumSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -106,6 +106,8 @@ export class CurriculumSchema extends BaseModel {
   declare name: string
   @column()
   declare organisationId: number
+  @column()
+  declare position: number
   @column()
   declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })

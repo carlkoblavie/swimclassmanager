@@ -5,7 +5,8 @@ export const storeCurriculumValidator = vine.create({
 })
 
 export const updateCurriculumValidator = vine.create({
-  name: vine.string().trim().minLength(1).maxLength(120),
+  name: vine.string().trim().minLength(1).maxLength(120).optional(),
+  move: vine.enum(['earlier', 'later'] as const).optional(),
   description: vine.string().trim().maxLength(2000).nullable().optional(),
   status: vine.enum(['draft', 'published'] as const).optional(),
 })

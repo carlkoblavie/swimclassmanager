@@ -1,6 +1,6 @@
 import Curriculum from '#models/curriculum'
 import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
-import CurriculumStage from '#models/curriculum_stage'
+import type CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import { byName } from '#services/natural_sort'
 
@@ -174,7 +174,7 @@ export default class CurriculumOutlineService {
         )
       )
 
-    curricula.sort((a, b) => byName(a.name, b.name) || a.id - b.id)
+    curricula.sort((a, b) => a.position - b.position || a.id - b.id)
 
     return curricula.map((curriculum) => {
       const stages = curriculum.stages.map((stage) => {

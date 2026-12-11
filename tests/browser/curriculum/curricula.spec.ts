@@ -21,7 +21,7 @@ test.group('Curricula', (group) => {
     return truncate
   })
 
-  test('administrators see Curriculum next to Programs', async ({
+  test('administrators see Curriculum first under Accounts', async ({
     assert,
     visit,
     route,
@@ -33,9 +33,10 @@ test.group('Curricula', (group) => {
     const page = await visit(route('home'))
     const labels = await page.locator('nav a, aside a, [data-mantine-nav] a').allInnerTexts()
     const trimmed = labels.map((label) => label.trim())
-    const programs = trimmed.indexOf('Programs')
-    assert.isAbove(programs, -1)
-    assert.equal(trimmed[programs + 1], 'Curriculum')
+    const activities = trimmed.indexOf('Activities')
+    assert.isAbove(activities, -1)
+    assert.equal(trimmed[activities + 1], 'Curriculum')
+    assert.equal(trimmed[activities + 2], 'Members')
   })
 
   test('teachers do not see Curriculum', async ({ assert, visit, route, browserContext }) => {
@@ -170,5 +171,52 @@ test.group('Curricula', (group) => {
 
     await curriculum.refresh()
     assert.equal(curriculum.name, 'Learn to Swim')
+  })
+
+  test('curricula keep the order they were made in and can be moved', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    await browserContext.loginAs(user)
+
+    // Made in teaching order, which is not A–Z.
+    const page = await visit(route('curricula.index'))
+    for (const name of ['Watersmart', 'Elementary']) {
+      await page.getByRole('button', { name: 'New' }).first().click()
+      await page.getByLabel('Curriculum name').fill(name)
+      await page.getByRole('button', { name: 'Create curriculum' }).click()
+      await page.assertVisible(page.getByRole('heading', { name }))
+    }
+    const [watersmart, elementary] = await Curriculum.query()
+      .where('organisationId', school.organisationId)
+      .orderBy('id')
+    assert.deepEqual([watersmart.position, elementary.position], [1, 2])
+
+    // The first curriculum is the one opened from the menu.
+    await page.goto(route('curricula.index'))
+    await page.assertVisible(page.getByRole('heading', { name: 'Watersmart' }))
+    await page.assertVisible('text=Curriculum 1')
+    await page.assertDisabled(page.getByRole('button', { name: 'Move earlier' }))
+
+    await page.goto(route('curricula.show', { id: elementary.id }))
+    await page.assertVisible('text=Curriculum 2')
+    await page.assertDisabled(page.getByRole('button', { name: 'Move later' }))
+    await page.getByRole('button', { name: 'Move earlier' }).click()
+    await page.assertVisible('text=Curriculum 1')
+
+    await watersmart.refresh()
+    await elementary.refresh()
+    assert.deepEqual([elementary.position, watersmart.position], [1, 2])
+
+    // Deleting closes the gap.
+    await page.goto(route('curricula.show', { id: elementary.id }))
+    await page.getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'Delete curriculum' }).click()
+    await page.assertVisible(page.getByRole('heading', { name: 'Watersmart' }))
+    await watersmart.refresh()
+    assert.equal(watersmart.position, 1)
   })
 })
