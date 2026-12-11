@@ -104,6 +104,30 @@ test.group('Level curriculum', (group) => {
     assert.isNull(unlinked.stageCount)
   })
 
+  test('a linked level still shows its own stages and classes', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, curriculum, level } = await setup()
+    await LevelStage.create({
+      levelId: level.id,
+      code: 'L01ST01',
+      name: 'Starter',
+      position: 1,
+      classesCount: 4,
+      description: null,
+    })
+    await level.merge({ curriculumId: curriculum.id, stageCount: 1 }).save()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('levels.show', { id: level.id }))
+    await page.assertTextContains('body', '1. Starter')
+    await page.assertVisible(page.getByRole('button', { name: 'Add class' }))
+    assert.isAbove(await page.getByText('Starter').count(), 1)
+  })
+
   test('a refused link shows the reason and changes nothing', async ({
     visit,
     route,
