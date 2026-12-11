@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { LevelFactory } from '#database/factories/level_factory'
 import { OrganisationFactory } from '#database/factories/organisation_factory'
@@ -59,6 +60,10 @@ test.group('LevelCurriculumLinker', (group) => {
 
   test('a dry run reports what it would link and writes nothing', async ({ assert }) => {
     const { org, full } = await setup()
+    const before = await Level.findOrFail(full.id)
+    await db.from('levels').where('id', full.id).update({ updated_at: '2020-01-01 00:00:00' })
+    const stamped = await Level.findOrFail(full.id)
+    before.updatedAt = stamped.updatedAt
 
     const report = await linker.run(org.id, { dryRun: true })
 
@@ -68,6 +73,7 @@ test.group('LevelCurriculumLinker', (group) => {
     ])
     const fresh = await Level.findOrFail(full.id)
     assert.isNull(fresh.curriculumId)
+    assert.equal(fresh.updatedAt?.toMillis(), before.updatedAt?.toMillis())
     assert.lengthOf(await Level.query().whereNotNull('curriculumId'), 0)
   })
 
@@ -146,5 +152,42 @@ test.group('LevelCurriculumLinker', (group) => {
     const report = await linker.run(org.id, { dryRun: true })
 
     assert.deepEqual(report.linked, ['Watersmart - Gaia Quarter → Watersmart, stage 1'])
+  })
+
+  test('re-links a Level linked to another curriculum or stage count, as linked', async ({
+    assert,
+  }) => {
+    const { org, watersmart, full, half } = await setup()
+    const other = await makeCurriculum(org.id, 'Other')
+    await Level.query().where('id', full.id).update({ curriculumId: other.id, stageCount: 4 })
+    await Level.query().where('id', half.id).update({ curriculumId: watersmart.id, stageCount: 1 })
+
+    const report = await linker.run(org.id, { dryRun: false })
+
+    assert.deepEqual(report.linked, [
+      'Watersmart - Gaia Full → Watersmart, stages 1–4',
+      'Watersmart - Gaia Half → Watersmart, stages 1–2',
+    ])
+    assert.deepEqual(report.alreadyLinked, [])
+    const relinked = await Level.findOrFail(full.id)
+    assert.equal(relinked.curriculumId, watersmart.id)
+    const rehalf = await Level.findOrFail(half.id)
+    assert.equal(rehalf.stageCount, 2)
+  })
+
+  test('a skip and a link in one real run both behave', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const watersmart = await makeCurriculum(org.id, 'Watersmart')
+    const bad = await makeLevel(org.id, 'Watersmart - Gaia Half', ['Other', 'Stages'])
+    const good = await makeLevel(org.id, 'Watersmart - Gaia Quarter', STAGES.slice(0, 1))
+
+    const report = await linker.run(org.id, { dryRun: false })
+
+    assert.deepEqual(report.linked, ['Watersmart - Gaia Quarter → Watersmart, stage 1'])
+    assert.lengthOf(report.skipped, 1)
+    const linked = await Level.findOrFail(good.id)
+    assert.equal(linked.curriculumId, watersmart.id)
+    const skipped = await Level.findOrFail(bad.id)
+    assert.isNull(skipped.curriculumId)
   })
 })

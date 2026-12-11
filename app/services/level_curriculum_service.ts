@@ -1,3 +1,4 @@
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Curriculum from '#models/curriculum'
 import Level from '#models/level'
 import LevelCurriculumException from '#exceptions/level_curriculum_exception'
@@ -7,7 +8,15 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 export default class LevelCurriculumService {
   /** Link a Level to the first `stageCount` stages of a curriculum; `null` unlinks. */
-  async link(level: Level, curriculumId: number | null, stageCount: number | null) {
+  async link(
+    level: Level,
+    curriculumId: number | null,
+    stageCount: number | null,
+    trx?: TransactionClientContract
+  ) {
+    if (trx) {
+      level.useTransaction(trx)
+    }
     if (curriculumId === null) {
       level.curriculumId = null
       level.stageCount = null
@@ -18,7 +27,7 @@ export default class LevelCurriculumService {
     await level.load('program')
     await level.load('stages', (query) => query.orderBy('position'))
 
-    const curriculum = await Curriculum.query()
+    const curriculum = await Curriculum.query(trx ? { client: trx } : undefined)
       .where('id', curriculumId)
       .where('organisationId', level.program.organisationId)
       .preload('stages')

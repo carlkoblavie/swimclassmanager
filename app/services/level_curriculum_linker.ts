@@ -1,3 +1,5 @@
+import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Curriculum from '#models/curriculum'
 import Level from '#models/level'
 import LevelCurriculumException from '#exceptions/level_curriculum_exception'
@@ -15,10 +17,30 @@ export type LinkReport = {
 export default class LevelCurriculumLinker {
   constructor(protected levelCurricula = new LevelCurriculumService()) {}
 
+  /** One transaction for the whole pass: a dry run rolls it back, a real run commits it. */
   async run(organisationId: number, options: { dryRun: boolean }): Promise<LinkReport> {
     const report: LinkReport = { linked: [], alreadyLinked: [], skipped: [] }
-    const curricula = await Curriculum.query().where('organisationId', organisationId)
-    const levels = await Level.query()
+    const trx = await db.transaction()
+    try {
+      await this.pass(organisationId, trx, report)
+      if (options.dryRun) {
+        await trx.rollback()
+      } else {
+        await trx.commit()
+      }
+    } catch (error) {
+      await trx.rollback()
+      throw error
+    }
+    return report
+  }
+
+  private async pass(organisationId: number, trx: TransactionClientContract, report: LinkReport) {
+    const curricula = await Curriculum.query({ client: trx }).where(
+      'organisationId',
+      organisationId
+    )
+    const levels = await Level.query({ client: trx })
       .withScopes((scopes) => scopes.forOrganisation(organisationId))
       .preload('stages')
     levels.sort((a, b) => byName(a.name, b.name))
@@ -50,9 +72,8 @@ export default class LevelCurriculumLinker {
         continue
       }
 
-      const before = { curriculumId: level.curriculumId, stageCount: level.stageCount }
       try {
-        await this.levelCurricula.link(level, curriculum.id, stageCount)
+        await this.levelCurricula.link(level, curriculum.id, stageCount, trx)
       } catch (error) {
         if (error instanceof LevelCurriculumException) {
           skip(error.message)
@@ -61,14 +82,6 @@ export default class LevelCurriculumLinker {
         throw error
       }
       report.linked.push(entry)
-
-      if (options.dryRun) {
-        // The service validates by saving; put the Level back as it was.
-        level.curriculumId = before.curriculumId
-        level.stageCount = before.stageCount
-        await level.save()
-      }
     }
-    return report
   }
 }
