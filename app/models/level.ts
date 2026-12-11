@@ -3,6 +3,7 @@ import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import { randomUUID } from 'node:crypto'
 import { LevelSchema } from '#database/schema'
+import Curriculum from '#models/curriculum'
 import LevelStage from '#models/level_stage'
 import Program from '#models/program'
 import SchoolLevelSetting from '#models/school_level_setting'
@@ -18,6 +19,9 @@ export default class Level extends LevelSchema {
 
   @belongsTo(() => Program)
   declare program: BelongsTo<typeof Program>
+
+  @belongsTo(() => Curriculum)
+  declare curriculum: BelongsTo<typeof Curriculum>
 
   @hasMany(() => LevelStage)
   declare stages: HasMany<typeof LevelStage>

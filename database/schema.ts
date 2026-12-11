@@ -462,7 +462,7 @@ export class LevelStageSchema extends BaseModel {
 }
 
 export class LevelSchema extends BaseModel {
-  static $columns = ['ageGroup', 'audience', 'capacity', 'classesCount', 'code', 'createdAt', 'defaultFee', 'description', 'id', 'name', 'programId', 'publicId', 'updatedAt'] as const
+  static $columns = ['ageGroup', 'audience', 'capacity', 'classesCount', 'code', 'createdAt', 'curriculumId', 'defaultFee', 'description', 'id', 'name', 'programId', 'publicId', 'stageCount', 'updatedAt'] as const
   $columns = LevelSchema.$columns
   @column()
   declare ageGroup: string
@@ -477,6 +477,8 @@ export class LevelSchema extends BaseModel {
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
+  declare curriculumId: number | null
+  @column()
   declare defaultFee: number
   @column()
   declare description: string
@@ -488,6 +490,8 @@ export class LevelSchema extends BaseModel {
   declare programId: number
   @column()
   declare publicId: string | null
+  @column()
+  declare stageCount: number | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
