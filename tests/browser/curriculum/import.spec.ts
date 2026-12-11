@@ -28,7 +28,7 @@ test.group('Curriculum import from a Program', (group) => {
     browserContext,
   }) => {
     const { user, school } = await member(RoleName.ADMINISTRATOR)
-    await seedProgramLevel()
+    await seedProgramLevel(undefined, school.organisationId)
     await browserContext.loginAs(user)
 
     const page = await visit(route('curricula.index'))

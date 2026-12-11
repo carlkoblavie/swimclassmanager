@@ -134,9 +134,10 @@ export async function seedProgramLevel(
   stages: { name: string; classesCount: number | null; skills: string[] }[] = [
     { name: 'Water entry', classesCount: 2, skills: ['Bubbles', 'Front float'] },
     { name: 'Floating', classesCount: null, skills: ['Star float'] },
-  ]
+  ],
+  organisationId?: number
 ) {
-  const { program, level, stage: first, skill, activity } = await seedCurriculum()
+  const { program, level, stage: first, skill, activity } = await seedCurriculum({ organisationId })
   // seedCurriculum's own stage, skill and drill are replaced by the stages asked for.
   await activity.delete()
   await skill.delete()

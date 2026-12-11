@@ -107,6 +107,7 @@ export default class EnrollmentService {
   protected async loadAvailableLevel(school: School, levelId: number): Promise<Level> {
     const level = await Level.query()
       .where('id', levelId)
+      .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
       .preload('program')
       .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
       .first()

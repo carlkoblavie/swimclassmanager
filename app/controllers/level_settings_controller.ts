@@ -9,9 +9,7 @@ export default class LevelSettingsController {
     const schoolId = user.activeSchoolId!
     const level = await Level.query()
       .where('id', params.id)
-      .whereHas('program', (programQuery) =>
-        programQuery.where('organisationId', user.activeOrganisationId!)
-      )
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .firstOrFail()
     const { fee, available } = await request.validateUsing(updateLevelSettingsValidator)
 

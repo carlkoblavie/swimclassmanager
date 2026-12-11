@@ -82,9 +82,10 @@ export type CurriculumImport = {
 export default class CurriculumImportService {
   constructor(protected skillBank: SkillBankService) {}
 
-  /** Every Program's Levels, as "Program · Level", by program and then level code. */
-  async levels(): Promise<ImportableLevel[]> {
+  /** The organisation's Program Levels, as "Program · Level", by program and then level code. */
+  async levels(organisationId: number): Promise<ImportableLevel[]> {
     const levels = await Level.query()
+      .withScopes((scopes) => scopes.forOrganisation(organisationId))
       .preload('program')
       .withCount('stages')
       .join('programs', 'programs.id', 'levels.program_id')
@@ -109,6 +110,7 @@ export default class CurriculumImportService {
   async importLevel(organisationId: number, levelId: number): Promise<CurriculumImport> {
     const level = await Level.query()
       .where('id', levelId)
+      .withScopes((scopes) => scopes.forOrganisation(organisationId))
       .preload('program')
       .preload('stages', (stages) =>
         stages

@@ -69,9 +69,7 @@ export default class LevelsController {
     // matching the programs list.
     const level = await Level.query()
       .where('id', params.id)
-      .whereHas('program', (programQuery) =>
-        programQuery.where('organisationId', user.activeOrganisationId!)
-      )
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .if(!canManage, (query) =>
         query.whereHas('program', (programQuery) => programQuery.whereNotNull('activatedAt'))
       )

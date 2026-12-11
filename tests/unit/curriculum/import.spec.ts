@@ -45,8 +45,7 @@ test.group('Curriculum import from a Program Level', (group) => {
     assert,
   }) => {
     const org = await OrganisationFactory.create()
-    const other = await OrganisationFactory.create()
-    const { level } = await seedProgramLevel()
+    const { level } = await seedProgramLevel(undefined, org.id)
     const before = await programRows()
 
     const { curriculum, skippedSkills } = await service().importLevel(org.id, level.id)
@@ -131,28 +130,6 @@ test.group('Curriculum import from a Program Level', (group) => {
     )
     assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 9)
 
-    // Another organisation gets its own bank skills and its own classes.
-    const { curriculum: foreign } = await service().importLevel(other.id, level.id)
-    assert.equal(foreign.name, 'Aquatic therapy')
-    const foreignStages = await stagesOf(foreign)
-    const bubbles = stages[0].skills[0]
-    const foreignBubbles = foreignStages[0].skills[0]
-    assert.equal(foreignBubbles.name, 'Bubbles')
-    assert.notEqual(foreignBubbles.id, bubbles.id)
-    assert.equal(foreignBubbles.organisationId, other.id)
-    assert.isTrue(
-      foreignStages
-        .flatMap((stage) => stage.skills)
-        .every((skill) => skill.organisationId === null || skill.organisationId === other.id)
-    )
-    const foreignLibrary = await CurriculumClass.query().where('organisationId', other.id)
-    assert.deepEqual(foreignLibrary.map((entry) => entry.name).sort(), [
-      'Aquatic therapy · Floating · Class 1',
-      'Aquatic therapy · Water entry · Class 1',
-      'Aquatic therapy · Water entry · Class 2',
-    ])
-    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 9)
-
     // Programs, Levels, Stages and their skills are only read.
     assert.deepEqual(await programRows(), before)
   })
@@ -165,10 +142,13 @@ test.group('Curriculum import from a Program Level', (group) => {
       durationMinutes: 45,
     })
     // Two Level stages with one name, and a class count of 0 (taken as 1).
-    const { level } = await seedProgramLevel([
-      { name: 'Floating', classesCount: 1, skills: [] },
-      { name: 'Floating', classesCount: 0, skills: [] },
-    ])
+    const { level } = await seedProgramLevel(
+      [
+        { name: 'Floating', classesCount: 1, skills: [] },
+        { name: 'Floating', classesCount: 0, skills: [] },
+      ],
+      org.id
+    )
 
     const { curriculum } = await service().importLevel(org.id, level.id)
     const outline = await new CurriculumOutlineService().outline(curriculum.id)
@@ -184,7 +164,7 @@ test.group('Curriculum import from a Program Level', (group) => {
 
   test('hidden or archived bank skills are skipped, not made stage skills', async ({ assert }) => {
     const org = await OrganisationFactory.create()
-    const { level } = await seedProgramLevel()
+    const { level } = await seedProgramLevel(undefined, org.id)
     // The first import takes "Bubbles" into the bank; then it is archived.
     await service().importLevel(org.id, level.id)
     await SkillBankSkill.query()
@@ -239,11 +219,14 @@ test.group('Curriculum import from a Program Level', (group) => {
   }) => {
     const org = await OrganisationFactory.create()
     const school = await SchoolFactory.merge({ organisationId: org.id }).create()
-    const { level, stages } = await seedProgramLevel([
-      { name: 'Water entry', classesCount: 8, skills: ['Bubbles', 'Front float'] },
-      { name: 'Floating', classesCount: 8, skills: ['Star float'] },
-      { name: 'Diving', classesCount: 1, skills: [] },
-    ])
+    const { level, stages } = await seedProgramLevel(
+      [
+        { name: 'Water entry', classesCount: 8, skills: ['Bubbles', 'Front float'] },
+        { name: 'Floating', classesCount: 8, skills: ['Star float'] },
+        { name: 'Diving', classesCount: 1, skills: [] },
+      ],
+      org.id
+    )
     const [entry, floating] = stages
     const levelSkills = await LevelStageSkill.query().orderBy('id')
     const bank = []
@@ -377,5 +360,29 @@ test.group('Curriculum import from a Program Level', (group) => {
       'Water confidence WC01',
     ])
     assert.isFalse(classByName.has('Aquatic therapy — Saturday'))
+  })
+
+  test("another organisation's levels are neither listed nor importable", async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const other = await OrganisationFactory.create()
+    const own = await seedProgramLevel(undefined, org.id)
+    const foreign = await seedProgramLevel(undefined, other.id)
+    const before = await programRows()
+
+    const listed = await service().levels(org.id)
+    assert.deepEqual(
+      listed.map((entry) => entry.id),
+      [own.level.id]
+    )
+
+    let refusal: { code?: string } | undefined
+    try {
+      await service().importLevel(org.id, foreign.level.id)
+    } catch (error) {
+      refusal = error as { code?: string }
+    }
+    assert.equal(refusal?.code, 'E_ROW_NOT_FOUND')
+    assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 0)
+    assert.deepEqual(await programRows(), before)
   })
 })

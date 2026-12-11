@@ -28,7 +28,7 @@ export default class CurriculumImportsController {
 
     return inertia.render('curriculum/import', {
       tree: await outline.treeFor(organisationId),
-      levels: await imports.levels(),
+      levels: await imports.levels(organisationId),
     })
   }
 
