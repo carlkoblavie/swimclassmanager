@@ -259,6 +259,70 @@ test.group('Curriculum banks', (group) => {
     })
   })
 
+  test('activity categories are listed A–Z and can be filtered by name', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const now = DateTime.now().toSQL()
+    for (const [index, name] of [
+      'Breathing - Front Crawl',
+      'Breathing - Breaststroke',
+      'Stroking - Front Crawl',
+    ].entries()) {
+      await dbService.table('school_activity_categories').insert({
+        organisation_id: school.organisationId,
+        name,
+        purpose: 3,
+        position: index + 1,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      })
+    }
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('activity_bank.index'))
+    const categories = page.getByRole('navigation', { name: 'Activity categories' })
+    await page.assertVisible(categories.getByRole('button', { name: /Stroking - Front Crawl/ }))
+    // Listed A–Z, whatever order they were made in.
+    const listed = await categories.getByRole('button').allInnerTexts()
+    assert.deepEqual(
+      listed.map((text) => text.split('\n')[0].trim()),
+      [
+        'All activities',
+        'Breathing - Breaststroke',
+        'Breathing - Front Crawl',
+        'Stroking - Front Crawl',
+      ]
+    )
+
+    await page.getByRole('textbox', { name: 'Filter categories' }).fill('front crawl')
+    await page.assertVisible(categories.getByRole('button', { name: /Breathing - Front Crawl/ }))
+    await page.assertVisible(categories.getByRole('button', { name: /Stroking - Front Crawl/ }))
+    await page.assertNotExists(categories.getByRole('button', { name: /Breaststroke/ }))
+    // "All activities" stays, whatever the filter.
+    await page.assertVisible(categories.getByRole('button', { name: /All activities/ }))
+
+    await page.getByRole('textbox', { name: 'Filter categories' }).fill('butterfly')
+    await page.assertVisible(categories.getByText('No categories match'))
+
+    // The × clears it; Escape does too.
+    await page.getByRole('button', { name: 'Clear category filter' }).click()
+    await page.assertVisible(categories.getByRole('button', { name: /Breaststroke/ }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Clear category filter' }))
+
+    const filter = page.getByRole('textbox', { name: 'Filter categories' })
+    await filter.fill('front crawl')
+    await page.assertNotExists(categories.getByRole('button', { name: /Breaststroke/ }))
+    await filter.press('Escape')
+    await page.assertVisible(categories.getByRole('button', { name: /Breaststroke/ }))
+  })
+
   test('legacy stage skills appear in the skills bank as organisation skills', async ({
     visit,
     route,

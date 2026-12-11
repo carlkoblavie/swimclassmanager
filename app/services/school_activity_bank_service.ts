@@ -4,6 +4,7 @@ import type LevelStageSkill from '#models/level_stage_skill'
 import LevelStageActivity from '#models/level_stage_activity'
 import SchoolActivity from '#models/school_activity'
 import SchoolActivityCategory from '#models/school_activity_category'
+import { byName } from '#services/natural_sort'
 import { LessonActivityCategoryPurpose } from '#values/lesson_activity_category_purpose'
 import {
   LessonActivityLeader,
@@ -301,7 +302,7 @@ export default class SchoolActivityBankService {
       await this.ensureScopedCurriculumActivities(organisationId, scope)
     }
 
-    return SchoolActivityCategory.query()
+    const categories = await SchoolActivityCategory.query()
       .where('organisationId', organisationId)
       .where('isActive', true)
       .preload('activities', (activityQuery) => {
@@ -311,8 +312,8 @@ export default class SchoolActivityBankService {
         }
         activityQuery.orderBy('position').orderBy('name')
       })
-      .orderBy('position')
-      .orderBy('name')
+    // Categories are listed A–Z ("Stage 2" before "Stage 10"), case-insensitively.
+    return categories.sort((a, b) => byName(a.name, b.name) || a.id - b.id)
   }
 
   scopeFromClassSkills(

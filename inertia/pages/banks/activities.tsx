@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   Card,
+  CloseButton,
   Container,
   Divider,
   Group,
@@ -268,6 +269,7 @@ export default function ActivityBank({
 }: PageProps) {
   const [activeCategoryId, setActiveCategoryId] = useState<number | 'all'>('all')
   const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [formMode, setFormMode] = useState<ActivityFormMode>(null)
   const [managingCategories, setManagingCategories] = useState(false)
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null)
@@ -285,6 +287,10 @@ export default function ActivityBank({
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [formMode])
 
+  const normalizedCategoryFilter = categoryFilter.trim().toLowerCase()
+  const listedCategories = categories.filter((category) =>
+    category.name.toLowerCase().includes(normalizedCategoryFilter)
+  )
   const normalizedSearch = search.trim().toLowerCase()
   const filtered = allActivities.filter((activity) => {
     const matchesCategory =
@@ -389,7 +395,27 @@ export default function ActivityBank({
                 </Button>
               )}
             </Group>
-            <Stack gap={4}>
+            <TextInput
+              aria-label="Filter categories"
+              placeholder="Filter categories..."
+              size="xs"
+              leftSection={<IconSearch size={14} />}
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setCategoryFilter('')
+              }}
+              rightSection={
+                categoryFilter ? (
+                  <CloseButton
+                    size="sm"
+                    aria-label="Clear category filter"
+                    onClick={() => setCategoryFilter('')}
+                  />
+                ) : null
+              }
+            />
+            <Stack gap={4} component="nav" aria-label="Activity categories">
               <Button
                 variant={activeCategoryId === 'all' ? 'light' : 'subtle'}
                 color={activeCategoryId === 'all' ? 'blue' : 'gray'}
@@ -403,7 +429,12 @@ export default function ActivityBank({
               >
                 All activities
               </Button>
-              {categories.map((category) =>
+              {listedCategories.length === 0 && (
+                <Text c="dimmed" size="sm" px="xs" py={6}>
+                  No categories match
+                </Text>
+              )}
+              {listedCategories.map((category) =>
                 managingCategories ? (
                   editingCategoryId === category.id ? (
                     <Box
