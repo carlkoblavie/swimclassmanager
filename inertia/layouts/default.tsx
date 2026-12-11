@@ -102,7 +102,7 @@ const SHOW_SCHOOL_SWITCHER = false
 
 function SidebarSection({ label }: { label: string }) {
   return (
-    <Text size="xs" tt="uppercase" c="dimmed" fw={800} mt="md" mb={4} style={{ letterSpacing: 1 }}>
+    <Text size="xs" c="dimmed" fw={600} mt="md" mb={4} px="sm">
       {label}
     </Text>
   )
@@ -151,7 +151,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
         navbar={{ width: 260, breakpoint: 'sm', collapsed: { mobile: !opened } }}
         padding="lg"
       >
-        <AppShell.Header>
+        <AppShell.Header bg="gray.0" withBorder={false}>
           <Group h="100%" px="md" justify="space-between">
             <Group gap="sm">
               <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
@@ -161,10 +161,18 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
           </Group>
         </AppShell.Header>
 
-        <AppShell.Navbar p="md">
+        <AppShell.Navbar p="md" bg="gray.1" withBorder={false} className="app-navbar">
           <Stack h="100%" justify="space-between" gap="md">
             <Stack gap={4}>
-              <Box bg="gray.0" p="sm" mb="sm" style={{ borderRadius: 14 }}>
+              <Box
+                bg="white"
+                p="sm"
+                mb="sm"
+                style={{
+                  borderRadius: 'var(--mantine-radius-md)',
+                  boxShadow: 'var(--mantine-shadow-sm)',
+                }}
+              >
                 <Text size="sm" fw={800}>
                   {activeSchool.name}
                 </Text>
@@ -208,14 +216,6 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   label="Programs"
                   icon={<IconStack2 size={18} stroke={1.6} />}
                   active={url.startsWith('/programs')}
-                />
-              </Guard>
-              <Guard for="curriculum.manage">
-                <SidebarLink
-                  route="curricula.index"
-                  label="Curriculum"
-                  icon={<IconRoute size={18} stroke={1.6} />}
-                  active={url.startsWith('/curriculum')}
                 />
               </Guard>
               <Guard for="class.view">
@@ -270,6 +270,14 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Guard>
 
               <SidebarSection label="Accounts" />
+              <Guard for="curriculum.manage">
+                <SidebarLink
+                  route="curricula.index"
+                  label="Curriculum"
+                  icon={<IconRoute size={18} stroke={1.6} />}
+                  active={url.startsWith('/curriculum')}
+                />
+              </Guard>
               <Guard for="invitation.create">
                 <SidebarLink
                   route="members.index"
@@ -356,7 +364,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
   // Public / onboarding pages (login, register, errors, profile setup) → clean, no sidebar.
   return (
     <AppShell header={{ height: 60 }} padding="lg">
-      <AppShell.Header>
+      <AppShell.Header bg="gray.0" withBorder={false}>
         <Container size="lg" h="100%">
           <Group h="100%" justify="space-between">
             <Brand />
