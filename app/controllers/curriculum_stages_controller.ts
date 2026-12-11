@@ -7,6 +7,7 @@ import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
+import LevelCurriculumService from '#services/level_curriculum_service'
 import { byName } from '#services/natural_sort'
 import PositionService from '#services/position_service'
 import SkillBankService from '#services/skill_bank_service'
@@ -122,7 +123,8 @@ export default class CurriculumStagesController {
   @inject()
   async update(
     { auth, params, request, response, session }: HttpContext,
-    positions: PositionService
+    positions: PositionService,
+    levelCurricula: LevelCurriculumService
   ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateCurriculumStageValidator)
@@ -130,6 +132,24 @@ export default class CurriculumStagesController {
 
     if (payload.name === undefined && !payload.move) {
       return response.redirect().back()
+    }
+
+    if (payload.move) {
+      const total = await CurriculumStage.query()
+        .where('curriculumId', stage.curriculumId)
+        .count('* as total')
+        .first()
+        .then((row) => Number(row?.$extras.total ?? 0))
+      const target = stage.position + (payload.move === 'earlier' ? -1 : 1)
+      // At either end the move does nothing, so there is nothing to refuse.
+      const refusal =
+        target >= 1 && target <= total
+          ? await levelCurricula.refusalForMove(stage.curriculumId, stage.position, target)
+          : null
+      if (refusal) {
+        session.flash('error', refusal)
+        return response.redirect().back()
+      }
     }
 
     // Rename and move commit together or not at all. The stage instance is bound
@@ -155,9 +175,19 @@ export default class CurriculumStagesController {
   }
 
   @inject()
-  async destroy({ auth, params, response, session }: HttpContext, positions: PositionService) {
+  async destroy(
+    { auth, params, response, session }: HttpContext,
+    positions: PositionService,
+    levelCurricula: LevelCurriculumService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const stage = await ownedStage(params.id, organisationId)
+
+    const refusal = await levelCurricula.refusalForDelete(stage.curriculumId, stage.position)
+    if (refusal) {
+      session.flash('error', refusal)
+      return response.redirect().back()
+    }
 
     await db.transaction(async (trx) => {
       stage.useTransaction(trx)

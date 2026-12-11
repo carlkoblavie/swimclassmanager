@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import Curriculum from '#models/curriculum'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
+import LevelCurriculumService from '#services/level_curriculum_service'
 import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
 import PositionService from '#services/position_service'
 import { storeCurriculumValidator, updateCurriculumValidator } from '#validators/curriculum'
@@ -86,7 +87,8 @@ export default class CurriculaController {
   async update(
     { auth, params, request, response, session }: HttpContext,
     prerequisites: CurriculumPrerequisiteService,
-    positions: PositionService
+    positions: PositionService,
+    levelCurricula: LevelCurriculumService
   ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(updateCurriculumValidator)
@@ -117,6 +119,15 @@ export default class CurriculaController {
       return response.redirect().back()
     }
 
+    if (payload.status !== undefined && payload.status !== 'published') {
+      const refusal =
+        curriculum.status === 'published' ? await levelCurricula.refusalForUsed(curriculum) : null
+      if (refusal) {
+        session.flash('error', refusal)
+        return response.redirect().back()
+      }
+    }
+
     if (payload.status === 'published' && curriculum.status !== 'published') {
       const warnings = await prerequisites.warningsFor(curriculum.id)
       if (warnings.length > 0) {
@@ -139,12 +150,22 @@ export default class CurriculaController {
   }
 
   @inject()
-  async destroy({ auth, params, response, session }: HttpContext, positions: PositionService) {
+  async destroy(
+    { auth, params, response, session }: HttpContext,
+    positions: PositionService,
+    levelCurricula: LevelCurriculumService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const curriculum = await Curriculum.query()
       .where('id', params.id)
       .where('organisationId', organisationId)
       .firstOrFail()
+
+    const refusal = await levelCurricula.refusalForUsed(curriculum)
+    if (refusal) {
+      session.flash('error', refusal)
+      return response.redirect().back()
+    }
 
     await db.transaction(async (trx) => {
       curriculum.useTransaction(trx)
