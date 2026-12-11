@@ -159,14 +159,14 @@ test.group('LevelCurriculumLinker', (group) => {
   }) => {
     const { org, watersmart, full, half } = await setup()
     const other = await makeCurriculum(org.id, 'Other')
-    await Level.query().where('id', full.id).update({ curriculumId: other.id, stageCount: 4 })
+    await Level.query().where('id', full.id).update({ curriculumId: other.id, stageCount: 1 })
     await Level.query().where('id', half.id).update({ curriculumId: watersmart.id, stageCount: 1 })
 
     const report = await linker.run(org.id, { dryRun: false })
 
     assert.deepEqual(report.linked, [
-      'Watersmart - Gaia Full → Watersmart, stages 1–4',
-      'Watersmart - Gaia Half → Watersmart, stages 1–2',
+      'Watersmart - Gaia Full → Watersmart, stages 1–4 (was Other, stage 1)',
+      'Watersmart - Gaia Half → Watersmart, stages 1–2 (was Watersmart, stage 1)',
     ])
     assert.deepEqual(report.alreadyLinked, [])
     const relinked = await Level.findOrFail(full.id)

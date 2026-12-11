@@ -8,6 +8,8 @@ import { LevelFactory } from '#database/factories/level_factory'
 import { seedRoles, joinSchool, sendPageRequest } from '#tests/helpers'
 import Program from '#models/program'
 import Level from '#models/level'
+import Curriculum from '#models/curriculum'
+import CurriculumStage from '#models/curriculum_stage'
 import { RoleName } from '#values/role'
 
 test.group('Programs authorization', (group) => {
@@ -120,10 +122,30 @@ test.group('Programs authorization', (group) => {
       404
     )
 
+    const published = await Curriculum.create({
+      organisationId: school.organisationId,
+      name: 'Own Curriculum',
+      status: 'published',
+    })
+    await CurriculumStage.create({ curriculumId: published.id, name: 'Splash', position: 1 })
+    assert.equal(
+      await sendPageRequest(
+        index,
+        'PUT',
+        urlFor('level_curricula.update', { id: foreignLevel.id }),
+        {
+          curriculumId: published.id,
+          stageCount: 1,
+        }
+      ),
+      404
+    )
+
     const unchanged = await Program.findOrFail(foreign.id)
     assert.equal(unchanged.name, 'Foreign Program')
     const level = await Level.findOrFail(foreignLevel.id)
     assert.equal(level.name, 'Foreign Level')
+    assert.isNull(level.curriculumId)
     const settings = await level.related('schoolLevelSettings').query()
     assert.lengthOf(settings, 0)
   })

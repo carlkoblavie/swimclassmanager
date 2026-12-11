@@ -13,6 +13,10 @@ export type LinkReport = {
   skipped: { level: string; reason: string }[]
 }
 
+function stagesWording(count: number) {
+  return count === 1 ? 'stage 1' : `stages 1–${count}`
+}
+
 /** Links existing Levels to their organisation's curricula by name. */
 export default class LevelCurriculumLinker {
   constructor(protected levelCurricula = new LevelCurriculumService()) {}
@@ -33,6 +37,20 @@ export default class LevelCurriculumLinker {
       throw error
     }
     return report
+  }
+
+  /** The Level's current link as "Name, stages 1–N", or null when it has none. */
+  private async describePrevious(
+    level: Level,
+    curricula: Curriculum[],
+    trx: TransactionClientContract
+  ): Promise<string | null> {
+    if (!level.curriculumId) return null
+    const old =
+      curricula.find((candidate) => candidate.id === level.curriculumId) ??
+      (await Curriculum.query({ client: trx }).where('id', level.curriculumId).first())
+    if (!old) return null
+    return level.stageCount ? `${old.name}, ${stagesWording(level.stageCount)}` : old.name
   }
 
   private async pass(organisationId: number, trx: TransactionClientContract, report: LinkReport) {
@@ -66,12 +84,13 @@ export default class LevelCurriculumLinker {
         continue
       }
 
-      const entry = `${level.name} → ${curriculum.name}, ${stageCount === 1 ? 'stage 1' : `stages 1–${stageCount}`}`
+      const entry = `${level.name} → ${curriculum.name}, ${stagesWording(stageCount)}`
       if (level.curriculumId === curriculum.id && level.stageCount === stageCount) {
         report.alreadyLinked.push(entry)
         continue
       }
 
+      const previous = await this.describePrevious(level, curricula, trx)
       try {
         await this.levelCurricula.link(level, curriculum.id, stageCount, trx)
       } catch (error) {
@@ -81,7 +100,7 @@ export default class LevelCurriculumLinker {
         }
         throw error
       }
-      report.linked.push(entry)
+      report.linked.push(previous ? `${entry} (was ${previous})` : entry)
     }
   }
 }
