@@ -583,6 +583,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/level_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'level_curricula.update': {
+    methods: ["PUT"]
+    pattern: '/levels/:id/curriculum'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/level').updateLevelCurriculumValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/level').updateLevelCurriculumValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/level_curricula_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/level_curricula_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'swim_years.index': {
     methods: ["GET","HEAD"]
     pattern: '/settings/swim-years'

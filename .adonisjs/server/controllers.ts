@@ -47,4 +47,5 @@ export const controllers = {
   StageInstructors: () => import('#controllers/stage_instructors_controller'),
   SwimYears: () => import('#controllers/swim_years_controller'),
   SwimmingClasses: () => import('#controllers/swimming_classes_controller'),
+  LevelCurricula: () => import('#controllers/level_curricula_controller'),
 }

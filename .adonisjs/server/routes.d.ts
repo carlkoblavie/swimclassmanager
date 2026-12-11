@@ -52,6 +52,7 @@ export type ScannedRoutes = {
     'programs.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'levels.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.index': { paramsTuple?: []; params?: {} }
     'swim_years.store': { paramsTuple?: []; params?: {} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -272,6 +273,7 @@ export type ScannedRoutes = {
   }
   PUT: {
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

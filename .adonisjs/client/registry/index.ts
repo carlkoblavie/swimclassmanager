@@ -294,6 +294,12 @@ const routes = {
     tokens: [{"old":"/levels/:id/settings","type":0,"val":"levels","end":""},{"old":"/levels/:id/settings","type":1,"val":"id","end":""},{"old":"/levels/:id/settings","type":0,"val":"settings","end":""}],
     types: placeholder as Registry['level_settings.update']['types'],
   },
+  'level_curricula.update': {
+    methods: ["PUT"],
+    pattern: '/levels/:id/curriculum',
+    tokens: [{"old":"/levels/:id/curriculum","type":0,"val":"levels","end":""},{"old":"/levels/:id/curriculum","type":1,"val":"id","end":""},{"old":"/levels/:id/curriculum","type":0,"val":"curriculum","end":""}],
+    types: placeholder as Registry['level_curricula.update']['types'],
+  },
   'swim_years.index': {
     methods: ["GET","HEAD"],
     pattern: '/settings/swim-years',
