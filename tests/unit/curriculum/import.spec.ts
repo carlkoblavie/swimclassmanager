@@ -6,10 +6,17 @@ import type Curriculum from '#models/curriculum'
 import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
-import CurriculumImportService from '#services/curriculum_import_service'
+import CurriculumImportService, { curriculumNameFor } from '#services/curriculum_import_service'
+import { SchoolFactory } from '#database/factories/school_factory'
+import ClassSkill from '#models/class_skill'
+import CurriculumClassGoal from '#models/curriculum_class_goal'
+import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
+import CurriculumClassSkill from '#models/curriculum_class_skill'
+import LevelStageSkill from '#models/level_stage_skill'
+import SwimmingClass from '#models/swimming_class'
 import SkillBankSkill from '#models/skill_bank_skill'
 import SkillBankService, { globalSkillOverrideSourceKey } from '#services/skill_bank_service'
-import { seedProgramLevel } from '#tests/helpers'
+import { seedBankSkill, seedProgramLevel } from '#tests/helpers'
 
 function service() {
   return new CurriculumImportService(new SkillBankService())
@@ -43,7 +50,7 @@ test.group('Curriculum import from a Program Level', (group) => {
     const before = await programRows()
 
     const { curriculum, skippedSkills } = await service().importLevel(org.id, level.id)
-    assert.equal(curriculum.name, 'Aquatic Program · Aquatic therapy')
+    assert.equal(curriculum.name, 'Aquatic therapy')
     assert.equal(curriculum.organisationId, org.id)
     assert.equal(curriculum.status, 'draft')
     assert.deepEqual(skippedSkills, [])
@@ -103,7 +110,7 @@ test.group('Curriculum import from a Program Level', (group) => {
 
     // A second import gets a numbered name and new classes with suffixed names.
     const { curriculum: second } = await service().importLevel(org.id, level.id)
-    assert.equal(second.name, 'Aquatic Program · Aquatic therapy (2)')
+    assert.equal(second.name, 'Aquatic therapy (2)')
     const secondOutline = await new CurriculumOutlineService().outline(second.id)
     const firstIds = outline.stages.flatMap((stage) => stage.placements.map((e) => e.classId))
     const secondPlacements = secondOutline.stages.flatMap((stage) => stage.placements)
@@ -118,7 +125,7 @@ test.group('Curriculum import from a Program Level', (group) => {
     assert.isTrue(secondPlacements.every((entry) => !firstIds.includes(entry.classId)))
     assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 6)
     const { curriculum: third } = await service().importLevel(org.id, level.id)
-    assert.equal(third.name, 'Aquatic Program · Aquatic therapy (3)')
+    assert.equal(third.name, 'Aquatic therapy (3)')
     assert.isNotNull(
       await CurriculumClass.findByName(org.id, 'Aquatic therapy · Floating · Class 1 (3)')
     )
@@ -126,7 +133,7 @@ test.group('Curriculum import from a Program Level', (group) => {
 
     // Another organisation gets its own bank skills and its own classes.
     const { curriculum: foreign } = await service().importLevel(other.id, level.id)
-    assert.equal(foreign.name, 'Aquatic Program · Aquatic therapy')
+    assert.equal(foreign.name, 'Aquatic therapy')
     const foreignStages = await stagesOf(foreign)
     const bubbles = stages[0].skills[0]
     const foreignBubbles = foreignStages[0].skills[0]
@@ -211,5 +218,164 @@ test.group('Curriculum import from a Program Level', (group) => {
       [[], ['Star float']]
     )
     assert.isTrue(stages.flatMap((stage) => stage.skills).every((skill) => skill.isActive))
+  })
+
+  test('curriculumNameFor drops the school and the Full, Half or Quarter version', ({ assert }) => {
+    assert.equal(curriculumNameFor('Watersmart - Gaia Full'), 'Watersmart')
+    assert.equal(curriculumNameFor('Elementary - Gaia Half'), 'Elementary')
+    assert.equal(curriculumNameFor('Elementary - Gaia Quarter '), 'Elementary')
+    assert.equal(curriculumNameFor('Intermediate'), 'Intermediate')
+    assert.equal(curriculumNameFor('Starter Full'), 'Starter')
+    // Without a version word nothing is cut.
+    assert.equal(
+      curriculumNameFor('Swim without Stress - 1 Stroke Plan [SwS - 1SP]'),
+      'Swim without Stress - 1 Stroke Plan [SwS - 1SP]'
+    )
+    assert.equal(curriculumNameFor('Full'), 'Full')
+  })
+
+  test('a Level with classes brings them in, with objective, goals, skills and prerequisites', async ({
+    assert,
+  }) => {
+    const org = await OrganisationFactory.create()
+    const school = await SchoolFactory.merge({ organisationId: org.id }).create()
+    const { level, stages } = await seedProgramLevel([
+      { name: 'Water entry', classesCount: 8, skills: ['Bubbles', 'Front float'] },
+      { name: 'Floating', classesCount: 8, skills: ['Star float'] },
+      { name: 'Diving', classesCount: 1, skills: [] },
+    ])
+    const [entry, floating] = stages
+    const levelSkills = await LevelStageSkill.query().orderBy('id')
+    const bank = []
+    for (const [index, skill] of levelSkills.entries()) {
+      bank.push(await seedBankSkill(org.id, skill, index + 1))
+    }
+    const [bubbles, frontFloat, starFloat] = bank
+
+    let code = 0
+    async function seedClass(
+      stageId: number,
+      fields: Partial<{
+        name: string
+        aim: string | null
+        assessmentGoals: string | null
+        durationMinutes: number
+        prerequisiteStageId: number | null
+      }>,
+      skillIds: number[] = []
+    ) {
+      code++
+      const swimmingClass = await SwimmingClass.create({
+        schoolId: school.id,
+        levelId: level.id,
+        levelStageId: stageId,
+        code: `ST00CL${code}`,
+        name: 'Class',
+        durationMinutes: 45,
+        aim: null,
+        assessmentGoals: null,
+        ...fields,
+      })
+      for (const skillBankSkillId of skillIds) {
+        await ClassSkill.create({ swimmingClassId: swimmingClass.id, skillBankSkillId })
+      }
+      return swimmingClass
+    }
+
+    await seedClass(
+      entry.id,
+      {
+        name: 'Water confidence WC01',
+        aim: 'Getting used to the water',
+        assessmentGoals: JSON.stringify(['Enter the pool', ' ', 'Blow bubbles']),
+        durationMinutes: 40,
+      },
+      [bubbles.id]
+    )
+    // A schedule-like class with no aim and no goals is not teaching content.
+    await seedClass(entry.id, { name: 'Aquatic therapy — Saturday' }, [bubbles.id, frontFloat.id])
+    // Its own stage as prerequisite: only the classes placed before it count.
+    await seedClass(
+      entry.id,
+      {
+        name: 'Front floats WC02',
+        assessmentGoals: JSON.stringify(['Float for 5 seconds']),
+        prerequisiteStageId: entry.id,
+      },
+      [frontFloat.id]
+    )
+    // The same class run again (another day or school) is taken once.
+    await seedClass(entry.id, { name: 'water confidence wc01 ', aim: 'Again' }, [frontFloat.id])
+    await seedClass(
+      floating.id,
+      { name: 'Star floats FL01', aim: 'Floating on the back', prerequisiteStageId: entry.id },
+      [starFloat.id]
+    )
+    // A prerequisite stage placed later is not a prerequisite here.
+    await seedClass(entry.id, {
+      name: 'Back floats WC03',
+      aim: 'Floating on the back',
+      prerequisiteStageId: floating.id,
+    })
+
+    const { curriculum } = await service().importLevel(org.id, level.id)
+    assert.equal(curriculum.name, 'Aquatic therapy')
+
+    const outline = await new CurriculumOutlineService().outline(curriculum.id)
+    assert.deepEqual(
+      outline.stages.map((stage) => stage.placements.map((e) => [e.code, e.name])),
+      [
+        [
+          ['1.1', 'Water confidence WC01'],
+          ['1.2', 'Front floats WC02'],
+          ['1.3', 'Back floats WC03'],
+        ],
+        [['2.1', 'Star floats FL01']],
+        // A Level stage with no classes still gets empty numbered classes.
+        [['3.1', 'Aquatic therapy · Diving · Class 1']],
+      ]
+    )
+
+    const confidence = await CurriculumClass.findByOrFail('name', 'Water confidence WC01')
+    assert.equal(confidence.durationMinutes, 40)
+    assert.equal(confidence.mainObjective, 'Getting used to the water')
+    const goals = await CurriculumClassGoal.query()
+      .where('curriculumClassId', confidence.id)
+      .orderBy('position')
+    assert.deepEqual(
+      goals.map((goal) => [goal.position, goal.text]),
+      [
+        [1, 'Enter the pool'],
+        [2, 'Blow bubbles'],
+      ]
+    )
+
+    const library = await CurriculumClass.query().where('organisationId', org.id)
+    const classByName = new Map(library.map((c) => [c.name, c]))
+    async function skillsOf(name: string) {
+      const rows = await CurriculumClassSkill.query()
+        .where('curriculumClassId', classByName.get(name)!.id)
+        .orderBy('skillBankSkillId')
+      return rows.map((row) => row.skillBankSkillId)
+    }
+    assert.deepEqual(await skillsOf('Water confidence WC01'), [bubbles.id])
+    assert.deepEqual(await skillsOf('Front floats WC02'), [frontFloat.id])
+    assert.deepEqual(await skillsOf('Star floats FL01'), [starFloat.id])
+
+    async function prerequisitesOf(name: string) {
+      const rows = await CurriculumClassPrerequisite.query()
+        .where('curriculumClassId', classByName.get(name)!.id)
+        .preload('prerequisite')
+      return rows.map((row) => row.prerequisite.name).sort()
+    }
+    assert.deepEqual(await prerequisitesOf('Water confidence WC01'), [])
+    assert.deepEqual(await prerequisitesOf('Front floats WC02'), ['Water confidence WC01'])
+    assert.deepEqual(await prerequisitesOf('Back floats WC03'), [])
+    assert.deepEqual(await prerequisitesOf('Star floats FL01'), [
+      'Back floats WC03',
+      'Front floats WC02',
+      'Water confidence WC01',
+    ])
+    assert.isFalse(classByName.has('Aquatic therapy — Saturday'))
   })
 })

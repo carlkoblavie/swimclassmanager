@@ -1,14 +1,19 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import type ClassSkill from '#models/class_skill'
 import Curriculum from '#models/curriculum'
 import CurriculumClass from '#models/curriculum_class'
+import CurriculumClassGoal from '#models/curriculum_class_goal'
+import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
+import CurriculumClassSkill from '#models/curriculum_class_skill'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumStageSkill from '#models/curriculum_stage_skill'
 import Level from '#models/level'
 import type LevelStageSkill from '#models/level_stage_skill'
 import SkillBankSkill from '#models/skill_bank_skill'
+import SwimmingClass from '#models/swimming_class'
 import { byName } from '#services/natural_sort'
 import SkillBankService from '#services/skill_bank_service'
 
@@ -21,6 +26,44 @@ function normalised(name: string) {
   return name.trim().toLowerCase()
 }
 
+/** A Level name's trailing Full, Half or Quarter: the part of a curriculum a program sells. */
+const SOLD_AS = /\s+(full|half|quarter)$/i
+
+/**
+ * The curriculum a Level teaches, without the school and the Full, Half or
+ * Quarter it is sold as: "Watersmart - Gaia Full" is "Watersmart". A name
+ * without one of those words is kept whole.
+ */
+export function curriculumNameFor(levelName: string) {
+  const name = levelName.trim()
+  const unsold = name.replace(SOLD_AS, '').trim()
+  if (unsold === name || unsold === '') {
+    return name
+  }
+  const dash = unsold.lastIndexOf(' - ')
+  return (dash > 0 ? unsold.slice(0, dash) : unsold).trim()
+}
+
+/** A Level class's assessment goals (stored as a JSON list), without blanks. */
+function goalsOf(assessmentGoals: string | null): string[] {
+  if (!assessmentGoals?.trim()) {
+    return []
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(assessmentGoals)
+  } catch {
+    return [assessmentGoals.trim()]
+  }
+  const list = Array.isArray(parsed) ? parsed : [parsed]
+  return list.flatMap((goal) => (typeof goal === 'string' && goal.trim() ? [goal.trim()] : []))
+}
+
+/** A Level class that teaches something: it has an aim or assessment goals. */
+function teaches(swimmingClass: SwimmingClass) {
+  return Boolean(swimmingClass.aim?.trim()) || goalsOf(swimmingClass.assessmentGoals).length > 0
+}
+
 export type CurriculumImport = {
   curriculum: Curriculum
   /** Level skill names left off their stages: hidden or archived in the Skill Bank. */
@@ -29,9 +72,11 @@ export type CurriculumImport = {
 
 /**
  * Builds a draft curriculum from a Program Level: its stages, each stage's
- * skills (taken into the organisation's Skill Bank) and new, empty classes for
- * the author to combine skills into. Programs, Levels and their stages and skills
- * are only read.
+ * skills (taken into the organisation's Skill Bank) and its classes. A Level
+ * stage's classes come in as library classes with their objective, goals,
+ * skills and prerequisites; a stage without classes gets new, empty ones for
+ * the author to combine skills into. Programs, Levels, their stages, skills
+ * and classes are only read.
  */
 @inject()
 export default class CurriculumImportService {
@@ -72,6 +117,13 @@ export default class CurriculumImportService {
           .preload('skills', (skills) => skills.orderBy('id'))
       )
       .firstOrFail()
+    // Classes without an aim or goals (a schedule, not content) are left out.
+    const allLevelClasses = await SwimmingClass.query()
+      .where('levelId', level.id)
+      .preload('classSkills', (skills) => skills.orderBy('id').preload('skillBankSkill'))
+      .orderBy('id')
+    const levelClasses = allLevelClasses.filter(teaches)
+    const baseName = curriculumNameFor(level.name)
 
     // Global default skills first, so a Level skill with a default's name resolves to it.
     await this.skillBank.ensureDefaults()
@@ -91,13 +143,18 @@ export default class CurriculumImportService {
       const curriculum = await Curriculum.create(
         {
           organisationId,
-          name: await this.freeName(organisationId, `${level.program.name} · ${level.name}`, trx),
+          name: await this.freeName(organisationId, baseName, trx),
           status: 'draft',
         },
         { client: trx }
       )
 
       const skipped = new Map<string, string>()
+      const levelSkills = level.stages.flatMap((stage) => stage.skills)
+      // The library classes each Level stage became, in placement order.
+      const classesOfStage = new Map<number, number[]>()
+      // Each Level class is taken once, however many times it is run.
+      const taken = new Set<string>()
       for (const [index, levelStage] of level.stages.entries()) {
         const name = levelStage.name.trim()
         const stage = await CurriculumStage.create(
@@ -122,6 +179,74 @@ export default class CurriculumImportService {
           )
         }
 
+        const placed: number[] = []
+        classesOfStage.set(levelStage.id, placed)
+        const stageClasses = levelClasses.filter((entry) => {
+          const key = normalised(entry.name)
+          if (entry.levelStageId !== levelStage.id || taken.has(key)) {
+            return false
+          }
+          taken.add(key)
+          return true
+        })
+        for (const levelClass of stageClasses) {
+          const curriculumClass = await CurriculumClass.create(
+            {
+              organisationId,
+              name: await this.freeClassName(organisationId, levelClass.name.trim(), trx),
+              durationMinutes: levelClass.durationMinutes,
+              mainObjective: levelClass.aim?.trim() || null,
+            },
+            { client: trx }
+          )
+          for (const [goalIndex, text] of goalsOf(levelClass.assessmentGoals).entries()) {
+            await CurriculumClassGoal.create(
+              { curriculumClassId: curriculumClass.id, text, position: goalIndex + 1 },
+              { client: trx }
+            )
+          }
+          const classSkillIds: number[] = []
+          for (const classSkill of levelClass.classSkills) {
+            const resolved = this.resolveClassSkill(organisationId, bank, classSkill, levelSkills)
+            if (!resolved) {
+              const skippedName = classSkill.skillBankSkill?.name.trim()
+              if (skippedName) skipped.set(normalised(skippedName), skippedName)
+            } else if (!classSkillIds.includes(resolved.id)) {
+              classSkillIds.push(resolved.id)
+            }
+          }
+          for (const skillBankSkillId of classSkillIds) {
+            await CurriculumClassSkill.create(
+              { curriculumClassId: curriculumClass.id, skillBankSkillId },
+              { client: trx }
+            )
+          }
+          // A prerequisite stage means its classes: those placed before this one,
+          // never a later stage, so prerequisites cannot loop.
+          const prerequisiteIds = levelClass.prerequisiteStageId
+            ? [...(classesOfStage.get(levelClass.prerequisiteStageId) ?? [])]
+            : []
+          for (const prerequisiteClassId of prerequisiteIds) {
+            await CurriculumClassPrerequisite.create(
+              { curriculumClassId: curriculumClass.id, prerequisiteClassId },
+              { client: trx }
+            )
+          }
+          placed.push(curriculumClass.id)
+          await CurriculumStageClass.create(
+            {
+              curriculumId: curriculum.id,
+              curriculumStageId: stage.id,
+              curriculumClassId: curriculumClass.id,
+              position: placed.length,
+            },
+            { client: trx }
+          )
+        }
+        if (placed.length > 0) {
+          continue
+        }
+
         const count =
           levelStage.classesCount && levelStage.classesCount >= 1 ? levelStage.classesCount : 1
         for (let number = 1; number <= count; number++) {
@@ -131,7 +256,7 @@ export default class CurriculumImportService {
               organisationId,
               name: await this.freeClassName(
                 organisationId,
-                `${level.name.trim()} · ${name} · Class ${number}`,
+                `${baseName} · ${name} · Class ${number}`,
                 trx
               ),
               durationMinutes: IMPORTED_CLASS_MINUTES,
@@ -152,6 +277,31 @@ export default class CurriculumImportService {
 
       return { curriculum, skippedSkills: [...skipped.values()] }
     })
+  }
+
+  /**
+   * The active bank skill a Level class's skill is for this organisation: the
+   * skill itself when the organisation sees it, else what its Level skill or its
+   * name resolves to. Null when that skill is hidden or archived.
+   */
+  private resolveClassSkill(
+    organisationId: number,
+    bank: SkillBankSkill[],
+    classSkill: ClassSkill,
+    levelSkills: LevelStageSkill[]
+  ) {
+    const levelSkill = levelSkills.find((entry) => entry.id === classSkill.levelStageSkillId)
+    if (levelSkill) {
+      return this.resolve(organisationId, bank, levelSkill)
+    }
+    const own = bank.find(
+      (entry) => entry.id === classSkill.skillBankSkillId && entry.organisationId === organisationId
+    )
+    if (own) {
+      return own.isActive ? own : null
+    }
+    const name = classSkill.skillBankSkill?.name
+    return name ? this.resolve(organisationId, bank, { id: null, name }) : null
   }
 
   /** `base`, or `base (2)`, `base (3)`… when the organisation's library has that class name. */
@@ -190,9 +340,16 @@ export default class CurriculumImportService {
    * else a global skill with its name. Null when that skill is hidden or
    * archived, so it is never a stage skill nobody can cover.
    */
-  private resolve(organisationId: number, bank: SkillBankSkill[], skill: LevelStageSkill) {
+  private resolve(
+    organisationId: number,
+    bank: SkillBankSkill[],
+    skill: { id: number | null; name: string }
+  ) {
     const own = bank.filter((entry) => entry.organisationId === organisationId)
-    const bySource = own.find((entry) => entry.sourceKey === `level_stage_skill:${skill.id}`)
+    const bySource =
+      skill.id === null
+        ? undefined
+        : own.find((entry) => entry.sourceKey === `level_stage_skill:${skill.id}`)
     if (bySource?.isActive) {
       return bySource
     }

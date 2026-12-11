@@ -37,9 +37,7 @@ test.group('Curriculum import from a Program', (group) => {
     await page.getByLabel('Aquatic Program · Aquatic therapy').check()
     await page.getByRole('button', { name: 'Import', exact: true }).click()
 
-    await page.assertVisible(
-      page.getByRole('heading', { name: 'Aquatic Program · Aquatic therapy' })
-    )
+    await page.assertVisible(page.getByRole('heading', { name: 'Aquatic therapy', exact: true }))
     const curriculum = await Curriculum.query()
       .where('organisationId', school.organisationId)
       .firstOrFail()
