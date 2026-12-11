@@ -27,8 +27,10 @@ test.group('Programs store', (group) => {
     route,
     browserContext,
     db,
+    assert,
   }) => {
-    await browserContext.loginAs(await manager())
+    const user = await manager()
+    await browserContext.loginAs(user)
 
     const page = await visit(route('programs.create'))
     await page.getByLabel('Program name').fill('Learn to Swim')
@@ -65,6 +67,10 @@ test.group('Programs store', (group) => {
     await page.assertVisible('text=Water Discovery')
 
     await db.assertHas('programs', { name: 'Learn to Swim', activated_at: null })
+    const created = await Program.findByOrFail('name', 'Learn to Swim')
+    await user.refresh()
+    assert.isNotNull(user.activeOrganisationId)
+    assert.equal(created.organisationId, user.activeOrganisationId)
     await db.assertHas('levels', {
       name: 'Beginners',
       default_fee: 5000,
@@ -266,8 +272,12 @@ test.group('Programs store', (group) => {
     browserContext,
     db,
   }) => {
-    await browserContext.loginAs(await manager())
-    await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
+    const user = await manager()
+    await browserContext.loginAs(user)
+    await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: user.activeOrganisationId!,
+    }).create()
 
     const page = await visit(route('programs.create'))
     await page.getByLabel('Program name').fill('learn to swim')

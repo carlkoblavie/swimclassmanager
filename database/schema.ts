@@ -596,7 +596,7 @@ export class PaymentTransactionSchema extends BaseModel {
 }
 
 export class ProgramSchema extends BaseModel {
-  static $columns = ['activatedAt', 'code', 'createdAt', 'description', 'id', 'name', 'publicId', 'updatedAt'] as const
+  static $columns = ['activatedAt', 'code', 'createdAt', 'description', 'id', 'name', 'organisationId', 'publicId', 'updatedAt'] as const
   $columns = ProgramSchema.$columns
   @column.dateTime()
   declare activatedAt: DateTime | null
@@ -610,6 +610,8 @@ export class ProgramSchema extends BaseModel {
   declare id: number
   @column()
   declare name: string
+  @column()
+  declare organisationId: number
   @column()
   declare publicId: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })

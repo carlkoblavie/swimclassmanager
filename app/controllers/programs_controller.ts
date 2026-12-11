@@ -271,7 +271,9 @@ export default class ProgramsController {
   ) {
     const user = auth.getUserOrFail()
     const organisation = await Organisation.findOrFail(user.activeOrganisationId!)
-    const payload = await request.validateUsing(storeProgramValidator)
+    const payload = await request.validateUsing(storeProgramValidator, {
+      meta: { organisationId: user.activeOrganisationId! },
+    })
     const program = await authoring.create(payload, organisation.name, user.activeOrganisationId!)
 
     // Programs are drafts until activated; publishing creates and activates in one step.
@@ -329,7 +331,7 @@ export default class ProgramsController {
     }
 
     const payload = await request.validateUsing(updateProgramValidator, {
-      meta: { programId: program.id },
+      meta: { programId: program.id, organisationId: program.organisationId },
     })
     await authoring.update(program, payload, user.activeOrganisationId!)
 

@@ -3,16 +3,20 @@ import type { FieldContext } from '@vinejs/vine/types'
 import db from '@adonisjs/lucid/services/db'
 import { LevelAudience } from '#values/level_audience'
 
-// uniqueProgramName — rejects a name that already exists platform-wide
-// (case-insensitive), excluding the program being edited when `programId` meta
-// is present.
+// uniqueProgramName — rejects a name that already exists in the same
+// organisation (case-insensitive), excluding the program being edited when
+// `programId` meta is present.
 async function uniqueProgramName(value: unknown, _options: undefined, field: FieldContext) {
   if (typeof value !== 'string') {
     return
   }
 
   const excludeId = field.meta.programId as number | undefined
-  const query = db.from('programs').whereRaw('lower(name) = ?', [value.trim().toLowerCase()])
+  const organisationId = field.meta.organisationId as number
+  const query = db
+    .from('programs')
+    .where('organisation_id', organisationId)
+    .whereRaw('lower(name) = ?', [value.trim().toLowerCase()])
   if (excludeId) {
     query.whereNot('id', excludeId)
   }
@@ -65,14 +69,16 @@ const levelObject = {
   stages: vine.array(vine.object(stageObject)).distinct('position').optional(),
 }
 
-export const storeProgramValidator = vine.create({
+export const storeProgramValidator = vine.withMetaData<{ organisationId: number }>().create({
   name: vine.string().trim().minLength(1).maxLength(120).use(uniqueProgramNameRule()),
   description: vine.string().trim().minLength(1).maxLength(2000),
   levels: vine.array(vine.object(levelObject)).minLength(1),
 })
 
-export const updateProgramValidator = vine.withMetaData<{ programId: number }>().create({
-  name: vine.string().trim().minLength(1).maxLength(120).use(uniqueProgramNameRule()),
-  description: vine.string().trim().minLength(1).maxLength(2000),
-  levels: vine.array(vine.object({ id: vine.number().optional(), ...levelObject })).minLength(1),
-})
+export const updateProgramValidator = vine
+  .withMetaData<{ programId: number; organisationId: number }>()
+  .create({
+    name: vine.string().trim().minLength(1).maxLength(120).use(uniqueProgramNameRule()),
+    description: vine.string().trim().minLength(1).maxLength(2000),
+    levels: vine.array(vine.object({ id: vine.number().optional(), ...levelObject })).minLength(1),
+  })

@@ -293,7 +293,10 @@ test.group('Programs update', (group) => {
     await browserContext.loginAs(await manager())
     const program = await ProgramFactory.merge({ name: 'Learn to Swim' }).create()
     await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
-    await ProgramFactory.merge({ name: 'Adult Lessons' }).create()
+    await ProgramFactory.merge({
+      name: 'Adult Lessons',
+      organisationId: program.organisationId,
+    }).create()
 
     const page = await visit(route('programs.edit', { id: program.id }))
     await page.getByLabel('Program name').fill('adult lessons')

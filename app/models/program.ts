@@ -1,9 +1,10 @@
-import { beforeCreate, hasMany, scope } from '@adonisjs/lucid/orm'
-import type { HasMany } from '@adonisjs/lucid/types/relations'
+import { beforeCreate, belongsTo, hasMany, scope } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import { DateTime } from 'luxon'
 import { randomUUID } from 'node:crypto'
 import { ProgramSchema } from '#database/schema'
 import Level from '#models/level'
+import Organisation from '#models/organisation'
 
 export default class Program extends ProgramSchema {
   @beforeCreate()
@@ -13,11 +14,18 @@ export default class Program extends ProgramSchema {
     }
   }
 
+  @belongsTo(() => Organisation)
+  declare organisation: BelongsTo<typeof Organisation>
+
   @hasMany(() => Level)
   declare levels: HasMany<typeof Level>
 
   static active = scope((query) => {
     query.whereNotNull('activatedAt')
+  })
+
+  static forOrganisation = scope((query, organisationId: number) => {
+    query.where('organisationId', organisationId)
   })
 
   get isActive(): boolean {

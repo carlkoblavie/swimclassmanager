@@ -256,7 +256,7 @@ export default class ProgramAuthoringService {
    * Create a program and its levels in one transaction, converting each
    * level fee from cedis to minor units.
    */
-  async create(data: StoreData, accountName: string, organisationId?: number): Promise<Program> {
+  async create(data: StoreData, accountName: string, organisationId: number): Promise<Program> {
     return db.transaction(async (trx) => {
       const programCodes = (await trx.from('programs').select('code')).map(
         (row: { code: unknown }) => String(row.code)
@@ -265,6 +265,7 @@ export default class ProgramAuthoringService {
         {
           name: data.name,
           description: data.description,
+          organisationId,
           code: programCode(accountName, nextTierNumber(programCodes, 'program')),
         },
         { client: trx }
