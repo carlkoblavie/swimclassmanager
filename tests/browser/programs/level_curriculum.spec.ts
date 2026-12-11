@@ -1,0 +1,155 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import { UserFactory } from '#database/factories/user_factory'
+import { SchoolFactory } from '#database/factories/school_factory'
+import { ProgramFactory } from '#database/factories/program_factory'
+import { LevelFactory } from '#database/factories/level_factory'
+import Curriculum from '#models/curriculum'
+import CurriculumClass from '#models/curriculum_class'
+import CurriculumStage from '#models/curriculum_stage'
+import CurriculumStageClass from '#models/curriculum_stage_class'
+import Level from '#models/level'
+import LevelStage from '#models/level_stage'
+import { seedRoles, joinSchool, sendPageRequest } from '#tests/helpers'
+import { RoleName } from '#values/role'
+
+async function setup(role: RoleName = RoleName.ADMINISTRATOR) {
+  const user = await UserFactory.apply('completed').create()
+  const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+  await joinSchool(user, school, role)
+  const organisationId = school.organisationId
+
+  const curriculum = await Curriculum.create({
+    organisationId,
+    name: 'Watersmart',
+    status: 'published',
+  })
+  const stages: CurriculumStage[] = []
+  for (const [index, name] of ['Starter', 'Improver', 'Survivor', 'Swimmer'].entries()) {
+    stages.push(
+      await CurriculumStage.create({ curriculumId: curriculum.id, name, position: index + 1 })
+    )
+  }
+  const waterConfidence = await CurriculumClass.create({
+    organisationId,
+    name: 'Water Confidence WTS001',
+    durationMinutes: 30,
+  })
+  await CurriculumStageClass.create({
+    curriculumId: curriculum.id,
+    curriculumStageId: stages[0].id,
+    curriculumClassId: waterConfidence.id,
+    position: 1,
+  })
+  await Curriculum.create({ organisationId, name: 'Draft Plan', status: 'draft' })
+
+  const program = await ProgramFactory.merge({ name: 'Watersmart', organisationId }).create()
+  const level = await LevelFactory.merge({
+    programId: program.id,
+    name: 'Watersmart - Gaia Half',
+  }).create()
+  return { user, curriculum, level }
+}
+
+test.group('Level curriculum', (group) => {
+  group.each.setup(async () => {
+    const truncate = await testUtils.db().truncate()
+    await seedRoles()
+    return truncate
+  })
+
+  test('a manager links a level to a curriculum and sees its stages', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, curriculum, level } = await setup()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('levels.show', { id: level.id }))
+    const picker = page.getByLabel('Curriculum', { exact: true })
+    await picker.waitFor()
+    const options = await picker.locator('option').allInnerTexts()
+    assert.includeMembers(options, ['No curriculum', 'Watersmart'])
+    assert.notInclude(options, 'Draft Plan')
+
+    await picker.selectOption({ label: 'Watersmart' })
+    await page.getByLabel('Stages covered').selectOption({ label: '2 stages' })
+    await page.getByRole('button', { name: 'Save curriculum' }).click()
+
+    await page.assertTextContains('body', 'Level linked to Watersmart, stages 1–2.')
+    await page.assertTextContains('body', '1. Starter')
+    await page.assertTextContains('body', 'Water Confidence WTS001')
+    await page.assertTextContains('body', '2. Improver')
+    await page.assertNotExists('text=3. Survivor')
+    const edit = page.getByRole('link', { name: 'Edit in Curriculum' })
+    assert.include(
+      (await edit.getAttribute('href'))!,
+      urlFor('curricula.show', { id: curriculum.id })
+    )
+
+    const linked = await Level.findOrFail(level.id)
+    assert.equal(linked.curriculumId, curriculum.id)
+    assert.equal(linked.stageCount, 2)
+
+    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'No curriculum' })
+    await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await page.assertTextContains('body', 'Level unlinked from its curriculum.')
+    await page.assertTextContains('body', 'No stages yet')
+    await page.assertNotExists('text=Water Confidence WTS001')
+    const unlinked = await Level.findOrFail(level.id)
+    assert.isNull(unlinked.curriculumId)
+    assert.isNull(unlinked.stageCount)
+  })
+
+  test('a refused link shows the reason and changes nothing', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, level } = await setup()
+    await LevelStage.create({
+      levelId: level.id,
+      code: 'L01ST01',
+      name: 'Something else',
+      position: 1,
+      classesCount: 4,
+      description: null,
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('levels.show', { id: level.id }))
+    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
+    await page.getByLabel('Stages covered').selectOption({ label: '1 stage' })
+    await page.getByRole('button', { name: 'Save curriculum' }).click()
+
+    await page.assertTextContains('body', "don't match Watersmart stages 1–1")
+    const fresh = await Level.findOrFail(level.id)
+    assert.isNull(fresh.curriculumId)
+  })
+
+  test('a teacher cannot change a level curriculum', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, curriculum, level } = await setup(RoleName.TEACHER)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('programs.index'))
+    const status = await sendPageRequest(
+      page,
+      'PUT',
+      urlFor('level_curricula.update', { id: level.id }),
+      { curriculumId: curriculum.id, stageCount: 1 }
+    )
+    // Access-denied responses are rendered as not found in this app.
+    assert.equal(status, 404)
+    const fresh = await Level.findOrFail(level.id)
+    assert.isNull(fresh.curriculumId)
+  })
+})

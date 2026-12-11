@@ -1,6 +1,6 @@
 import Curriculum from '#models/curriculum'
 import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
-import type CurriculumStage from '#models/curriculum_stage'
+import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import { byName } from '#services/natural_sort'
 
@@ -160,6 +160,30 @@ export default class CurriculumOutlineService {
       }
     }
     return { skills: skillIds.size, goals }
+  }
+
+  /** The first `count` stages of a curriculum with their classes and skill counts, as a Level shows them. */
+  async firstStages(curriculumId: number, count: number) {
+    const stages = await CurriculumStage.query()
+      .where('curriculumId', curriculumId)
+      .where('position', '<=', count)
+      .orderBy('position')
+      .preload('placements', (placements) =>
+        placements
+          .preload('stage')
+          .preload('curriculumClass', (query) => query.withCount('skills'))
+          .orderBy('position')
+      )
+
+    return stages.map((stage) => ({
+      num: stage.position,
+      name: stage.name,
+      classes: stage.placements.map((placement) => ({
+        code: this.codeFor(placement),
+        name: placement.curriculumClass.name,
+        skillCount: Number(placement.curriculumClass.$extras.skills_count ?? 0),
+      })),
+    }))
   }
 
   /** The side tree shown beside every curriculum page. */

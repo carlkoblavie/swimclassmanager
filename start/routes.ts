@@ -210,6 +210,12 @@ router
     router
       .patch('levels/:id/settings', [controllers.LevelSettings, 'update'])
       .use(middleware.authorize('program.manage'))
+
+    router
+      .put('levels/:id/curriculum', [controllers.LevelCurricula, 'update'])
+      .as('level_curricula.update')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('program.manage'))
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

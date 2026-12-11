@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
+import Curriculum from '#models/curriculum'
 import Invitation from '#models/invitation'
 import Level from '#models/level'
 import Membership from '#models/membership'
@@ -9,6 +10,7 @@ import SwimmingClass from '#models/swimming_class'
 import { permissions } from '#start/permissions'
 import BankPackService from '#services/bank_pack_service'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
+import CurriculumOutlineService from '#services/curriculum_outline_service'
 import StageInstructorService from '#services/stage_instructor_service'
 import SkillBankFamilyService from '#services/skill_bank_family_service'
 import SkillBankService from '#services/skill_bank_service'
@@ -42,6 +44,19 @@ async function classSkillOptions(
     name: skill.name,
     description: skill.description,
     passCriteria: skill.passCriteria,
+  }))
+}
+
+async function publishedCurriculumOptions(organisationId: number) {
+  const curricula = await Curriculum.query()
+    .where('organisationId', organisationId)
+    .where('status', 'published')
+    .preload('stages')
+    .orderBy('name')
+  return curricula.map((curriculum) => ({
+    id: curriculum.id,
+    name: curriculum.name,
+    stageCount: curriculum.stages.length,
   }))
 }
 
@@ -81,6 +96,20 @@ export default class LevelsController {
           .orderBy('position')
       )
       .firstOrFail()
+
+    await level.load('curriculum')
+    const curriculumLink = {
+      curriculumId: level.curriculumId,
+      stageCount: level.stageCount,
+      curriculumName: level.curriculum?.name ?? null,
+      stages:
+        level.curriculumId && level.stageCount
+          ? await new CurriculumOutlineService().firstStages(level.curriculumId, level.stageCount)
+          : [],
+    }
+    const curriculumOptions = canManage
+      ? await publishedCurriculumOptions(user.activeOrganisationId!)
+      : []
 
     const classes = canViewClasses
       ? await SwimmingClass.query()
@@ -147,6 +176,8 @@ export default class LevelsController {
       ),
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
       canManageClasses,
+      curriculumLink,
+      curriculumOptions,
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
       termOptions: SwimYearTransformer.transform(termYears),

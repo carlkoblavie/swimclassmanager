@@ -27,11 +27,18 @@ import ClassForm from '~/components/class_form'
 import type { ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
 import MetaStrip from '~/components/meta_strip'
+import LevelCurriculumPanel from '~/components/level_curriculum_panel'
+import type {
+  LevelCurriculumLink,
+  LevelCurriculumOption,
+} from '~/components/level_curriculum_panel'
 
 type PageProps = InertiaProps<{
   level: Data.Level.Variants['forClassOption']
   classes: Data.SwimmingClass[]
   canManageClasses: boolean
+  curriculumLink: LevelCurriculumLink
+  curriculumOptions: LevelCurriculumOption[]
   termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
@@ -46,6 +53,8 @@ function stripStageSuffix(name: string, stageName: string): string {
 export default function LevelsShow({
   level,
   classes,
+  curriculumLink,
+  curriculumOptions,
   termOptions,
   instructorOptions,
   pendingInstructorOptions,
@@ -173,194 +182,202 @@ export default function LevelsShow({
           />
         </Card>
 
-        {/* Stages, each listing its classes */}
-        <Guard for="class.view">
-          <Text size="xs" tt="uppercase" c="dimmed" fw={700} mt="sm">
-            Stages
-          </Text>
+        <LevelCurriculumPanel
+          levelId={level.id}
+          link={curriculumLink}
+          options={curriculumOptions}
+        />
 
-          {level.stages.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              No stages yet — add curriculum to the program first.
+        {/* Stages, each listing its classes (replaced by the curriculum's stages when linked) */}
+        {!curriculumLink.curriculumId && (
+          <Guard for="class.view">
+            <Text size="xs" tt="uppercase" c="dimmed" fw={700} mt="sm">
+              Stages
             </Text>
-          ) : (
-            level.stages.map((stage) => {
-              const stageClasses = classesByStage.get(stage.id) ?? []
-              const isOpen = !collapsed.has(stage.id)
 
-              return (
-                <Card key={stage.id} padding={0} withBorder>
-                  <Group justify="space-between" wrap="nowrap" p="md">
-                    <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
-                      <ThemeIcon variant="light" radius="xl" size="md">
-                        <Text size="xs" fw={700}>
-                          {stage.position}
+            {level.stages.length === 0 ? (
+              <Text size="sm" c="dimmed">
+                No stages yet — add curriculum to the program first.
+              </Text>
+            ) : (
+              level.stages.map((stage) => {
+                const stageClasses = classesByStage.get(stage.id) ?? []
+                const isOpen = !collapsed.has(stage.id)
+
+                return (
+                  <Card key={stage.id} padding={0} withBorder>
+                    <Group justify="space-between" wrap="nowrap" p="md">
+                      <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+                        <ThemeIcon variant="light" radius="xl" size="md">
+                          <Text size="xs" fw={700}>
+                            {stage.position}
+                          </Text>
+                        </ThemeIcon>
+                        <Box style={{ minWidth: 0 }}>
+                          <Text fw={700}>{stage.name}</Text>
+                          {stage.description && (
+                            <Text size="sm" c="dimmed">
+                              {stage.description}
+                            </Text>
+                          )}
+                        </Box>
+                      </Group>
+                      <Group gap="xs" wrap="nowrap">
+                        <Text size="xs" fw={700} c="dimmed">
+                          {stageClasses.length} {stageClasses.length === 1 ? 'CLASS' : 'CLASSES'}
                         </Text>
-                      </ThemeIcon>
-                      <Box style={{ minWidth: 0 }}>
-                        <Text fw={700}>{stage.name}</Text>
-                        {stage.description && (
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          aria-label={isOpen ? 'Collapse stage' : 'Expand stage'}
+                          onClick={() => toggleStage(stage.id)}
+                        >
+                          <IconChevronDown
+                            size={18}
+                            style={{
+                              transform: isOpen ? 'rotate(180deg)' : 'none',
+                              transition: 'transform 150ms ease',
+                            }}
+                          />
+                        </ActionIcon>
+                      </Group>
+                    </Group>
+
+                    <Collapse expanded={isOpen}>
+                      <Divider />
+                      <Stack gap="sm" p="md">
+                        {stageClasses.length === 0 && addStageId !== stage.id && (
                           <Text size="sm" c="dimmed">
-                            {stage.description}
+                            No classes in this stage yet.
                           </Text>
                         )}
-                      </Box>
-                    </Group>
-                    <Group gap="xs" wrap="nowrap">
-                      <Text size="xs" fw={700} c="dimmed">
-                        {stageClasses.length} {stageClasses.length === 1 ? 'CLASS' : 'CLASSES'}
-                      </Text>
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        aria-label={isOpen ? 'Collapse stage' : 'Expand stage'}
-                        onClick={() => toggleStage(stage.id)}
-                      >
-                        <IconChevronDown
-                          size={18}
-                          style={{
-                            transform: isOpen ? 'rotate(180deg)' : 'none',
-                            transition: 'transform 150ms ease',
-                          }}
-                        />
-                      </ActionIcon>
-                    </Group>
-                  </Group>
 
-                  <Collapse expanded={isOpen}>
-                    <Divider />
-                    <Stack gap="sm" p="md">
-                      {stageClasses.length === 0 && addStageId !== stage.id && (
-                        <Text size="sm" c="dimmed">
-                          No classes in this stage yet.
-                        </Text>
-                      )}
-
-                      {stageClasses.map((swimmingClass) => (
-                        <Stack key={swimmingClass.id} gap="sm">
-                          <Card withBorder shadow="none" padding="md">
-                            <Group
-                              justify="space-between"
-                              wrap="nowrap"
-                              align="flex-start"
-                              style={{ position: 'relative' }}
-                            >
-                              <Box style={{ minWidth: 0, width: '100%' }}>
-                                <ClassDetails
-                                  swimmingClass={swimmingClass}
-                                  displayName={stripStageSuffix(swimmingClass.name, stage.name)}
+                        {stageClasses.map((swimmingClass) => (
+                          <Stack key={swimmingClass.id} gap="sm">
+                            <Card withBorder shadow="none" padding="md">
+                              <Group
+                                justify="space-between"
+                                wrap="nowrap"
+                                align="flex-start"
+                                style={{ position: 'relative' }}
+                              >
+                                <Box style={{ minWidth: 0, width: '100%' }}>
+                                  <ClassDetails
+                                    swimmingClass={swimmingClass}
+                                    displayName={stripStageSuffix(swimmingClass.name, stage.name)}
+                                  />
+                                </Box>
+                                <Guard for="class.manage">
+                                  <Group
+                                    gap={2}
+                                    wrap="nowrap"
+                                    style={{ position: 'absolute', top: 0, right: 0 }}
+                                  >
+                                    <Tooltip label="Edit">
+                                      <ActionIcon
+                                        component={Link}
+                                        href={urlFor('swimming_classes.edit', {
+                                          id: swimmingClass.id,
+                                        })}
+                                        variant="subtle"
+                                        color="gray"
+                                        aria-label="Edit class"
+                                      >
+                                        <IconPencil size={16} />
+                                      </ActionIcon>
+                                    </Tooltip>
+                                    <Tooltip label="Duplicate">
+                                      <ActionIcon
+                                        type="button"
+                                        variant="subtle"
+                                        color="gray"
+                                        aria-label="Duplicate class"
+                                        onClick={() => {
+                                          setAddStageId(null)
+                                          setDuplicateClassId((current) =>
+                                            current === swimmingClass.id ? null : swimmingClass.id
+                                          )
+                                        }}
+                                      >
+                                        <IconCopy size={16} />
+                                      </ActionIcon>
+                                    </Tooltip>
+                                    <Form
+                                      route="swimming_classes.update"
+                                      routeParams={{ id: swimmingClass.id }}
+                                    >
+                                      {({ processing }) => (
+                                        <>
+                                          <input type="hidden" name="intent" value="cancel" />
+                                          <input type="hidden" name="redirectTo" value="back" />
+                                          <Tooltip label="Cancel class">
+                                            <ActionIcon
+                                              type="submit"
+                                              loading={processing}
+                                              variant="subtle"
+                                              color="red"
+                                              aria-label="Cancel class"
+                                            >
+                                              <IconTrash size={16} />
+                                            </ActionIcon>
+                                          </Tooltip>
+                                        </>
+                                      )}
+                                    </Form>
+                                  </Group>
+                                </Guard>
+                              </Group>
+                            </Card>
+                            {duplicateClassId === swimmingClass.id && (
+                              <Box ref={duplicateFormRef} style={{ scrollMarginTop: 84 }}>
+                                <ClassDuplicateForm
+                                  sourceClass={swimmingClass}
+                                  levels={[level]}
+                                  termOptions={termOptions}
+                                  skillOptions={skillBankSkills}
+                                  redirectBack
+                                  onCancel={() => setDuplicateClassId(null)}
+                                  onSuccess={() => setDuplicateClassId(null)}
                                 />
                               </Box>
-                              <Guard for="class.manage">
-                                <Group
-                                  gap={2}
-                                  wrap="nowrap"
-                                  style={{ position: 'absolute', top: 0, right: 0 }}
-                                >
-                                  <Tooltip label="Edit">
-                                    <ActionIcon
-                                      component={Link}
-                                      href={urlFor('swimming_classes.edit', {
-                                        id: swimmingClass.id,
-                                      })}
-                                      variant="subtle"
-                                      color="gray"
-                                      aria-label="Edit class"
-                                    >
-                                      <IconPencil size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                  <Tooltip label="Duplicate">
-                                    <ActionIcon
-                                      type="button"
-                                      variant="subtle"
-                                      color="gray"
-                                      aria-label="Duplicate class"
-                                      onClick={() => {
-                                        setAddStageId(null)
-                                        setDuplicateClassId((current) =>
-                                          current === swimmingClass.id ? null : swimmingClass.id
-                                        )
-                                      }}
-                                    >
-                                      <IconCopy size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                  <Form
-                                    route="swimming_classes.update"
-                                    routeParams={{ id: swimmingClass.id }}
-                                  >
-                                    {({ processing }) => (
-                                      <>
-                                        <input type="hidden" name="intent" value="cancel" />
-                                        <input type="hidden" name="redirectTo" value="back" />
-                                        <Tooltip label="Cancel class">
-                                          <ActionIcon
-                                            type="submit"
-                                            loading={processing}
-                                            variant="subtle"
-                                            color="red"
-                                            aria-label="Cancel class"
-                                          >
-                                            <IconTrash size={16} />
-                                          </ActionIcon>
-                                        </Tooltip>
-                                      </>
-                                    )}
-                                  </Form>
-                                </Group>
-                              </Guard>
-                            </Group>
-                          </Card>
-                          {duplicateClassId === swimmingClass.id && (
-                            <Box ref={duplicateFormRef} style={{ scrollMarginTop: 84 }}>
-                              <ClassDuplicateForm
-                                sourceClass={swimmingClass}
-                                levels={[level]}
+                            )}
+                          </Stack>
+                        ))}
+
+                        <Guard for="class.manage">
+                          {addStageId === stage.id ? (
+                            <Box ref={addFormRef} style={{ scrollMarginTop: 84 }}>
+                              <ClassForm
+                                key={stage.id}
+                                level={level}
+                                initialStageId={stage.id}
                                 termOptions={termOptions}
                                 skillOptions={skillBankSkills}
-                                redirectBack
-                                onCancel={() => setDuplicateClassId(null)}
-                                onSuccess={() => setDuplicateClassId(null)}
+                                onClose={() => setAddStageId(null)}
                               />
                             </Box>
+                          ) : (
+                            <Button
+                              variant="light"
+                              leftSection={<IconPlus size={14} />}
+                              onClick={() => {
+                                setDuplicateClassId(null)
+                                setAddStageId(stage.id)
+                              }}
+                              style={{ alignSelf: 'flex-start' }}
+                            >
+                              Add class
+                            </Button>
                           )}
-                        </Stack>
-                      ))}
-
-                      <Guard for="class.manage">
-                        {addStageId === stage.id ? (
-                          <Box ref={addFormRef} style={{ scrollMarginTop: 84 }}>
-                            <ClassForm
-                              key={stage.id}
-                              level={level}
-                              initialStageId={stage.id}
-                              termOptions={termOptions}
-                              skillOptions={skillBankSkills}
-                              onClose={() => setAddStageId(null)}
-                            />
-                          </Box>
-                        ) : (
-                          <Button
-                            variant="light"
-                            leftSection={<IconPlus size={14} />}
-                            onClick={() => {
-                              setDuplicateClassId(null)
-                              setAddStageId(stage.id)
-                            }}
-                            style={{ alignSelf: 'flex-start' }}
-                          >
-                            Add class
-                          </Button>
-                        )}
-                      </Guard>
-                    </Stack>
-                  </Collapse>
-                </Card>
-              )
-            })
-          )}
-        </Guard>
+                        </Guard>
+                      </Stack>
+                    </Collapse>
+                  </Card>
+                )
+              })
+            )}
+          </Guard>
+        )}
       </Stack>
     </Container>
   )
