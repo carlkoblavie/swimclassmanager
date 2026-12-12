@@ -119,6 +119,22 @@ test.group('LevelCurriculumLinker', (group) => {
     assert.include(report.skipped[0].reason, "don't match Watersmart stages 1–2")
   })
 
+  test('does not rename or delete stages of a level that does not match', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    await makeCurriculum(org.id, 'Watersmart')
+    const level = await makeLevel(org.id, 'Watersmart - Gaia Half', ['Other'])
+
+    const report = await linker.run(org.id, { dryRun: false })
+
+    assert.lengthOf(report.skipped, 1)
+    assert.include(report.skipped[0].reason, "don't match Watersmart stages 1")
+    const stages = await LevelStage.query().where('levelId', level.id)
+    assert.deepEqual(
+      stages.map((s) => s.name),
+      ['Other']
+    )
+  })
+
   test('skips a Level with no stages of its own when its curriculum exists', async ({ assert }) => {
     const org = await OrganisationFactory.create()
     await makeCurriculum(org.id, 'Watersmart')

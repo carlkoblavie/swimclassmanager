@@ -27,9 +27,9 @@ function toMinorUnits(cedis: number): number {
 
 // Codes are strictly system-generated with platform-continuous numbers per
 // tier; this state carries every existing code plus ones reserved in-batch.
-type CodeState = { levelCodes: string[]; stageCodes: string[] }
+export type CodeState = { levelCodes: string[]; stageCodes: string[] }
 
-async function loadCodeState(trx: TransactionClientContract): Promise<CodeState> {
+export async function loadCodeState(trx: TransactionClientContract): Promise<CodeState> {
   const [levels, stages] = await Promise.all([
     trx.from('levels').select('code'),
     trx.from('level_stages').select('code'),
@@ -46,7 +46,7 @@ function reserveLevelCode(parentProgramCode: string, codes: CodeState): string {
   return code
 }
 
-function reserveStageCode(parentLevelCode: string, codes: CodeState): string {
+export function reserveStageCode(parentLevelCode: string, codes: CodeState): string {
   const code = stageCode(parentLevelCode, nextTierNumber(codes.stageCodes, 'stage'))
   codes.stageCodes.push(code)
   return code
@@ -98,7 +98,7 @@ async function reconcileActivities(
   }
 }
 
-async function assertSkillsUnused(
+export async function assertSkillsUnused(
   skillIds: number[],
   trx: TransactionClientContract
 ): Promise<void> {
@@ -119,7 +119,7 @@ async function assertSkillsUnused(
   }
 }
 
-async function deleteSkills(
+export async function deleteSkills(
   skillIds: number[],
   trx: TransactionClientContract,
   organisationId?: number

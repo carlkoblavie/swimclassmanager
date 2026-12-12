@@ -157,8 +157,12 @@ export default class CurriculumStagesController {
     await db.transaction(async (trx) => {
       stage.useTransaction(trx)
       if (payload.name !== undefined) {
+        const renamed = stage.name !== payload.name
         stage.name = payload.name
         await stage.save()
+        if (renamed) {
+          await levelCurricula.syncStageName(stage.id, trx)
+        }
       }
       if (payload.move) {
         await positions.move(

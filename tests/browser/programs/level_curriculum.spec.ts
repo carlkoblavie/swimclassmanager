@@ -4,6 +4,7 @@ import { urlFor } from '@adonisjs/core/services/url_builder'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { ProgramFactory } from '#database/factories/program_factory'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import { LevelFactory } from '#database/factories/level_factory'
 import Curriculum from '#models/curriculum'
 import CurriculumClass from '#models/curriculum_class'
@@ -97,7 +98,7 @@ test.group('Level curriculum', (group) => {
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'No curriculum' })
     await page.getByRole('button', { name: 'Save curriculum' }).click()
     await page.assertTextContains('body', 'Level unlinked from its curriculum.')
-    await page.assertTextContains('body', 'No stages yet')
+    assert.lengthOf(await LevelStage.query().where('levelId', level.id), 2)
     await page.assertNotExists('text=Water Confidence WTS001')
     const unlinked = await Level.findOrFail(level.id)
     assert.isNull(unlinked.curriculumId)
@@ -138,11 +139,24 @@ test.group('Level curriculum', (group) => {
     await LevelStage.create({
       levelId: level.id,
       code: 'L01ST01',
-      name: 'Something else',
+      name: 'Starter',
       position: 1,
       classesCount: 4,
       description: null,
     })
+    const second = await LevelStage.create({
+      levelId: level.id,
+      code: 'L01ST02',
+      name: 'Improver',
+      position: 2,
+      classesCount: 4,
+      description: null,
+    })
+    await SwimmingClassFactory.merge({
+      levelId: level.id,
+      levelStageId: second.id,
+      name: 'Tue 4pm',
+    }).create()
     await browserContext.loginAs(user)
 
     const page = await visit(route('levels.show', { id: level.id }))
@@ -150,9 +164,13 @@ test.group('Level curriculum', (group) => {
     await page.getByLabel('Stages covered').selectOption({ label: '1 stage' })
     await page.getByRole('button', { name: 'Save curriculum' }).click()
 
-    await page.assertTextContains('body', "don't match Watersmart stages 1–1")
+    await page.assertTextContains(
+      'body',
+      'Stage 2 (Improver) has scheduled classes: Tue 4pm. Move or delete those classes first.'
+    )
     const fresh = await Level.findOrFail(level.id)
     assert.isNull(fresh.curriculumId)
+    assert.lengthOf(await LevelStage.query().where('levelId', level.id), 2)
   })
 
   test('a teacher cannot change a level curriculum', async ({

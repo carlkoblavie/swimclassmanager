@@ -1,5 +1,17 @@
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import db from '@adonisjs/lucid/services/db'
 import Curriculum from '#models/curriculum'
+import CurriculumStage from '#models/curriculum_stage'
+import LevelStage from '#models/level_stage'
+import LevelStageSkill from '#models/level_stage_skill'
+import SwimmingClass from '#models/swimming_class'
+import {
+  assertSkillsUnused,
+  deleteSkills,
+  loadCodeState,
+  reserveStageCode,
+} from '#services/program_authoring_service'
+import type { CodeState } from '#services/program_authoring_service'
 import Level from '#models/level'
 import LevelCurriculumException from '#exceptions/level_curriculum_exception'
 import { byName } from '#services/natural_sort'
@@ -7,7 +19,11 @@ import { byName } from '#services/natural_sort'
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export default class LevelCurriculumService {
-  /** Link a Level to the first `stageCount` stages of a curriculum; `null` unlinks. */
+  /**
+   * Link a Level to the first `stageCount` stages of a curriculum and make the
+   * Level's own stages mirror them; `null` unlinks and keeps the stages. Runs
+   * on the caller's transaction when given, else in its own.
+   */
   async link(
     level: Level,
     curriculumId: number | null,
@@ -16,7 +32,24 @@ export default class LevelCurriculumService {
   ) {
     if (trx) {
       level.useTransaction(trx)
+      return this.write(level, curriculumId, stageCount, trx)
     }
+    // Work on a fresh copy so the caller's Level is not left bound to a finished transaction.
+    const done = await db.transaction(async (own) => {
+      const target = await Level.query({ client: own }).where('id', level.id).firstOrFail()
+      await this.write(target, curriculumId, stageCount, own)
+      return { curriculumId: target.curriculumId, stageCount: target.stageCount }
+    })
+    level.merge(done)
+    level.$hydrateOriginals()
+  }
+
+  private async write(
+    level: Level,
+    curriculumId: number | null,
+    stageCount: number | null,
+    trx: TransactionClientContract
+  ) {
     if (curriculumId === null) {
       level.curriculumId = null
       level.stageCount = null
@@ -25,12 +58,11 @@ export default class LevelCurriculumService {
     }
 
     await level.load('program')
-    await level.load('stages', (query) => query.orderBy('position'))
 
-    const curriculum = await Curriculum.query(trx ? { client: trx } : undefined)
+    const curriculum = await Curriculum.query({ client: trx })
       .where('id', curriculumId)
       .where('organisationId', level.program.organisationId)
-      .preload('stages')
+      .preload('stages', (query) => query.orderBy('position'))
       .first()
     if (!curriculum) {
       throw new LevelCurriculumException('Choose a curriculum from this organisation.')
@@ -45,21 +77,113 @@ export default class LevelCurriculumService {
     }
     const count = stageCount as number
 
-    const covered = curriculum.stages.slice(0, count)
-    const own = level.stages
-    const matches =
-      own.length === 0 ||
-      (own.length === count &&
-        own.every((stage, index) => sameName(stage.name, covered[index].name)))
-    if (!matches) {
-      throw new LevelCurriculumException(
-        `This Level's stages (${own.map((s) => s.name).join(', ')}) don't match ${curriculum.name} stages 1–${count} (${covered.map((s) => s.name).join(', ')}).`
-      )
-    }
+    await this.syncStages(level, curriculum.stages.slice(0, count), trx)
 
     level.curriculumId = curriculum.id
     level.stageCount = count
     await level.save()
+  }
+
+  /** Make the Level's stages the covered curriculum stages, by position. */
+  private async syncStages(
+    level: Level,
+    covered: CurriculumStage[],
+    trx: TransactionClientContract
+  ) {
+    const own = await LevelStage.query({ client: trx })
+      .where('levelId', level.id)
+      .orderBy('position')
+    const extra = own.slice(covered.length)
+
+    // Refuse before touching anything when a stage to remove has scheduled classes.
+    for (const [offset, stage] of extra.entries()) {
+      const classes = await SwimmingClass.query({ client: trx }).where('levelStageId', stage.id)
+      if (classes.length > 0) {
+        const names = classes
+          .map((swimmingClass) => swimmingClass.name)
+          .sort(byName)
+          .join(', ')
+        throw new LevelCurriculumException(
+          `Stage ${covered.length + offset + 1} (${stage.name}) has scheduled classes: ${names}. Move or delete those classes first.`
+        )
+      }
+    }
+
+    // Positions are unique per level: park the kept stages on negative slots first.
+    for (const [index, stage] of own.entries()) {
+      stage.useTransaction(trx)
+      stage.position = -(index + 1)
+      await stage.save()
+    }
+
+    if (extra.length > 0) {
+      const extraIds = extra.map((stage) => stage.id)
+      const skills = await LevelStageSkill.query({ client: trx }).whereIn('levelStageId', extraIds)
+      const skillIds = skills.map((skill) => skill.id)
+      await assertSkillsUnused(skillIds, trx)
+      await deleteSkills(skillIds, trx, level.program.organisationId)
+      await LevelStage.query({ client: trx }).whereIn('id', extraIds).delete()
+    }
+
+    let codes: CodeState | null = null
+    for (const [index, wanted] of covered.entries()) {
+      const existing = own[index]
+      if (existing) {
+        existing.useTransaction(trx)
+        existing.merge({ name: wanted.name, position: index + 1 })
+        await existing.save()
+        continue
+      }
+      codes ??= await loadCodeState(trx)
+      await LevelStage.create(
+        {
+          levelId: level.id,
+          name: wanted.name,
+          position: index + 1,
+          code: reserveStageCode(level.code, codes),
+          classesCount: 1,
+          description: null,
+        },
+        { client: trx }
+      )
+    }
+  }
+
+  /**
+   * Why the Level's stages cannot take the curriculum's first `count` stages
+   * by name, or null when it has no stages or they already match.
+   */
+  stagesMismatch(level: Level, curriculum: Curriculum, count: number): string | null {
+    const own = [...level.stages].sort((a, b) => a.position - b.position)
+    const stages = [...curriculum.stages].sort((a, b) => a.position - b.position)
+    if (own.length === 0 || count > stages.length) {
+      return null
+    }
+    const covered = stages.slice(0, count)
+    const matches =
+      own.length === count && own.every((stage, index) => sameName(stage.name, covered[index].name))
+    if (matches) {
+      return null
+    }
+    return `This Level's stages (${own.map((s) => s.name).join(', ')}) don't match ${curriculum.name} stages 1–${count} (${covered.map((s) => s.name).join(', ')}).`
+  }
+
+  /** Rename the Level stage at a curriculum stage's position, for every Level covering it. */
+  async syncStageName(curriculumStageId: number, trx?: TransactionClientContract): Promise<void> {
+    const options = trx ? { client: trx } : undefined
+    const stage = await CurriculumStage.query(options).where('id', curriculumStageId).firstOrFail()
+    const levels = await Level.query(options)
+      .where('curriculumId', stage.curriculumId)
+      .where('stageCount', '>=', stage.position)
+    for (const level of levels) {
+      const own = await LevelStage.query(options).where('levelId', level.id).orderBy('position')
+      const target = own[stage.position - 1]
+      if (target && target.name !== stage.name) {
+        if (trx) target.useTransaction(trx)
+        target.name = stage.name
+        await target.save()
+      }
+    }
   }
 
   /** Levels linked to the curriculum, with their program. */

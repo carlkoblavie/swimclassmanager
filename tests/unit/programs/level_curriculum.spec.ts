@@ -1,5 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import { LevelFactory } from '#database/factories/level_factory'
 import { OrganisationFactory } from '#database/factories/organisation_factory'
 import Curriculum from '#models/curriculum'
@@ -93,43 +95,156 @@ test.group('LevelCurriculumService', (group) => {
     }
   })
 
-  test("refuses when the level's stages do not match the curriculum", async ({ assert }) => {
+  test('linking a level with no stages creates curriculum stages 1..N', async ({ assert }) => {
     const org = await OrganisationFactory.create()
-    const curriculum = await makeCurriculum(org.id, ['Starter', 'Swimmer', 'Racer'])
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer', 'Navigator', 'Voyager'])
     const level = await levelIn(org.id)
-    await LevelStage.create({ levelId: level.id, code: 'S1', name: 'Starter', position: 1 })
-    await LevelStage.create({ levelId: level.id, code: 'S2', name: 'Improver', position: 2 })
 
-    assert.equal(
-      await messageOf(service.link(level, curriculum.id, 2)),
-      "This Level's stages (Starter, Improver) don't match Watersmart stages 1–2 (Starter, Swimmer)."
+    await service.link(level, curriculum.id, 2)
+
+    const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    assert.deepEqual(
+      stages.map((s) => [s.position, s.name]),
+      [
+        [1, 'Starter'],
+        [2, 'Explorer'],
+      ]
     )
-    assert.equal(
-      await messageOf(service.link(level, curriculum.id, 3)),
-      "This Level's stages (Starter, Improver) don't match Watersmart stages 1–3 (Starter, Swimmer, Racer)."
+    assert.isTrue(stages.every((s) => /\S/.test(s.code)))
+  })
+
+  test('relinking renames stages in place and keeps their ids', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const elementary = await makeCurriculum(org.id, ['Alpha', 'Beta'], 'published', 'Elementary')
+    const water = await makeCurriculum(org.id, ['Starter', 'Explorer', 'Navigator'])
+    const level = await levelIn(org.id)
+    await service.link(level, elementary.id, 2)
+    const before = await LevelStage.query().where('levelId', level.id).orderBy('position')
+
+    await service.link(level, water.id, 2)
+
+    const after = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    assert.deepEqual(
+      after.map((s) => s.id),
+      before.map((s) => s.id)
+    )
+    assert.deepEqual(
+      after.map((s) => s.name),
+      ['Starter', 'Explorer']
     )
   })
 
-  test('allows level stages that match by name, trimmed and ignoring case', async ({ assert }) => {
+  test('a smaller count removes the extra stages and a larger one adds them', async ({
+    assert,
+  }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer', 'Navigator', 'Voyager'])
+    const level = await levelIn(org.id)
+    const names = async () =>
+      (await LevelStage.query().where('levelId', level.id).orderBy('position')).map((s) => s.name)
+
+    await service.link(level, curriculum.id, 3)
+    assert.deepEqual(await names(), ['Starter', 'Explorer', 'Navigator'])
+    await service.link(level, curriculum.id, 1)
+    assert.deepEqual(await names(), ['Starter'])
+    await service.link(level, curriculum.id, 4)
+    assert.deepEqual(await names(), ['Starter', 'Explorer', 'Navigator', 'Voyager'])
+  })
+
+  test('refuses to remove a stage that a scheduled class uses and changes nothing', async ({
+    assert,
+  }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const level = await levelIn(org.id)
+    await service.link(level, curriculum.id, 2)
+    const stage2 = await LevelStage.query()
+      .where('levelId', level.id)
+      .where('position', 2)
+      .firstOrFail()
+    await SwimmingClassFactory.merge({
+      levelId: level.id,
+      levelStageId: stage2.id,
+      name: 'Tue 4pm',
+    }).create()
+
+    assert.equal(
+      await messageOf(service.link(level, curriculum.id, 1)),
+      'Stage 2 (Explorer) has scheduled classes: Tue 4pm. Move or delete those classes first.'
+    )
+
+    assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
+    assert.equal((await Level.findOrFail(level.id)).stageCount, 2)
+  })
+
+  test('works inside a callers transaction and rolls back with it', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const level = await levelIn(org.id)
+
+    const trx = await db.transaction()
+    await service.link(level, curriculum.id, 2, trx)
+    await trx.rollback()
+
+    assert.equal((await LevelStage.query().where('levelId', level.id)).length, 0)
+    assert.isNull((await Level.findOrFail(level.id)).curriculumId)
+  })
+
+  test('unlinking keeps the stages', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const level = await levelIn(org.id)
+    await service.link(level, curriculum.id, 2)
+
+    await service.link(level, null, null)
+
+    assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
+  })
+
+  test('renaming a curriculum stage renames linked level stages', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const two = await levelIn(org.id)
+    const one = await levelIn(org.id)
+    const unlinked = await levelIn(org.id)
+    await service.link(two, curriculum.id, 2)
+    await service.link(one, curriculum.id, 1)
+    await LevelStage.create({ levelId: unlinked.id, code: 'U1', name: 'Starter', position: 1 })
+
+    const stage1 = await CurriculumStage.query()
+      .where('curriculumId', curriculum.id)
+      .where('position', 1)
+      .firstOrFail()
+    stage1.name = 'Splash'
+    await stage1.save()
+    await service.syncStageName(stage1.id)
+
+    const nameAt = async (level: Level) =>
+      (await LevelStage.query().where('levelId', level.id).where('position', 1).firstOrFail()).name
+    assert.equal(await nameAt(two), 'Splash')
+    assert.equal(await nameAt(one), 'Splash')
+    assert.equal(await nameAt(unlinked), 'Starter')
+  })
+
+  test('stagesMismatch is null with no stages or matching names, else the message', async ({
+    assert,
+  }) => {
     const org = await OrganisationFactory.create()
     const curriculum = await makeCurriculum(org.id, ['Starter', 'Swimmer', 'Racer'])
+    await curriculum.load('stages')
     const level = await levelIn(org.id)
+    await level.load('stages')
+    assert.isNull(service.stagesMismatch(level, curriculum, 2))
+
     await LevelStage.create({ levelId: level.id, code: 'S1', name: ' starter ', position: 1 })
-    await LevelStage.create({ levelId: level.id, code: 'S2', name: 'SWIMMER', position: 2 })
-
-    await service.link(level, curriculum.id, 2)
-    const fresh = await Level.findOrFail(level.id)
-    assert.equal(fresh.stageCount, 2)
-  })
-
-  test('allows a level with no level stages', async ({ assert }) => {
-    const org = await OrganisationFactory.create()
-    const curriculum = await makeCurriculum(org.id, ['A', 'B'])
-    const level = await levelIn(org.id)
-
-    await service.link(level, curriculum.id, 2)
-    const fresh = await Level.findOrFail(level.id)
-    assert.equal(fresh.curriculumId, curriculum.id)
+    await LevelStage.create({ levelId: level.id, code: 'S2', name: 'Improver', position: 2 })
+    await level.load('stages')
+    assert.equal(
+      service.stagesMismatch(level, curriculum, 2),
+      "This Level's stages ( starter , Improver) don't match Watersmart stages 1–2 (Starter, Swimmer)."
+    )
+    level.stages[1].name = 'SWIMMER'
+    assert.isNull(service.stagesMismatch(level, curriculum, 2))
   })
 
   test('unlinks with a null curriculum', async ({ assert }) => {

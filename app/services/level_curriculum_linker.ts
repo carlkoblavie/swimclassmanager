@@ -54,10 +54,9 @@ export default class LevelCurriculumLinker {
   }
 
   private async pass(organisationId: number, trx: TransactionClientContract, report: LinkReport) {
-    const curricula = await Curriculum.query({ client: trx }).where(
-      'organisationId',
-      organisationId
-    )
+    const curricula = await Curriculum.query({ client: trx })
+      .where('organisationId', organisationId)
+      .preload('stages', (query) => query.orderBy('position'))
     const levels = await Level.query({ client: trx })
       .withScopes((scopes) => scopes.forOrganisation(organisationId))
       .preload('stages')
@@ -87,6 +86,12 @@ export default class LevelCurriculumLinker {
       const entry = `${level.name} → ${curriculum.name}, ${stagesWording(stageCount)}`
       if (level.curriculumId === curriculum.id && level.stageCount === stageCount) {
         report.alreadyLinked.push(entry)
+        continue
+      }
+
+      const mismatch = this.levelCurricula.stagesMismatch(level, curriculum, stageCount)
+      if (mismatch) {
+        skip(mismatch)
         continue
       }
 
