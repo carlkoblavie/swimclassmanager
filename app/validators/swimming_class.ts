@@ -52,7 +52,6 @@ export const storeClassLessonValidator = vine.create({
   customActivityLedBys: vine
     .array(vine.number().withoutDecimals().in(LESSON_ACTIVITY_LEADER_VALUES))
     .optional(),
-  activityIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
   notes: vine.string().trim().maxLength(2000).nullable().optional(),
   observation: vine.string().trim().maxLength(2000).nullable().optional(),
   intent: vine.string().trim().maxLength(20).optional(),
@@ -74,7 +73,6 @@ export const updateLessonActivitiesValidator = vine.create({
   customActivityLedBys: vine
     .array(vine.number().withoutDecimals().in(LESSON_ACTIVITY_LEADER_VALUES))
     .optional(),
-  activityIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
 })
 
 // Schedule a curriculum class's lessons in a Level for a term. The class

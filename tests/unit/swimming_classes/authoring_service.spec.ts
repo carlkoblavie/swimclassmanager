@@ -9,12 +9,11 @@ import ClassLesson from '#models/class_lesson'
 import LessonActivity from '#models/lesson_activity'
 import SwimYear from '#models/swim_year'
 import SwimmingClass from '#models/swimming_class'
-import LevelStageActivity from '#models/level_stage_activity'
-import LevelStageSkill from '#models/level_stage_skill'
 import SchoolActivity from '#models/school_activity'
 import SkillBankSkill from '#models/skill_bank_skill'
 import ClassSeriesAuthoringService from '#services/class_series_authoring_service'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
+import { storeClassLessonValidator } from '#validators/swimming_class'
 import { seedRoles, joinSchool, seedCurriculum } from '#tests/helpers'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
 import { RoleName } from '#values/role'
@@ -188,31 +187,24 @@ test.group('Class series authoring service', (group) => {
     )
   })
 
-  test('lesson activities must belong to the class skills', async ({ assert }) => {
-    const { stage, createClass } = await setupContext()
-    const otherSkill = await LevelStageSkill.create({
-      levelStageId: stage.id,
-      name: 'Unselected Skill',
-      passCriteria: 'n/a',
-      description: null,
-    })
-    const foreignActivity = await LevelStageActivity.create({
-      levelStageSkillId: otherSkill.id,
-      name: 'Foreign Drill',
-      description: null,
-      applicationNotes: null,
-    })
+  test('planning a lesson with legacy activityIds writes no curriculum activity rows', async ({
+    assert,
+  }) => {
+    const { activity, createClass, scheduleClass } = await setupContext()
     const created = await createClass()
+    const scheduled = await scheduleClass(created.id)
+    // Legacy curriculum activities are no longer accepted: the field is dropped on validation.
+    const data = await storeClassLessonValidator.validate({
+      objectives: ['Plan without legacy curriculum activities.'],
+      activityIds: [activity.id],
+    })
 
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().planLesson(created, {
-          objectives: ['Keep the selected activities within class skills.'],
-          activityIds: [foreignActivity.id],
-        }),
-      'A selected activity does not belong to the class skills.'
-    )
+    const lesson = await new ClassSeriesAuthoringService().planLesson(scheduled, data)
+
+    const legacyRows = await LessonActivity.query()
+      .where('classLessonId', lesson.id)
+      .whereNotNull('levelStageActivityId')
+    assert.lengthOf(legacyRows, 0)
   })
 
   test('school activity bank items can be planned with lesson objectives', async ({ assert }) => {

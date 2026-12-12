@@ -88,7 +88,8 @@ async function enrolInPastInstance(
   school: School,
   learner: Learner,
   curriculumClassId: number,
-  enrolmentSchool: School = school
+  enrolmentSchool: School = school,
+  cancelled = false
 ) {
   const other = await seedLinkedLevel(school)
   const { swimYear, term } = await swimYearWithTerm(enrolmentSchool, 2025)
@@ -99,6 +100,7 @@ async function enrolInPastInstance(
     levelStageId: other.levelStages[0].id,
     curriculumClassId,
     name: 'Past instance',
+    cancelledAt: cancelled ? DateTime.now() : null,
   }).create()
   await Enrollment.create({
     schoolId: enrolmentSchool.id,
@@ -170,6 +172,21 @@ test.group('Placing learners: curriculum class prerequisites', (group) => {
       organisationId: school.organisationId,
     }).create()
     await enrolInPastInstance(school, learner, classA.id, otherSchool)
+
+    const message = await messageOf(
+      new LearnerEnrolmentService().placeLearners(school, {
+        learnerIds: [learner.id],
+        swimmingClassId: instanceOfB.id,
+        startDate: DateTime.fromISO('2026-02-01'),
+      })
+    )
+
+    assert.equal(message, 'Learners must clear Water Confidence WTS001 before joining this class.')
+  })
+
+  test('an enrolment in a cancelled instance of A does not count', async ({ assert }) => {
+    const { school, classA, instanceOfB, learner } = await context()
+    await enrolInPastInstance(school, learner, classA.id, school, true)
 
     const message = await messageOf(
       new LearnerEnrolmentService().placeLearners(school, {

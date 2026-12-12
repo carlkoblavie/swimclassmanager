@@ -34,7 +34,7 @@ export default class LearnerEnrolmentService {
       const termId = swimmingClass.termId
 
       // A learner meets a prerequisite with an active enrolment, at this school, in a class
-      // instance that runs the prerequisite curriculum class.
+      // instance (not cancelled) that runs the prerequisite curriculum class.
       const unmet: string[] = []
       for (const prerequisite of swimmingClass.curriculumClass.prerequisites) {
         const clearedLearnerIds = await Enrollment.query({ client: trx })
@@ -42,7 +42,10 @@ export default class LearnerEnrolmentService {
           .whereIn('learnerId', input.learnerIds)
           .where('status', EnrollmentStatus.ACTIVE)
           .whereHas('swimmingClass', (classQuery) =>
-            classQuery.where('schoolId', school.id).where('curriculumClassId', prerequisite.id)
+            classQuery
+              .where('schoolId', school.id)
+              .where('curriculumClassId', prerequisite.id)
+              .whereNull('cancelledAt')
           )
           .distinct('learnerId')
 

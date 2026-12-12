@@ -7,7 +7,6 @@ import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import ClassLesson from '#models/class_lesson'
-import ClassSkill from '#models/class_skill'
 import LessonActivity from '#models/lesson_activity'
 import SchoolActivity from '#models/school_activity'
 import SchoolActivityCategory from '#models/school_activity_category'
@@ -186,11 +185,9 @@ test.group('Curriculum banks organisation scope', (group) => {
       levelStageId: stage.id,
       name: 'Tuesday Splash',
     }).create()
-    await ClassSkill.create({
-      swimmingClassId: swimmingClass.id,
-      skillBankSkillId: bankSkill.id,
-      levelStageSkillId: skill.id,
-    })
+    // The class reads its skills live from its curriculum class.
+    const curriculumClass = await swimmingClass.related('curriculumClass').query().firstOrFail()
+    await curriculumClass.related('skills').attach([bankSkill.id])
     const lesson = await ClassLesson.create({
       swimmingClassId: swimmingClass.id,
       date: DateTime.fromISO('2026-07-14'),

@@ -3,13 +3,11 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import ClassAuthoringException from '#exceptions/class_authoring_exception'
 import Level from '#models/level'
-import LevelStageSkill from '#models/level_stage_skill'
 import SchoolActivity from '#models/school_activity'
 import SchoolActivityCategory from '#models/school_activity_category'
 import School from '#models/school'
 import SwimmingClass from '#models/swimming_class'
 import ClassLesson from '#models/class_lesson'
-import ClassSkill from '#models/class_skill'
 import LessonActivity from '#models/lesson_activity'
 import Term from '#models/term'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
@@ -61,11 +59,6 @@ export default class ClassSeriesAuthoringService {
     data: StoreClassLessonInput
   ): Promise<ClassLesson> {
     return db.transaction(async (trx) => {
-      const legacyActivityIds = await this.resolveLessonActivities(
-        swimmingClass,
-        data.activityIds ?? [],
-        trx
-      )
       const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
       const schoolActivities = await this.resolveSchoolActivities(
         swimmingClass,
@@ -136,7 +129,7 @@ export default class ClassSeriesAuthoringService {
         observation: data.observation ?? null,
         concludedAt: data.intent === 'conclude' ? DateTime.now() : null,
       })
-      await this.syncLessonActivities(lesson, legacyActivityIds, schoolActivities)
+      await this.syncLessonActivities(lesson, schoolActivities)
       return lesson
     })
   }
@@ -253,11 +246,6 @@ export default class ClassSeriesAuthoringService {
   async updateLesson(lesson: ClassLesson, data: StoreClassLessonInput): Promise<ClassLesson> {
     return db.transaction(async (trx) => {
       const swimmingClass = await SwimmingClass.findOrFail(lesson.swimmingClassId, { client: trx })
-      const legacyActivityIds = await this.resolveLessonActivities(
-        swimmingClass,
-        data.activityIds ?? [],
-        trx
-      )
       const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
       const schoolActivities = await this.resolveSchoolActivities(
         swimmingClass,
@@ -287,7 +275,7 @@ export default class ClassSeriesAuthoringService {
       await lesson.save()
 
       await LessonActivity.query({ client: trx }).where('classLessonId', lesson.id).delete()
-      await this.syncLessonActivities(lesson, legacyActivityIds, schoolActivities)
+      await this.syncLessonActivities(lesson, schoolActivities)
       return lesson
     })
   }
@@ -298,11 +286,6 @@ export default class ClassSeriesAuthoringService {
   ): Promise<ClassLesson> {
     return db.transaction(async (trx) => {
       const swimmingClass = await SwimmingClass.findOrFail(lesson.swimmingClassId, { client: trx })
-      const legacyActivityIds = await this.resolveLessonActivities(
-        swimmingClass,
-        data.activityIds ?? [],
-        trx
-      )
       const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
       const schoolActivities = await this.resolveSchoolActivities(
         swimmingClass,
@@ -323,7 +306,7 @@ export default class ClassSeriesAuthoringService {
 
       lesson.useTransaction(trx)
       await LessonActivity.query({ client: trx }).where('classLessonId', lesson.id).delete()
-      await this.syncLessonActivities(lesson, legacyActivityIds, schoolActivities)
+      await this.syncLessonActivities(lesson, schoolActivities)
       return lesson
     })
   }
@@ -429,27 +412,6 @@ export default class ClassSeriesAuthoringService {
     }
   }
 
-  protected async resolveLessonActivities(
-    swimmingClass: SwimmingClass,
-    requested: number[],
-    trx: TransactionClientContract
-  ): Promise<number[]> {
-    const curriculumSkills = await this.lessonCurriculumSkills(swimmingClass, trx)
-
-    const allowedActivityIds = new Set(
-      curriculumSkills.flatMap((skill) => (skill.activities ?? []).map((activity) => activity.id))
-    )
-    const activityIds = uniqueNumbers(requested)
-    for (const activityId of activityIds) {
-      if (!allowedActivityIds.has(activityId)) {
-        throw new ClassAuthoringException(
-          'A selected activity does not belong to the class skills.'
-        )
-      }
-    }
-    return activityIds
-  }
-
   protected async resolveSchoolActivities(
     swimmingClass: SwimmingClass,
     requested: number[],
@@ -526,28 +488,6 @@ export default class ClassSeriesAuthoringService {
   ): Promise<number> {
     const school = await School.findOrFail(swimmingClass.schoolId, { client: trx })
     return school.organisationId
-  }
-
-  protected async lessonCurriculumSkills(
-    swimmingClass: SwimmingClass,
-    trx: TransactionClientContract
-  ): Promise<LevelStageSkill[]> {
-    const classSkills = await ClassSkill.query({ client: trx })
-      .where('swimmingClassId', swimmingClass.id)
-      .preload('levelStageSkill', (skillQuery) => skillQuery.preload('activities'))
-    if (classSkills.length > 0) {
-      return classSkills.flatMap((classSkill) =>
-        classSkill.levelStageSkill ? [classSkill.levelStageSkill] : []
-      )
-    }
-
-    if (swimmingClass.levelStageId === null) {
-      return []
-    }
-
-    return LevelStageSkill.query({ client: trx })
-      .where('levelStageId', swimmingClass.levelStageId)
-      .preload('activities')
   }
 
   protected async resolveCustomSchoolActivities(
@@ -640,24 +580,20 @@ export default class ClassSeriesAuthoringService {
     return selections
   }
 
+  // Lessons write Activity Bank rows only; legacy `level_stage_activity_id` rows are read, never
+  // written.
   protected async syncLessonActivities(
     lesson: ClassLesson,
-    legacyActivityIds: number[],
     schoolActivities: SchoolLessonActivitySelection[]
   ): Promise<void> {
-    await lesson.related('lessonActivities').createMany([
-      ...legacyActivityIds.map((levelStageActivityId, index) => ({
-        levelStageActivityId,
-        schoolActivityId: null,
-        position: index + 1,
-      })),
-      ...schoolActivities.map((selection, index) => {
+    await lesson.related('lessonActivities').createMany(
+      schoolActivities.map((selection, index) => {
         const activity = selection.activity
         const category = activity.category
         return {
           levelStageActivityId: null,
           schoolActivityId: activity.id,
-          position: legacyActivityIds.length + index + 1,
+          position: index + 1,
           categoryName: category?.name ?? 'Activity Bank',
           activityName: activity.name,
           activityDescription: activity.description,
@@ -665,8 +601,8 @@ export default class ClassSeriesAuthoringService {
           ledBy: selection.ledBy,
           successCue: activity.successCue,
         }
-      }),
-    ])
+      })
+    )
   }
 
   async removeLesson(lesson: ClassLesson): Promise<void> {
