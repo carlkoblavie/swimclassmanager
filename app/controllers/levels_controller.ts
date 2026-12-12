@@ -9,7 +9,6 @@ import SwimmingClass from '#models/swimming_class'
 import { permissions } from '#start/permissions'
 import BankPackService from '#services/bank_pack_service'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
-import CurriculumOutlineService from '#services/curriculum_outline_service'
 import { curriculumOptions as loadCurriculumOptions } from '#services/curriculum_options'
 import StageInstructorService from '#services/stage_instructor_service'
 import SkillBankFamilyService from '#services/skill_bank_family_service'
@@ -89,10 +88,6 @@ export default class LevelsController {
       curriculumId: level.curriculumId,
       stageCount: level.stageCount,
       curriculumName: level.curriculum?.name ?? null,
-      stages:
-        level.curriculumId && level.stageCount
-          ? await new CurriculumOutlineService().firstStages(level.curriculumId, level.stageCount)
-          : [],
     }
     const curriculumOptions = canManage
       ? await loadCurriculumOptions(

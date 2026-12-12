@@ -81,10 +81,13 @@ test.group('Level curriculum', (group) => {
     await page.getByRole('button', { name: 'Save curriculum' }).click()
 
     await page.assertTextContains('body', 'Level linked to Watersmart, stages 1–2.')
-    await page.assertTextContains('body', '1. Starter')
-    await page.assertTextContains('body', 'Water Confidence WTS001')
-    await page.assertTextContains('body', '2. Improver')
-    await page.assertNotExists('text=3. Survivor')
+    const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    assert.deepEqual(
+      stages.map((stage) => stage.name),
+      ['Starter', 'Improver']
+    )
+    // Curriculum classes are not listed on the Level page.
+    await page.assertNotExists('text=Water Confidence WTS001')
     const edit = page.getByRole('link', { name: 'Edit in Curriculum' })
     assert.include(
       (await edit.getAttribute('href'))!,
@@ -109,7 +112,6 @@ test.group('Level curriculum', (group) => {
     visit,
     route,
     browserContext,
-    assert,
   }) => {
     const { user, curriculum, level } = await setup()
     await LevelStage.create({
@@ -124,9 +126,8 @@ test.group('Level curriculum', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('levels.show', { id: level.id }))
-    await page.assertTextContains('body', '1. Starter')
+    await page.assertTextContains('body', 'Starter')
     await page.assertVisible(page.getByRole('button', { name: 'Add class' }))
-    assert.isAbove(await page.getByText('Starter').count(), 1)
   })
 
   test('a refused link shows the reason and changes nothing', async ({
