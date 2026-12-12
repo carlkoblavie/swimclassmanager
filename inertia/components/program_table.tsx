@@ -30,7 +30,7 @@ import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
 import ClassDuplicateForm from '~/components/class_duplicate_form'
 import ClassEditForm from '~/components/class_edit_form'
-import ClassForm, { type ClassSkillOption } from '~/components/class_form'
+import { type ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
 import ProgramLevelAddForm from '~/components/program_level_add_form'
 import type { CurriculumChoice } from '~/components/level_form'
@@ -75,7 +75,6 @@ function StageAccordion({
   level,
   duplicateLevels,
   stageClasses,
-  canCreateClass,
   termOptions,
   instructorOptions,
   pendingInstructorOptions,
@@ -87,7 +86,6 @@ function StageAccordion({
   level: Data.Level
   duplicateLevels: Data.Level[]
   stageClasses: SwimmingClass[]
-  canCreateClass: boolean
   termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
@@ -95,19 +93,11 @@ function StageAccordion({
   open: boolean
   onToggle: () => void
 }) {
-  const [addingClass, setAddingClass] = useState(false)
   const [editingClassId, setEditingClassId] = useState<number | null>(null)
   const [duplicatingClassId, setDuplicatingClassId] = useState<number | null>(null)
   const [instructorsOpen, setInstructorsOpen] = useState(false)
-  const addFormRef = useRef<HTMLDivElement>(null)
   const editFormRef = useRef<HTMLDivElement>(null)
   const duplicateFormRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (addingClass) {
-      addFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [addingClass])
 
   useEffect(() => {
     if (editingClassId !== null) {
@@ -189,21 +179,7 @@ function StageAccordion({
               </Card>
             </Guard>
 
-            {addingClass && (
-              <Box ref={addFormRef} style={{ scrollMarginTop: 84 }}>
-                <ClassForm
-                  level={level}
-                  initialStageId={stage.id}
-                  termOptions={termOptions}
-                  skillOptions={skillOptions}
-                  redirectBack
-                  lockStage
-                  onClose={() => setAddingClass(false)}
-                />
-              </Box>
-            )}
-
-            {stageClasses.length === 0 && !addingClass && (
+            {stageClasses.length === 0 && (
               <Text size="sm" c="dimmed">
                 No classes in this stage yet.
               </Text>
@@ -239,7 +215,6 @@ function StageAccordion({
                             size="sm"
                             aria-label={`Edit ${swimmingClass.name}`}
                             onClick={() => {
-                              setAddingClass(false)
                               setDuplicatingClassId(null)
                               setEditingClassId((current) =>
                                 current === swimmingClass.id ? null : swimmingClass.id
@@ -257,7 +232,6 @@ function StageAccordion({
                             size="sm"
                             aria-label={`Duplicate ${swimmingClass.name}`}
                             onClick={() => {
-                              setAddingClass(false)
                               setEditingClassId(null)
                               setDuplicatingClassId((current) =>
                                 current === swimmingClass.id ? null : swimmingClass.id
@@ -325,25 +299,6 @@ function StageAccordion({
                 )}
               </Stack>
             ))}
-
-            {canCreateClass && (
-              <Guard for="class.manage">
-                <Button
-                  type="button"
-                  variant="default"
-                  size="xs"
-                  leftSection={<IconPlus size={14} />}
-                  onClick={() => {
-                    setEditingClassId(null)
-                    setDuplicatingClassId(null)
-                    setAddingClass((current) => !current)
-                  }}
-                  style={{ alignSelf: 'flex-start' }}
-                >
-                  {addingClass ? 'Close form' : 'Add class'}
-                </Button>
-              </Guard>
-            )}
           </Stack>
         </Box>
       )}
@@ -364,7 +319,6 @@ function StageAccordion({
 function LevelCard({
   level,
   classes,
-  canCreateClass,
   duplicateLevels,
   termOptions,
   instructorOptions,
@@ -373,7 +327,6 @@ function LevelCard({
 }: {
   level: Data.Level
   classes: SwimmingClass[]
-  canCreateClass: boolean
   duplicateLevels: Data.Level[]
   termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
@@ -476,7 +429,6 @@ function LevelCard({
               level={level}
               duplicateLevels={duplicateLevels}
               stageClasses={classesByStage.get(stage.id) ?? []}
-              canCreateClass={canCreateClass}
               termOptions={termOptions}
               instructorOptions={instructorOptions}
               pendingInstructorOptions={pendingInstructorOptions}
@@ -714,7 +666,6 @@ function ProgramRows({
               <LevelCard
                 level={level}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
-                canCreateClass={program.isActive && level.available}
                 duplicateLevels={levels}
                 termOptions={termOptions}
                 instructorOptions={instructorOptions}

@@ -107,7 +107,7 @@ test.group('Programs index', (group) => {
     await page.assertNotExists('text=Unavailable')
   })
 
-  test('class managers can open the inline class builder from an available stage', async ({
+  test('stage rows have no Add class button: classes come from the curriculum', async ({
     visit,
     route,
     browserContext,
@@ -148,12 +148,8 @@ test.group('Programs index', (group) => {
 
     const page = await visit(route('programs.index'))
     await page.getByRole('button', { name: /Water Discovery/ }).click()
-    await page.getByRole('button', { name: 'Add class' }).click()
-
-    await page.assertPath(route('programs.index'))
-    await page.assertVisible(page.getByLabel('Class name'))
-    await page.assertVisible(page.getByText('Front float', { exact: true }))
-    await page.assertVisible(page.getByRole('button', { name: 'Save' }))
+    await page.assertVisible('text=No classes in this stage yet.')
+    await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
   })
 
   test('program managers can add a level from the expanded program row', async ({
@@ -265,7 +261,7 @@ test.group('Programs index', (group) => {
     await page.assertVisible('text=Evening squad')
     await page.assertVisible('text=ST90CL01')
     await page.assertVisible(page.getByText('Front float', { exact: true }))
-    await page.assertVisible(page.getByRole('button', { name: 'Add class' }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
     await page.getByRole('button', { name: 'Edit Evening squad' }).click()
     await page.assertVisible(page.getByLabel('Class name'))
     await page.assertVisible(page.getByLabel('Duration (mins)'))

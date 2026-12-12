@@ -17,13 +17,12 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { Form, Link } from '@adonisjs/inertia/react'
-import { IconChevronDown, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconChevronDown, IconCopy, IconPencil, IconTrash } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
 import ClassDuplicateForm from '~/components/class_duplicate_form'
-import ClassForm from '~/components/class_form'
 import type { ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
 import MetaStrip from '~/components/meta_strip'
@@ -81,16 +80,8 @@ export default function LevelsShow({
       return next
     })
 
-  const [addStageId, setAddStageId] = useState<number | null>(null)
   const [duplicateClassId, setDuplicateClassId] = useState<number | null>(null)
-  const addFormRef = useRef<HTMLDivElement>(null)
   const duplicateFormRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (addStageId !== null) {
-      addFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [addStageId])
 
   useEffect(() => {
     if (duplicateClassId !== null) {
@@ -246,7 +237,7 @@ export default function LevelsShow({
                   <Collapse expanded={isOpen}>
                     <Divider />
                     <Stack gap="sm" p="md">
-                      {stageClasses.length === 0 && addStageId !== stage.id && (
+                      {stageClasses.length === 0 && (
                         <Text size="sm" c="dimmed">
                           No classes in this stage yet.
                         </Text>
@@ -293,7 +284,6 @@ export default function LevelsShow({
                                       color="gray"
                                       aria-label="Duplicate class"
                                       onClick={() => {
-                                        setAddStageId(null)
                                         setDuplicateClassId((current) =>
                                           current === swimmingClass.id ? null : swimmingClass.id
                                         )
@@ -343,33 +333,6 @@ export default function LevelsShow({
                           )}
                         </Stack>
                       ))}
-
-                      <Guard for="class.manage">
-                        {addStageId === stage.id ? (
-                          <Box ref={addFormRef} style={{ scrollMarginTop: 84 }}>
-                            <ClassForm
-                              key={stage.id}
-                              level={level}
-                              initialStageId={stage.id}
-                              termOptions={termOptions}
-                              skillOptions={skillBankSkills}
-                              onClose={() => setAddStageId(null)}
-                            />
-                          </Box>
-                        ) : (
-                          <Button
-                            variant="light"
-                            leftSection={<IconPlus size={14} />}
-                            onClick={() => {
-                              setDuplicateClassId(null)
-                              setAddStageId(stage.id)
-                            }}
-                            style={{ alignSelf: 'flex-start' }}
-                          >
-                            Add class
-                          </Button>
-                        )}
-                      </Guard>
                     </Stack>
                   </Collapse>
                 </Card>

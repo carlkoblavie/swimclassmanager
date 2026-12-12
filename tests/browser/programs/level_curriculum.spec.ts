@@ -127,7 +127,7 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('levels.show', { id: level.id }))
     await page.assertTextContains('body', 'Starter')
-    await page.assertVisible(page.getByRole('button', { name: 'Add class' }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
   })
 
   test('a refused link shows the reason and changes nothing', async ({
