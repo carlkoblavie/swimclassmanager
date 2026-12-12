@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
@@ -267,36 +268,10 @@ test.group('Class series authoring service', (group) => {
     assert.equal(lesson.lessonActivities[0].durationMinutes, 7)
   })
 
-  test('selected skill curriculum activities are copied into scoped activity bank suggestions', async ({
-    assert,
-  }) => {
-    const { school, level, createClass, skill, activity } = await setupContext()
+  test('school activity bank items must match the class curriculum skills', async ({ assert }) => {
+    const { school, createClass, scheduleClass } = await setupContext()
     const created = await createClass()
-    await created.load('classSkills', (classSkillQuery) =>
-      classSkillQuery.preload('levelStageSkill', (skillQuery) => skillQuery.preload('activities'))
-    )
-
-    const bankService = new SchoolActivityBankService()
-    const bank = await bankService.forOrganisation(
-      school.organisationId,
-      bankService.scopeFromClassSkills(created.levelId, created.levelStageId, created.classSkills)
-    )
-    const coreSkills = bank.find((category) => category.name === 'Core Skills')
-    const suggestedActivity = coreSkills?.activities.find(
-      (candidate) => candidate.levelStageActivityId === activity.id
-    )
-
-    assert.exists(suggestedActivity)
-    assert.equal(suggestedActivity?.name, 'Standing twists')
-    assert.equal(suggestedActivity?.focusArea, skill.name)
-    assert.equal(suggestedActivity?.levelId, level.id)
-    assert.equal(suggestedActivity?.levelStageSkillId, skill.id)
-    assert.equal(suggestedActivity?.levelStageActivityId, activity.id)
-  })
-
-  test('school activity bank items must match the class curriculum scope', async ({ assert }) => {
-    const { school, createClass } = await setupContext()
-    const created = await createClass()
+    const scheduled = await scheduleClass(created.id)
     const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const category = bank[0]
     const otherCurriculum = await seedCurriculum({
@@ -306,36 +281,80 @@ test.group('Class series authoring service', (group) => {
       skill: 'Adult Treading',
       activity: 'Adult Deep Water Tread',
     })
-    const adultActivity = await SchoolActivity.create({
+    const kick = await SkillBankSkill.create({
       organisationId: school.organisationId,
-      schoolActivityCategoryId: category.id,
+      sourceType: 'custom',
+      sourceKey: null,
+      sourceVersion: null,
+      family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+      name: 'Flutter kick',
+      description: null,
+      passCriteria: 'Kicks from the hips',
+      position: 2,
+      isActive: true,
+      createdByUserId: null,
+    })
+    const treading = await SkillBankSkill.create({
+      organisationId: school.organisationId,
+      sourceType: 'custom',
+      sourceKey: null,
+      sourceVersion: null,
+      family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+      name: 'Treading water',
+      description: null,
+      passCriteria: 'Treads for 30 seconds',
+      position: 3,
+      isActive: true,
+      createdByUserId: null,
+    })
+    const curriculumClass = await scheduled.related('curriculumClass').query().firstOrFail()
+    await curriculumClass.related('skills').attach([kick.id])
+
+    const activityFor = (name: string, tags: Partial<SchoolActivity> = {}) =>
+      SchoolActivity.create({
+        organisationId: school.organisationId,
+        schoolActivityCategoryId: category.id,
+        name,
+        focusArea: null,
+        ledBy: LessonActivityLeader.INSTRUCTOR,
+        description: `${name} description`,
+        equipment: null,
+        safetyNotes: null,
+        successCue: null,
+        progressionEasier: null,
+        progressionHarder: null,
+        durationMinutes: 10,
+        position: 99,
+        isActive: true,
+        ...tags,
+      })
+    // Another Level's stage tags, but no skill tags: in scope.
+    const otherStage = await activityFor('Other stage float', {
       levelId: otherCurriculum.level.id,
       levelStageId: otherCurriculum.stage.id,
-      levelStageSkillId: otherCurriculum.skill.id,
-      levelStageActivityId: otherCurriculum.activity.id,
-      name: 'Adult-only treading drill',
-      focusArea: 'Adult deep water safety',
-      ledBy: LessonActivityLeader.INSTRUCTOR,
-      description: 'A deep-water adult activity.',
-      equipment: null,
-      safetyNotes: null,
-      successCue: 'Maintains a calm tread.',
-      progressionEasier: null,
-      progressionHarder: null,
-      durationMinutes: 10,
-      position: 99,
-      isActive: true,
+    })
+    const treadingDrill = await activityFor('Adult-only treading drill')
+    await db.table('school_activity_skill_bank_skills').insert({
+      school_activity_id: treadingDrill.id,
+      skill_bank_skill_id: treading.id,
     })
 
     await expectAuthoringError(
       assert,
       () =>
-        new ClassSeriesAuthoringService().planLesson(created, {
+        new ClassSeriesAuthoringService().planLesson(scheduled, {
           objectives: ['Keep activities in scope for this class.'],
-          schoolActivityIds: [adultActivity.id],
+          schoolActivityIds: [treadingDrill.id],
         }),
       'A selected activity bank item does not match this class curriculum.'
     )
+
+    const lesson = await new ClassSeriesAuthoringService().planLesson(scheduled, {
+      objectives: ['Untagged activities are always in scope.'],
+      schoolActivityIds: [otherStage.id],
+    })
+    await lesson.load('lessonActivities')
+    assert.equal(lesson.lessonActivities[0].schoolActivityId, otherStage.id)
   })
 
   test("lesson planning stops at the level's classes count", async ({ assert }) => {

@@ -20,7 +20,11 @@ export default class LearnerEnrolmentService {
         .where('schoolId', school.id)
         .whereNull('cancelledAt')
         .preload('level')
-        .preload('prerequisiteStage')
+        .preload('curriculumClass', (curriculumClassQuery) =>
+          curriculumClassQuery.preload('prerequisites', (prerequisiteQuery) =>
+            prerequisiteQuery.orderBy('name')
+          )
+        )
         .preload('term')
         .first()
 
@@ -29,21 +33,27 @@ export default class LearnerEnrolmentService {
       }
       const termId = swimmingClass.termId
 
-      if (swimmingClass.prerequisiteStageId && swimmingClass.prerequisiteStage) {
+      // A learner meets a prerequisite with an active enrolment, at this school, in a class
+      // instance that runs the prerequisite curriculum class.
+      const unmet: string[] = []
+      for (const prerequisite of swimmingClass.curriculumClass.prerequisites) {
         const clearedLearnerIds = await Enrollment.query({ client: trx })
           .where('schoolId', school.id)
           .whereIn('learnerId', input.learnerIds)
           .where('status', EnrollmentStatus.ACTIVE)
           .whereHas('swimmingClass', (classQuery) =>
-            classQuery.where('levelStageId', swimmingClass.prerequisiteStageId!)
+            classQuery.where('schoolId', school.id).where('curriculumClassId', prerequisite.id)
           )
           .distinct('learnerId')
 
         if (clearedLearnerIds.length !== input.learnerIds.length) {
-          throw new EnrollmentException(
-            `Learners must clear ${swimmingClass.prerequisiteStage.name} before joining this class.`
-          )
+          unmet.push(prerequisite.name)
         }
+      }
+      if (unmet.length > 0) {
+        throw new EnrollmentException(
+          `Learners must clear ${listNames(unmet)} before joining this class.`
+        )
       }
 
       const enrollments = await Enrollment.query({ client: trx })
@@ -151,4 +161,11 @@ export default class LearnerEnrolmentService {
       await enrollment.related('lessons').sync([])
     })
   }
+}
+
+/** "A", "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  return names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }

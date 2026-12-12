@@ -461,11 +461,6 @@ export default class ClassSeriesAuthoringService {
       return []
     }
     const activityIds = uniqueNumbers(requested)
-    const curriculumSkills = await this.lessonCurriculumSkills(swimmingClass, trx)
-    const allowedSkillIds = new Set(curriculumSkills.map((skill) => skill.id))
-    const allowedLegacyActivityIds = new Set(
-      curriculumSkills.flatMap((skill) => (skill.activities ?? []).map((activity) => activity.id))
-    )
 
     const organisationId = await this.classOrganisationId(swimmingClass, trx)
     const activities = await SchoolActivity.query({ client: trx })
@@ -478,14 +473,28 @@ export default class ClassSeriesAuthoringService {
       throw new ClassAuthoringException('Choose activities from this organisation’s activity bank.')
     }
 
+    // The class's Activity Bank scope (see `SchoolActivityBankService.scopeFromSkills`): an
+    // activity untagged by skill, or tagged with one of the curriculum class's skills.
+    const classSkillRows: { skill_bank_skill_id: number }[] = await trx
+      .from('curriculum_class_skills')
+      .where('curriculum_class_id', swimmingClass.curriculumClassId)
+      .select('skill_bank_skill_id')
+    const classSkillIds = new Set(classSkillRows.map((row) => row.skill_bank_skill_id))
+    const tags = await trx
+      .from('school_activity_skill_bank_skills')
+      .whereIn('school_activity_id', activityIds)
+      .select('school_activity_id', 'skill_bank_skill_id')
+    const tagsByActivity = new Map<number, number[]>()
+    for (const tag of tags as { school_activity_id: number; skill_bank_skill_id: number }[]) {
+      tagsByActivity.set(tag.school_activity_id, [
+        ...(tagsByActivity.get(tag.school_activity_id) ?? []),
+        tag.skill_bank_skill_id,
+      ])
+    }
+
     for (const activity of activities) {
-      if (
-        (activity.levelId !== null && activity.levelId !== swimmingClass.levelId) ||
-        (activity.levelStageId !== null && activity.levelStageId !== swimmingClass.levelStageId) ||
-        (activity.levelStageSkillId !== null && !allowedSkillIds.has(activity.levelStageSkillId)) ||
-        (activity.levelStageActivityId !== null &&
-          !allowedLegacyActivityIds.has(activity.levelStageActivityId))
-      ) {
+      const skillTags = tagsByActivity.get(activity.id) ?? []
+      if (skillTags.length > 0 && !skillTags.some((skillId) => classSkillIds.has(skillId))) {
         throw new ClassAuthoringException(
           'A selected activity bank item does not match this class curriculum.'
         )

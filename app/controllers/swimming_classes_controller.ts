@@ -105,11 +105,6 @@ export default class SwimmingClassesController {
         stageQuery.preload('skills', (skillQuery) => skillQuery.preload('activities'))
       )
       .withScopes((scopes) => scopes.withCurriculumContent())
-      .preload('classSkills', (skillsQuery) =>
-        skillsQuery
-          .preload('skillBankSkill')
-          .preload('levelStageSkill', (skillQuery) => skillQuery.preload('activities'))
-      )
       .preload('lessons', (lessonsQuery) =>
         lessonsQuery
           .preload('lessonActivities', (activitiesQuery) =>
@@ -158,19 +153,10 @@ export default class SwimmingClassesController {
     const stageInstructors = await new StageInstructorService().mapForSchool(schoolId, [
       swimmingClass.levelStageId,
     ])
+    // The Activity Bank is scoped by the curriculum class's skills (untagged activities too).
     const bank = await activityBank.forOrganisation(
       user.activeOrganisationId!,
-      swimmingClass.classSkills.length > 0
-        ? activityBank.scopeFromClassSkills(
-            swimmingClass.levelId,
-            swimmingClass.levelStageId,
-            swimmingClass.classSkills
-          )
-        : activityBank.scopeFromCurriculumSkills(
-            swimmingClass.levelId,
-            swimmingClass.levelStageId,
-            swimmingClass.levelStage?.skills ?? []
-          )
+      activityBank.scopeFromSkills(swimmingClass.curriculumClass.skills.map((skill) => skill.id))
     )
 
     const [instructorMemberships, pendingInstructorInvitations] = await Promise.all([
