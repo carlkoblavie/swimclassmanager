@@ -43,40 +43,42 @@ export default function LevelCurriculumPanel({ levelId, link, options }: Props) 
         <Card withBorder shadow="none" padding="md">
           <Form route="level_curricula.update" routeParams={{ id: levelId }}>
             {({ processing }) => (
-              <Group align="flex-start" gap="md" wrap="wrap">
-                <NativeSelect
-                  label="Curriculum"
-                  name="curriculumId"
-                  value={curriculumId}
-                  onChange={(event) => {
-                    setCurriculumId(event.currentTarget.value)
-                    setStageCount(0)
-                  }}
-                  data={[
-                    { value: '', label: 'No curriculum' },
-                    ...options.map((option) => ({
-                      value: option.id.toString(),
-                      label: option.name,
-                    })),
-                  ]}
-                />
-                {chosen && (
-                  <>
-                    <CurriculumStageChecklist
-                      stages={chosen.stages}
-                      value={stageCount}
-                      onChange={(count) => {
-                        setStageCount(count)
-                        setStageError(null)
-                      }}
-                    />
-                    <input type="hidden" name="stageCount" value={stageCount || ''} />
-                    {stageError && (
-                      <Text c="red" size="sm">
-                        {stageError}
-                      </Text>
-                    )}
-                  </>
+              <Stack gap="md" align="flex-start">
+                <Group align="flex-start" gap="xl" wrap="wrap">
+                  <NativeSelect
+                    label="Curriculum"
+                    name="curriculumId"
+                    value={curriculumId}
+                    onChange={(event) => {
+                      setCurriculumId(event.currentTarget.value)
+                      setStageCount(0)
+                    }}
+                    data={[
+                      { value: '', label: 'No curriculum' },
+                      ...options.map((option) => ({
+                        value: option.id.toString(),
+                        label: option.name,
+                      })),
+                    ]}
+                  />
+                  {chosen && (
+                    <>
+                      <CurriculumStageChecklist
+                        stages={chosen.stages}
+                        value={stageCount}
+                        onChange={(count) => {
+                          setStageCount(count)
+                          setStageError(null)
+                        }}
+                      />
+                      <input type="hidden" name="stageCount" value={stageCount || ''} />
+                    </>
+                  )}
+                </Group>
+                {stageError && (
+                  <Text c="red" size="sm">
+                    {stageError}
+                  </Text>
                 )}
                 <Button
                   type="submit"
@@ -90,7 +92,7 @@ export default function LevelCurriculumPanel({ levelId, link, options }: Props) 
                 >
                   Save curriculum
                 </Button>
-              </Group>
+              </Stack>
             )}
           </Form>
         </Card>
