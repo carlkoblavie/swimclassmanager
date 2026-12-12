@@ -12,7 +12,9 @@ import { EnrollmentStatus } from '#values/enrollment_status'
 import InvitationTransformer from '#transformers/invitation_transformer'
 import MembershipTransformer from '#transformers/membership_transformer'
 import SchoolActivityCategoryTransformer from '#transformers/school_activity_category_transformer'
-import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
+import SwimmingClassTransformer, { parseSkillIds } from '#transformers/swimming_class_transformer'
+import { skillContent } from '#services/curriculum_class_content'
+import SkillBankSkill from '#models/skill_bank_skill'
 import { RoleName } from '#values/role'
 
 export default class SwimmingClassesController {
@@ -46,10 +48,7 @@ export default class SwimmingClassesController {
       .preload('level', (levelQuery) => levelQuery.preload('program'))
       .preload('term', (termQuery) => termQuery.preload('swimYear'))
       .preload('levelStage')
-      .preload('prerequisiteStage', (stageQuery) => stageQuery.preload('level'))
-      .preload('classSkills', (skillsQuery) =>
-        skillsQuery.preload('skillBankSkill').preload('levelStageSkill')
-      )
+      .withScopes((scopes) => scopes.withCurriculumContent())
       .preload('lessons', (lessonsQuery) => lessonsQuery.orderBy('date'))
       .withCount('enrollments', (enrollmentsQuery) => {
         enrollmentsQuery.where('status', EnrollmentStatus.ACTIVE).as('enrolledCount')
@@ -105,7 +104,7 @@ export default class SwimmingClassesController {
       .preload('levelStage', (stageQuery) =>
         stageQuery.preload('skills', (skillQuery) => skillQuery.preload('activities'))
       )
-      .preload('prerequisiteStage', (stageQuery) => stageQuery.preload('level'))
+      .withScopes((scopes) => scopes.withCurriculumContent())
       .preload('classSkills', (skillsQuery) =>
         skillsQuery
           .preload('skillBankSkill')
@@ -136,6 +135,22 @@ export default class SwimmingClassesController {
       }
       canManageLessons = staffing.some((row) => row.role === ClassInstructorRole.LEAD)
     }
+
+    // Lessons keep their own skills (history): resolve every lesson's skill ids against the
+    // bank, not against the class's current curriculum skills.
+    const lessonSkillIds = [
+      ...new Set(swimmingClass.lessons.flatMap((lesson) => parseSkillIds(lesson.skills))),
+    ]
+    const lessonSkillBank =
+      lessonSkillIds.length > 0
+        ? await SkillBankSkill.query()
+            .whereIn('id', lessonSkillIds)
+            .where((query) =>
+              query
+                .where('organisationId', user.activeOrganisationId!)
+                .orWhereNull('organisationId')
+            )
+        : []
 
     const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(schoolId, [
       swimmingClass.levelId,
@@ -188,6 +203,7 @@ export default class SwimmingClassesController {
       activityBank: SchoolActivityCategoryTransformer.transform(bank),
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInstructorInvitations),
+      lessonSkillBank: lessonSkillBank.map(skillContent),
       canManageLessons,
     })
   }

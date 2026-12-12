@@ -1,4 +1,5 @@
-import { belongsTo, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import { belongsTo, hasMany, manyToMany, scope } from '@adonisjs/lucid/orm'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { CurriculumClassSchema } from '#database/schema'
@@ -42,6 +43,15 @@ export default class CurriculumClass extends CurriculumClassSchema {
     pivotTimestamps: true,
   })
   declare prerequisites: ManyToMany<typeof CurriculumClass>
+
+  /**
+   * Preload the content class displays read live (goals, skills, prerequisites); shape it with
+   * `curriculumClassContent`.
+   */
+  static withContent = scope((scopeQuery) => {
+    const query = scopeQuery as ModelQueryBuilderContract<typeof CurriculumClass>
+    query.preload('goals').preload('skills').preload('prerequisites')
+  })
 
   /** Library names are unique per organisation, ignoring case. `name` must already be trimmed. */
   static async nameTaken(

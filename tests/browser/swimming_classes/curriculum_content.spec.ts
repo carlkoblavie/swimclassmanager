@@ -1,0 +1,173 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { DateTime } from 'luxon'
+import { UserFactory } from '#database/factories/user_factory'
+import { SchoolFactory } from '#database/factories/school_factory'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
+import ClassLesson from '#models/class_lesson'
+import ClassSkill from '#models/class_skill'
+import CurriculumClassGoal from '#models/curriculum_class_goal'
+import SkillBankSkill from '#models/skill_bank_skill'
+import type School from '#models/school'
+import { seedRoles, joinSchool, seedLinkedLevel, seedSwimYear } from '#tests/helpers'
+import { SkillBankFamilyKey } from '#values/skill_bank_family'
+import { RoleName } from '#values/role'
+
+function bankSkill(organisationId: number, name: string) {
+  return SkillBankSkill.create({
+    organisationId,
+    sourceType: 'custom',
+    sourceKey: null,
+    sourceVersion: null,
+    family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+    name,
+    description: null,
+    passCriteria: `${name} pass criteria`,
+    position: 1,
+    isActive: true,
+    createdByUserId: null,
+  })
+}
+
+/** A manager and a scheduled instance of the Level's first curriculum class. */
+async function scheduledClass(school: School) {
+  const { term } = await seedSwimYear(school)
+  const linked = await seedLinkedLevel(school)
+  const curriculumClass = linked.curriculumClasses[0][0]
+  const swimmingClass = await SwimmingClassFactory.merge({
+    schoolId: school.id,
+    termId: term.id,
+    levelId: linked.level.id,
+    levelStageId: linked.levelStages[0].id,
+    curriculumClassId: curriculumClass.id,
+    name: curriculumClass.name,
+    aim: 'Old class aim',
+  }).create()
+  return { ...linked, term, curriculumClass, swimmingClass }
+}
+
+test.group('Class content from the curriculum', (group) => {
+  group.each.setup(async () => {
+    const truncate = await testUtils.db().truncate()
+    await seedRoles()
+    return truncate
+  })
+
+  test('editing the curriculum class name/objective shows on the class page', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const { curriculumClass, swimmingClass } = await scheduledClass(school)
+    curriculumClass.name = 'Renamed Splash'
+    curriculumClass.mainObjective = 'Glide on the front for five metres'
+    await curriculumClass.save()
+    await CurriculumClassGoal.create({
+      curriculumClassId: curriculumClass.id,
+      position: 1,
+      text: 'Push and glide unaided',
+    })
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Renamed Splash' }))
+    await page.assertVisible(page.getByText('Glide on the front for five metres').first())
+    await page.assertVisible(page.getByText('• Push and glide unaided').first())
+    await page.assertNotExists(page.getByText('Old class aim'))
+  })
+
+  test('class page skills come from the curriculum class', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const { curriculumClass, swimmingClass } = await scheduledClass(school)
+    const frontFloat = await bankSkill(school.organisationId, 'Front float')
+    const oldSkill = await bankSkill(school.organisationId, 'Old skill')
+    await curriculumClass.related('skills').attach([frontFloat.id])
+    await ClassSkill.create({ swimmingClassId: swimmingClass.id, skillBankSkillId: oldSkill.id })
+    // A planned lesson with no skills of its own shows the class's skills.
+    await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: DateTime.now().plus({ weeks: 1 }).startOf('week'),
+      objectives: 'Float on the front',
+    })
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
+
+    await page.assertVisible(page.getByText('Front float', { exact: true }).first())
+    await page.assertNotExists(page.getByText('Old skill', { exact: true }))
+  })
+
+  test('a lesson keeps showing a skill removed from the curriculum class', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const { curriculumClass, swimmingClass } = await scheduledClass(school)
+    const sculling = await bankSkill(school.organisationId, 'Sculling')
+    const backFloat = await bankSkill(school.organisationId, 'Back float')
+    await curriculumClass.related('skills').attach([sculling.id, backFloat.id])
+    await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: DateTime.now().plus({ weeks: 1 }).startOf('week'),
+      objectives: 'Scull on the back',
+      skills: JSON.stringify([sculling.id]),
+    })
+    await curriculumClass.related('skills').detach([sculling.id])
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
+
+    await page.assertVisible(page.getByText('Sculling', { exact: true }).first())
+    await page.assertNotExists(page.getByText('Back float', { exact: true }))
+  })
+
+  test('an unscheduled curriculum class row on Programs shows its details', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    await seedSwimYear(school)
+    const { curriculumClasses } = await seedLinkedLevel(school, {
+      classNamesByStage: [['Stroke Correction INT000'], []],
+    })
+    const curriculumClass = curriculumClasses[0][0]
+    curriculumClass.mainObjective = 'Fix the freestyle catch'
+    await curriculumClass.save()
+    await CurriculumClassGoal.create({
+      curriculumClassId: curriculumClass.id,
+      position: 1,
+      text: 'Swim 10 metres with a high elbow',
+    })
+    const catchSkill = await bankSkill(school.organisationId, 'High elbow catch')
+    await curriculumClass.related('skills').attach([catchSkill.id])
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('programs.index'))
+    await page.getByRole('button', { name: /Starter/ }).click()
+
+    await page.assertVisible(page.getByText('Stroke Correction INT000', { exact: true }))
+    await page.assertVisible(page.getByText('30 min · No lessons yet'))
+    await page.assertVisible(page.getByRole('button', { name: 'Schedule lessons' }))
+    await page.getByRole('button', { name: 'View details' }).click()
+
+    await page.assertVisible(page.getByText('Fix the freestyle catch').last())
+    await page.assertVisible(page.getByText('Swim 10 metres with a high elbow'))
+    await page.assertVisible(page.getByText('High elbow catch'))
+  })
+})

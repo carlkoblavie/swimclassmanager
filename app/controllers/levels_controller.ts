@@ -103,10 +103,7 @@ export default class LevelsController {
           .preload('level', (levelQuery) => levelQuery.preload('program'))
           .preload('term', (termQuery) => termQuery.preload('swimYear'))
           .preload('levelStage')
-          .preload('prerequisiteStage', (stageQuery) => stageQuery.preload('level'))
-          .preload('classSkills', (skillsQuery) =>
-            skillsQuery.preload('skillBankSkill').preload('levelStageSkill')
-          )
+          .withScopes((scopes) => scopes.withCurriculumContent())
           .preload('lessons', (lessonsQuery) => lessonsQuery.orderBy('date'))
           .orderBy('levelStageId')
           .orderBy('name')

@@ -10,6 +10,15 @@ export type LevelClassRow = {
   name: string
   durationMinutes: number
   position: number
+  aim: string | null
+  assessmentGoals: string[]
+  skills: {
+    id: number
+    name: string
+    passCriteria: string | null
+    activities: { id: number; name: string }[]
+  }[]
+  prerequisites: { id: number; name: string }[]
 }
 
 /** A Level's curriculum classes keyed levelId → levelStageId. */

@@ -1,7 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import { DateTime } from 'luxon'
 import type ClassLesson from '#models/class_lesson'
-import type ClassSkill from '#models/class_skill'
+import type CurriculumClass from '#models/curriculum_class'
 import type Invitation from '#models/invitation'
 import type LessonActivity from '#models/lesson_activity'
 import type Level from '#models/level'
@@ -17,6 +17,10 @@ import type SwimmingClass from '#models/swimming_class'
 import type Term from '#models/term'
 import type User from '#models/user'
 import { ClassInstructorRole } from '#values/class_instructor_role'
+import {
+  curriculumClassContent,
+  type CurriculumClassContent,
+} from '#services/curriculum_class_content'
 
 type TransformedLessonActivity = {
   id: number
@@ -78,7 +82,8 @@ function parseEquipment(value: string | null): string[] {
     .filter(Boolean)
 }
 
-function parseSkillIds(value: string | null): number[] {
+/** A lesson's own skill ids, from its JSON `skills` column. */
+export function parseSkillIds(value: string | null): number[] {
   if (!value) {
     return []
   }
@@ -93,23 +98,6 @@ function parseSkillIds(value: string | null): number[] {
   }
 
   return []
-}
-
-function parseAssessmentGoals(value: string | null): string[] {
-  if (!value) {
-    return []
-  }
-
-  try {
-    const parsed = JSON.parse(value) as unknown
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-    }
-  } catch {
-    return [value]
-  }
-
-  return [value]
 }
 
 function transformInstructor(instructor: StageInstructor): TransformedInstructor {
@@ -172,8 +160,7 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
     const preloaded = this.resource.$preloaded as {
       level?: Level
       levelStage?: LevelStage
-      prerequisiteStage?: LevelStage & { $preloaded: { level?: Level } }
-      classSkills?: ClassSkill[]
+      curriculumClass?: CurriculumClass
       lessons?: ClassLesson[]
       term?: Term
     }
@@ -181,9 +168,18 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
     const levelPreloaded = level?.$preloaded as { program?: Program } | undefined
     const program = levelPreloaded?.program
     const stage = preloaded.levelStage
-    const prerequisiteStage = preloaded.prerequisiteStage
-    const prerequisiteLevel = prerequisiteStage?.$preloaded?.level
-    const classSkills = preloaded.classSkills ?? []
+    // Content (name, aim, goals, skills, prerequisites, duration) is read live from the
+    // curriculum class; preload it with `SwimmingClass.withCurriculumContent`.
+    const content: CurriculumClassContent = preloaded.curriculumClass
+      ? curriculumClassContent(preloaded.curriculumClass)
+      : {
+          name: this.resource.name,
+          aim: null,
+          durationMinutes: this.resource.durationMinutes,
+          assessmentGoals: [],
+          skills: [],
+          prerequisites: [],
+        }
     const lessons = (preloaded.lessons ?? []).toSorted(
       (a, b) => a.date.toMillis() - b.date.toMillis()
     )
@@ -203,16 +199,17 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
         'levelId',
         'levelStageId',
         'curriculumClassId',
-        'aim',
-        'assessmentGoals',
-        'prerequisiteStageId',
         'code',
-        'name',
         'location',
         'weekday',
-        'durationMinutes',
         'maxLessons',
       ]),
+      name: content.name,
+      aim: content.aim,
+      durationMinutes: content.durationMinutes,
+      assessmentGoals: content.assessmentGoals,
+      skills: content.skills,
+      prerequisites: content.prerequisites,
       weekdayName: this.resource.weekday
         ? (WEEKDAY_NAMES[this.resource.weekday] ?? String(this.resource.weekday))
         : null,
@@ -252,21 +249,6 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
             })),
           }
         : undefined,
-      prerequisiteStage: prerequisiteStage
-        ? {
-            id: prerequisiteStage.id,
-            code: prerequisiteStage.code,
-            name: prerequisiteStage.name,
-            level: prerequisiteLevel
-              ? {
-                  id: prerequisiteLevel.id,
-                  code: prerequisiteLevel.code,
-                  name: prerequisiteLevel.name,
-                }
-              : undefined,
-          }
-        : null,
-      assessmentGoals: parseAssessmentGoals(this.resource.assessmentGoals),
       term: (() => {
         const term = preloaded.term
         if (!term) {
@@ -290,26 +272,6 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
       instructors,
       leadInstructor,
       supportingInstructors,
-      skills: classSkills.flatMap((classSkill) => {
-        const skill = classSkill.skillBankSkill ?? classSkill.levelStageSkill
-        if (!skill) {
-          return []
-        }
-        return [
-          {
-            id: skill.id,
-            name: skill.name,
-            passCriteria: skill.passCriteria,
-            activities:
-              'activities' in skill && Array.isArray(skill.activities)
-                ? skill.activities.map((activity) => ({
-                    id: activity.id,
-                    name: activity.name,
-                  }))
-                : [],
-          },
-        ]
-      }),
       lessons: lessons.map((lesson) => {
         const lessonPreloaded = lesson.$preloaded as {
           lessonActivities?: LessonActivity[]
@@ -322,7 +284,7 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
 
         return {
           id: lesson.id,
-          durationMinutes: lesson.durationMinutes ?? this.resource.durationMinutes,
+          durationMinutes: lesson.durationMinutes ?? content.durationMinutes,
           date: {
             raw: lesson.date.toISODate() ?? '',
             formatted: lesson.date.toFormat('ccc d LLL yyyy'),

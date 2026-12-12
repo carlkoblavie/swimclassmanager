@@ -7,7 +7,6 @@ import Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import LevelStageSkill from '#models/level_stage_skill'
 import SwimmingClass from '#models/swimming_class'
-import ClassSkill from '#models/class_skill'
 import { seedRoles, joinSchool, seedSwimYear, seedLinkedLevel, seedBankSkill } from '#tests/helpers'
 import { RoleName } from '#values/role'
 import SchoolLevelSetting from '#models/school_level_setting'
@@ -189,7 +188,7 @@ test.group('Programs index', (group) => {
       description: null,
     })
     const bankSkill = await seedBankSkill(school.organisationId, skill)
-    const swimmingClass = await SwimmingClass.create({
+    await SwimmingClass.create({
       schoolId: school.id,
       levelId: level.id,
       levelStageId: levelStages[0].id,
@@ -200,23 +199,20 @@ test.group('Programs index', (group) => {
       durationMinutes: 45,
       location: null,
     })
-    await ClassSkill.create({
-      swimmingClassId: swimmingClass.id,
-      skillBankSkillId: bankSkill.id,
-      levelStageSkillId: skill.id,
-    })
+    // Skills are read live from the curriculum class.
+    await curriculumClasses[0][0].related('skills').attach([bankSkill.id])
     await browserContext.loginAs(manager)
 
     const page = await visit(route('programs.index'))
     await page.getByRole('button', { name: /Starter/ }).click()
 
-    await page.assertVisible('text=Evening squad')
+    await page.assertVisible(page.getByRole('link', { name: 'Evening squad', exact: true }))
     await page.assertNotExists('text=ST90CL01')
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Edit Evening squad' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Cancel Evening squad' }))
     await page.getByRole('button', { name: 'View details' }).click()
-    await page.assertVisible(page.getByText('Front float', { exact: true }))
+    await page.assertVisible(page.getByText('Front float'))
   })
 
   test('scheduled classes have no Duplicate button: new classes come from the curriculum', async ({
@@ -246,7 +242,8 @@ test.group('Programs index', (group) => {
 
     const page = await visit(route('programs.index'))
     await page.getByRole('button', { name: /Starter/ }).click()
-    await page.assertVisible('text=Evening squad')
+    // The curriculum objective ("Evening squad objective") now shows too: match the name link.
+    await page.assertVisible(page.getByRole('link', { name: 'Evening squad', exact: true }))
     await page.assertNotExists(page.getByRole('button', { name: 'Duplicate Evening squad' }))
   })
 

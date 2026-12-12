@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Button, Card, Group, Text, Tooltip } from '@mantine/core'
+import { Button, Card, Tooltip } from '@mantine/core'
 import { IconCalendarPlus } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
@@ -60,17 +60,8 @@ export default function StageClassRow({
           rightAction={scheduleButton}
         />
       ) : (
-        <Group justify="space-between" gap="sm" wrap="nowrap" align="flex-start">
-          <Box style={{ minWidth: 0 }}>
-            <Text fw={800} fz="lg">
-              {row.name}
-            </Text>
-            <Text c="dimmed" size="sm" mt={4}>
-              {row.durationMinutes} min · No lessons yet
-            </Text>
-          </Box>
-          {scheduleButton}
-        </Group>
+        // Not scheduled this term: the curriculum class's content, no lessons yet.
+        <ClassDetails content={row} rightAction={scheduleButton} />
       )}
 
       {scheduling && term && (

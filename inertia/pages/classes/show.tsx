@@ -37,6 +37,9 @@ function todayIso() {
 type PageProps = InertiaProps<{
   swimmingClass: Data.SwimmingClass
   activityBank: Data.SchoolActivityCategory[]
+  // Bank skills named by this class's lessons (a lesson keeps its skills after the
+  // curriculum class drops them).
+  lessonSkillBank: Data.SwimmingClass['skills']
   // Whether the current user may generate/plan/edit this class's lessons.
   canManageLessons: boolean
 }>
@@ -90,10 +93,24 @@ function lessonActivityLeaderLabel(value: number | null) {
   return value === 1 ? 'Instructor-led' : null
 }
 
-function lessonSkills(swimmingClass: Data.SwimmingClass): Data.SwimmingClass['skills'] {
-  return swimmingClass.skills.length > 0
-    ? swimmingClass.skills
-    : (swimmingClass.stage?.skills ?? [])
+/**
+ * The skills a lesson assesses: its own `skillIds` resolved against the bank skills the
+ * page received, or, when the lesson names none, the class's current curriculum skills.
+ */
+function lessonSkills(
+  lesson: Lesson,
+  classSkills: Data.SwimmingClass['skills'],
+  lessonSkillBank: Data.SwimmingClass['skills']
+): Data.SwimmingClass['skills'] {
+  if (lesson.skillIds.length === 0) {
+    return classSkills
+  }
+  return lesson.skillIds.flatMap((id) => {
+    const skill =
+      lessonSkillBank.find((candidate) => candidate.id === id) ??
+      classSkills.find((candidate) => candidate.id === id)
+    return skill ? [skill] : []
+  })
 }
 
 function lessonPlanCode(lesson: Lesson) {
@@ -157,7 +174,12 @@ function lessonTimeRange(
   return `${formatClock(start)} – ${formatClock(end)}`
 }
 
-export default function ClassShow({ swimmingClass, activityBank, canManageLessons }: PageProps) {
+export default function ClassShow({
+  swimmingClass,
+  activityBank,
+  lessonSkillBank,
+  canManageLessons,
+}: PageProps) {
   const { url, props } = usePage()
   const [drawerLessonId, setDrawerLessonId] = useState<number | null>(null)
   const [attendanceLessonId, setAttendanceLessonId] = useState<number | null>(null)
@@ -185,7 +207,8 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
       canManageLessons && !canEditLesson && editLessonExists ? editLessonId : null
     )
   }, [canEditLesson, canManageLessons, editLessonExists, editLessonId, url])
-  const skillsForLessons = lessonSkills(swimmingClass)
+  // The class's current skills, from its curriculum class.
+  const skillsForLessons = swimmingClass.skills
   const displayedLessons = focusedLessonId
     ? swimmingClass.lessons.filter((lesson) => lesson.id === focusedLessonId)
     : swimmingClass.lessons
@@ -353,8 +376,10 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
                 </Group>
                 <Text size="sm" c="dimmed">
                   Pre-requisite:{' '}
-                  {swimmingClass.prerequisiteStage
-                    ? `${swimmingClass.level?.name ?? 'Level'} - ${swimmingClass.prerequisiteStage.name}`
+                  {swimmingClass.prerequisites.length > 0
+                    ? swimmingClass.prerequisites
+                        .map((prerequisite) => prerequisite.name)
+                        .join(', ')
                     : 'No prerequisite'}
                 </Text>
                 {swimmingClass.assessmentGoals.length > 0 && (
@@ -707,10 +732,11 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
                     })()}
 
                     {(() => {
-                      const lessonSkillsSelected =
-                        lesson.skillIds && lesson.skillIds.length > 0
-                          ? skillsForLessons.filter((skill) => lesson.skillIds.includes(skill.id))
-                          : skillsForLessons
+                      const lessonSkillsSelected = lessonSkills(
+                        lesson,
+                        skillsForLessons,
+                        lessonSkillBank
+                      )
                       if (lessonSkillsSelected.length === 0) {
                         return null
                       }

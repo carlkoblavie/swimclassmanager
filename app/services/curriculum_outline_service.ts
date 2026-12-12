@@ -5,6 +5,10 @@ import CurriculumStageClass from '#models/curriculum_stage_class'
 import type Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import { byName } from '#services/natural_sort'
+import {
+  curriculumClassContent,
+  type CurriculumClassContent,
+} from '#services/curriculum_class_content'
 
 export type CurriculumTreeNode = {
   id: number
@@ -29,11 +33,9 @@ export type CurriculumOutline = {
   }[]
 }
 
-/** One curriculum class as a Level stage row lists it. */
-export type LevelClassRow = {
+/** One curriculum class as a Level stage row lists it, with its content (shown collapsed). */
+export type LevelClassRow = CurriculumClassContent & {
   curriculumClassId: number
-  name: string
-  durationMinutes: number
   position: number
 }
 
@@ -196,7 +198,7 @@ export default class CurriculumOutlineService {
     }))
   }
 
-  /** Curriculum stages with their placed classes, loaded once per curriculum per instance. */
+  /** Curriculum stages with their placed classes and content, loaded once per curriculum. */
   protected stagesByCurriculum = new Map<number, Promise<CurriculumStage[]>>()
 
   protected curriculumStages(curriculumId: number): Promise<CurriculumStage[]> {
@@ -206,7 +208,11 @@ export default class CurriculumOutlineService {
         .where('curriculumId', curriculumId)
         .orderBy('position')
         .preload('placements', (placements) =>
-          placements.preload('curriculumClass').orderBy('position')
+          placements
+            .preload('curriculumClass', (query) =>
+              query.withScopes((scopes) => scopes.withContent())
+            )
+            .orderBy('position')
         )
         .exec()
       this.stagesByCurriculum.set(curriculumId, stages)
@@ -243,9 +249,8 @@ export default class CurriculumOutlineService {
       byStage.set(
         levelStageId,
         stage.placements.map((placement) => ({
+          ...curriculumClassContent(placement.curriculumClass),
           curriculumClassId: placement.curriculumClassId,
-          name: placement.curriculumClass.name,
-          durationMinutes: placement.curriculumClass.durationMinutes,
           position: placement.position,
         }))
       )

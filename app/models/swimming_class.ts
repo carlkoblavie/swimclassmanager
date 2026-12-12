@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
-import { belongsTo, hasMany } from '@adonisjs/lucid/orm'
+import { belongsTo, hasMany, scope } from '@adonisjs/lucid/orm'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import { SwimmingClassSchema } from '#database/schema'
 import School from '#models/school'
@@ -39,6 +40,18 @@ export default class SwimmingClass extends SwimmingClassSchema {
 
   @hasMany(() => ClassLesson)
   declare lessons: HasMany<typeof ClassLesson>
+
+  /**
+   * Preload the curriculum class this class runs, with the content class displays read live
+   * from it (name, objective, goals, skills, prerequisites). Every query feeding
+   * `SwimmingClassTransformer` applies it.
+   */
+  static withCurriculumContent = scope((scopeQuery) => {
+    const query = scopeQuery as ModelQueryBuilderContract<typeof SwimmingClass>
+    query.preload('curriculumClass', (curriculumClassQuery) =>
+      curriculumClassQuery.withScopes((scopes) => scopes.withContent())
+    )
+  })
 
   get isCancelled(): boolean {
     return this.cancelledAt !== null
