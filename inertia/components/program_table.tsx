@@ -19,7 +19,6 @@ import {
 } from '@mantine/core'
 import {
   IconChevronDown,
-  IconCopy,
   IconPencil,
   IconPlus,
   IconTrash,
@@ -28,7 +27,6 @@ import {
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
-import ClassDuplicateForm from '~/components/class_duplicate_form'
 import ClassEditForm from '~/components/class_edit_form'
 import { type ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
@@ -73,7 +71,6 @@ function stageInstructorSummary(instructors: Stage['instructors']): string {
 function StageAccordion({
   stage,
   level,
-  duplicateLevels,
   stageClasses,
   termOptions,
   instructorOptions,
@@ -84,7 +81,6 @@ function StageAccordion({
 }: {
   stage: Stage
   level: Data.Level
-  duplicateLevels: Data.Level[]
   stageClasses: SwimmingClass[]
   termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
@@ -94,22 +90,14 @@ function StageAccordion({
   onToggle: () => void
 }) {
   const [editingClassId, setEditingClassId] = useState<number | null>(null)
-  const [duplicatingClassId, setDuplicatingClassId] = useState<number | null>(null)
   const [instructorsOpen, setInstructorsOpen] = useState(false)
   const editFormRef = useRef<HTMLDivElement>(null)
-  const duplicateFormRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (editingClassId !== null) {
       editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }, [editingClassId])
-
-  useEffect(() => {
-    if (duplicatingClassId !== null) {
-      duplicateFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [duplicatingClassId])
 
   const stageLessonCount = stageClasses.reduce(
     (total, swimmingClass) => total + swimmingClass.lessons.length,
@@ -214,31 +202,13 @@ function StageAccordion({
                             color="gray"
                             size="sm"
                             aria-label={`Edit ${swimmingClass.name}`}
-                            onClick={() => {
-                              setDuplicatingClassId(null)
+                            onClick={() =>
                               setEditingClassId((current) =>
                                 current === swimmingClass.id ? null : swimmingClass.id
                               )
-                            }}
+                            }
                           >
                             <IconPencil size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Duplicate class">
-                          <ActionIcon
-                            type="button"
-                            variant="subtle"
-                            color="gray"
-                            size="sm"
-                            aria-label={`Duplicate ${swimmingClass.name}`}
-                            onClick={() => {
-                              setEditingClassId(null)
-                              setDuplicatingClassId((current) =>
-                                current === swimmingClass.id ? null : swimmingClass.id
-                              )
-                            }}
-                          >
-                            <IconCopy size={14} />
                           </ActionIcon>
                         </Tooltip>
                         <Form
@@ -283,20 +253,6 @@ function StageAccordion({
                     />
                   </Box>
                 )}
-
-                {duplicatingClassId === swimmingClass.id && (
-                  <Box ref={duplicateFormRef} style={{ scrollMarginTop: 84 }}>
-                    <ClassDuplicateForm
-                      sourceClass={swimmingClass}
-                      levels={duplicateLevels}
-                      termOptions={termOptions}
-                      skillOptions={skillOptions}
-                      redirectBack
-                      onCancel={() => setDuplicatingClassId(null)}
-                      onSuccess={() => setDuplicatingClassId(null)}
-                    />
-                  </Box>
-                )}
               </Stack>
             ))}
           </Stack>
@@ -319,7 +275,6 @@ function StageAccordion({
 function LevelCard({
   level,
   classes,
-  duplicateLevels,
   termOptions,
   instructorOptions,
   pendingInstructorOptions,
@@ -327,7 +282,6 @@ function LevelCard({
 }: {
   level: Data.Level
   classes: SwimmingClass[]
-  duplicateLevels: Data.Level[]
   termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
@@ -427,7 +381,6 @@ function LevelCard({
               key={stage.id}
               stage={stage}
               level={level}
-              duplicateLevels={duplicateLevels}
               stageClasses={classesByStage.get(stage.id) ?? []}
               termOptions={termOptions}
               instructorOptions={instructorOptions}
@@ -666,7 +619,6 @@ function ProgramRows({
               <LevelCard
                 level={level}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
-                duplicateLevels={levels}
                 termOptions={termOptions}
                 instructorOptions={instructorOptions}
                 pendingInstructorOptions={pendingInstructorOptions}

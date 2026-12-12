@@ -277,11 +277,10 @@ test.group('Programs index', (group) => {
     await page.assertNotExists('text=Evening squad')
   })
 
-  test('duplicating a class opens an editable target level and stage form', async ({
+  test('scheduled classes have no Duplicate button: new classes come from the curriculum', async ({
     visit,
     route,
     browserContext,
-    db,
   }) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
@@ -308,24 +307,6 @@ test.group('Programs index', (group) => {
       position: 1,
       classesCount: 10,
       description: 'Intro stage.',
-    })
-    const targetLevel = await Level.create({
-      code: 'P90L909',
-      programId: program.id,
-      name: 'Advanced',
-      ageGroup: '8-12',
-      description: 'Advanced level.',
-      defaultFee: 6000,
-      classesCount: 10,
-      capacity: 8,
-    })
-    const targetStage = await LevelStage.create({
-      code: 'L90ST909',
-      levelId: targetLevel.id,
-      name: 'Deep Water',
-      position: 1,
-      classesCount: 10,
-      description: 'Target stage.',
     })
     const skill = await LevelStageSkill.create({
       levelStageId: sourceStage.id,
@@ -365,24 +346,8 @@ test.group('Programs index', (group) => {
 
     const page = await visit(route('programs.index'))
     await page.getByRole('button', { name: /Water Discovery/ }).click()
-    await page.getByRole('button', { name: 'Duplicate Evening squad' }).click()
-
-    await page.assertVisible(page.getByText('Duplicate class'))
-    await page.assertVisible(page.getByLabel('Target level'))
-    await page.assertVisible(page.getByLabel('Target stage'))
-    await page.getByLabel('Class name').fill('Advanced evening squad')
-    await page.getByLabel('Target level').selectOption(String(targetLevel.id))
-    await page.getByLabel('Target stage').selectOption(String(targetStage.id))
-    await page.getByRole('button', { name: 'Save' }).click()
-
-    await page.assertVisible('text=Class created.')
-    db.assertHas('swimming_classes', {
-      school_id: school.id,
-      level_id: targetLevel.id,
-      level_stage_id: targetStage.id,
-      name: 'Advanced evening squad',
-      duration_minutes: 45,
-    })
+    await page.assertVisible('text=Evening squad')
+    await page.assertNotExists(page.getByRole('button', { name: 'Duplicate Evening squad' }))
   })
 
   test('unavailable levels and non-managers have no stage-level add-class link')

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   ActionIcon,
   Anchor,
@@ -17,12 +17,11 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { Form, Link } from '@adonisjs/inertia/react'
-import { IconChevronDown, IconCopy, IconPencil, IconTrash } from '@tabler/icons-react'
+import { IconChevronDown, IconPencil, IconTrash } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
-import ClassDuplicateForm from '~/components/class_duplicate_form'
 import type { ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
 import MetaStrip from '~/components/meta_strip'
@@ -54,10 +53,8 @@ export default function LevelsShow({
   classes,
   curriculumLink,
   curriculumOptions,
-  termOptions,
   instructorOptions,
   pendingInstructorOptions,
-  skillBankSkills,
 }: PageProps) {
   const skillCount = level.stages.reduce((total, stage) => total + stage.skills.length, 0)
   const levelLessonCount = classes[0]?.levelLessonCount ?? 0
@@ -79,15 +76,6 @@ export default function LevelsShow({
       else next.add(stageId)
       return next
     })
-
-  const [duplicateClassId, setDuplicateClassId] = useState<number | null>(null)
-  const duplicateFormRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (duplicateClassId !== null) {
-      duplicateFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [duplicateClassId])
 
   return (
     <Container size="lg" py="xl">
@@ -277,21 +265,6 @@ export default function LevelsShow({
                                       <IconPencil size={16} />
                                     </ActionIcon>
                                   </Tooltip>
-                                  <Tooltip label="Duplicate">
-                                    <ActionIcon
-                                      type="button"
-                                      variant="subtle"
-                                      color="gray"
-                                      aria-label="Duplicate class"
-                                      onClick={() => {
-                                        setDuplicateClassId((current) =>
-                                          current === swimmingClass.id ? null : swimmingClass.id
-                                        )
-                                      }}
-                                    >
-                                      <IconCopy size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
                                   <Form
                                     route="swimming_classes.update"
                                     routeParams={{ id: swimmingClass.id }}
@@ -318,19 +291,6 @@ export default function LevelsShow({
                               </Guard>
                             </Group>
                           </Card>
-                          {duplicateClassId === swimmingClass.id && (
-                            <Box ref={duplicateFormRef} style={{ scrollMarginTop: 84 }}>
-                              <ClassDuplicateForm
-                                sourceClass={swimmingClass}
-                                levels={[level]}
-                                termOptions={termOptions}
-                                skillOptions={skillBankSkills}
-                                redirectBack
-                                onCancel={() => setDuplicateClassId(null)}
-                                onSuccess={() => setDuplicateClassId(null)}
-                              />
-                            </Box>
-                          )}
                         </Stack>
                       ))}
                     </Stack>
