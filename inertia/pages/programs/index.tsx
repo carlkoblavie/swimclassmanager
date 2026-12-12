@@ -6,27 +6,19 @@ import type { InertiaProps } from '~/types'
 import { Guard } from '~/utils/permissions'
 import ProgramTable from '~/components/program_table'
 import StatCard from '~/components/stat_card'
-import type { ClassSkillOption } from '~/components/class_form'
-import type { CurriculumChoice } from '~/components/level_form'
 
 type PageProps = InertiaProps<{
   programs: Data.Program[]
   classes: Data.SwimmingClass[]
-  termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
-  skillBankSkills: ClassSkillOption[]
-  curriculumOptions: CurriculumChoice[]
 }>
 
 export default function ProgramsIndex({
   programs,
   classes,
-  termOptions,
   instructorOptions,
   pendingInstructorOptions,
-  skillBankSkills,
-  curriculumOptions,
 }: PageProps) {
   const levels = programs.flatMap((program) => program.levels ?? [])
   const availableLevels = levels.filter((level) => level.available)
@@ -73,11 +65,8 @@ export default function ProgramsIndex({
           <ProgramTable
             programs={programs}
             classes={classes}
-            termOptions={termOptions}
             instructorOptions={instructorOptions}
             pendingInstructorOptions={pendingInstructorOptions}
-            skillOptions={skillBankSkills}
-            curriculumOptions={curriculumOptions}
           />
         )}
       </Stack>

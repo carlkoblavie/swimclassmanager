@@ -14,10 +14,9 @@ import {
   Text,
   ThemeIcon,
   Title,
-  Tooltip,
 } from '@mantine/core'
-import { Form, Link } from '@adonisjs/inertia/react'
-import { IconChevronDown, IconPencil, IconTrash } from '@tabler/icons-react'
+import { Link } from '@adonisjs/inertia/react'
+import { IconChevronDown } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
@@ -246,49 +245,6 @@ export default function LevelsShow({
                                   displayName={stripStageSuffix(swimmingClass.name, stage.name)}
                                 />
                               </Box>
-                              <Guard for="class.manage">
-                                <Group
-                                  gap={2}
-                                  wrap="nowrap"
-                                  style={{ position: 'absolute', top: 0, right: 0 }}
-                                >
-                                  <Tooltip label="Edit">
-                                    <ActionIcon
-                                      component={Link}
-                                      href={urlFor('swimming_classes.edit', {
-                                        id: swimmingClass.id,
-                                      })}
-                                      variant="subtle"
-                                      color="gray"
-                                      aria-label="Edit class"
-                                    >
-                                      <IconPencil size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                  <Form
-                                    route="swimming_classes.update"
-                                    routeParams={{ id: swimmingClass.id }}
-                                  >
-                                    {({ processing }) => (
-                                      <>
-                                        <input type="hidden" name="intent" value="cancel" />
-                                        <input type="hidden" name="redirectTo" value="back" />
-                                        <Tooltip label="Cancel class">
-                                          <ActionIcon
-                                            type="submit"
-                                            loading={processing}
-                                            variant="subtle"
-                                            color="red"
-                                            aria-label="Cancel class"
-                                          >
-                                            <IconTrash size={16} />
-                                          </ActionIcon>
-                                        </Tooltip>
-                                      </>
-                                    )}
-                                  </Form>
-                                </Group>
-                              </Guard>
                             </Group>
                           </Card>
                         </Stack>

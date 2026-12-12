@@ -127,9 +127,6 @@ export default function ClassDetails({
           <Text fw={800} fz="lg">
             {displayName ?? swimmingClass.name}
           </Text>
-          <Badge variant="light" color="gray" size="sm">
-            {swimmingClass.code}
-          </Badge>
           {swimmingClass.isCancelled && (
             <Badge variant="light" color="red" size="sm">
               Cancelled

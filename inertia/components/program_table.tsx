@@ -17,21 +17,11 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core'
-import {
-  IconChevronDown,
-  IconPencil,
-  IconPlus,
-  IconTrash,
-  IconUsersGroup,
-} from '@tabler/icons-react'
+import { IconChevronDown, IconPencil, IconTrash, IconUsersGroup } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
-import ClassEditForm from '~/components/class_edit_form'
-import { type ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
-import ProgramLevelAddForm from '~/components/program_level_add_form'
-import type { CurriculumChoice } from '~/components/level_form'
 import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
 import StageInstructorsModal from '~/components/stage_instructors_modal'
 
@@ -70,34 +60,20 @@ function stageInstructorSummary(instructors: Stage['instructors']): string {
 
 function StageAccordion({
   stage,
-  level,
   stageClasses,
-  termOptions,
   instructorOptions,
   pendingInstructorOptions,
-  skillOptions,
   open,
   onToggle,
 }: {
   stage: Stage
-  level: Data.Level
   stageClasses: SwimmingClass[]
-  termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
-  skillOptions: ClassSkillOption[]
   open: boolean
   onToggle: () => void
 }) {
-  const [editingClassId, setEditingClassId] = useState<number | null>(null)
   const [instructorsOpen, setInstructorsOpen] = useState(false)
-  const editFormRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (editingClassId !== null) {
-      editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [editingClassId])
 
   const stageLessonCount = stageClasses.reduce(
     (total, swimmingClass) => total + swimmingClass.lessons.length,
@@ -189,70 +165,8 @@ function StageAccordion({
                         displayName={stripStageSuffix(swimmingClass.name, stage.name)}
                       />
                     </Box>
-                    <Guard for="class.manage">
-                      <Group
-                        gap={2}
-                        wrap="nowrap"
-                        style={{ position: 'absolute', top: 0, right: 0 }}
-                      >
-                        <Tooltip label="Edit class">
-                          <ActionIcon
-                            type="button"
-                            variant="subtle"
-                            color="gray"
-                            size="sm"
-                            aria-label={`Edit ${swimmingClass.name}`}
-                            onClick={() =>
-                              setEditingClassId((current) =>
-                                current === swimmingClass.id ? null : swimmingClass.id
-                              )
-                            }
-                          >
-                            <IconPencil size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Form
-                          route="swimming_classes.update"
-                          routeParams={{ id: swimmingClass.id }}
-                        >
-                          {({ processing }) => (
-                            <>
-                              <input type="hidden" name="intent" value="cancel" />
-                              <input type="hidden" name="redirectTo" value="back" />
-                              <Tooltip label="Cancel class">
-                                <ActionIcon
-                                  type="submit"
-                                  loading={processing}
-                                  variant="subtle"
-                                  color="red"
-                                  size="sm"
-                                  aria-label={`Cancel ${swimmingClass.name}`}
-                                >
-                                  <IconTrash size={14} />
-                                </ActionIcon>
-                              </Tooltip>
-                            </>
-                          )}
-                        </Form>
-                      </Group>
-                    </Guard>
                   </Group>
                 </Card>
-
-                {editingClassId === swimmingClass.id && (
-                  <Box ref={editFormRef} style={{ scrollMarginTop: 84 }}>
-                    <ClassEditForm
-                      swimmingClass={swimmingClass}
-                      level={level}
-                      termOptions={termOptions}
-                      skillOptions={skillOptions}
-                      redirectBack
-                      lockStage
-                      onCancel={() => setEditingClassId(null)}
-                      onSuccess={() => setEditingClassId(null)}
-                    />
-                  </Box>
-                )}
               </Stack>
             ))}
           </Stack>
@@ -275,17 +189,13 @@ function StageAccordion({
 function LevelCard({
   level,
   classes,
-  termOptions,
   instructorOptions,
   pendingInstructorOptions,
-  skillOptions,
 }: {
   level: Data.Level
   classes: SwimmingClass[]
-  termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
-  skillOptions: ClassSkillOption[]
 }) {
   // Exclusive within the level: opening a stage closes its siblings.
   const [openStageId, setOpenStageId] = useState<number | null>(null)
@@ -380,12 +290,9 @@ function LevelCard({
             <StageAccordion
               key={stage.id}
               stage={stage}
-              level={level}
               stageClasses={classesByStage.get(stage.id) ?? []}
-              termOptions={termOptions}
               instructorOptions={instructorOptions}
               pendingInstructorOptions={pendingInstructorOptions}
-              skillOptions={skillOptions}
               open={openStageId === stage.id}
               onToggle={() => setOpenStageId((current) => (current === stage.id ? null : stage.id))}
             />
@@ -399,34 +306,26 @@ function LevelCard({
 function ProgramRows({
   program,
   classes,
-  termOptions,
   instructorOptions,
   pendingInstructorOptions,
-  skillOptions,
-  curriculumOptions,
   expanded,
   onToggle,
 }: {
   program: Data.Program
   classes: SwimmingClass[]
-  termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
-  skillOptions: ClassSkillOption[]
-  curriculumOptions: CurriculumChoice[]
   expanded: boolean
   onToggle: () => void
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [confirmName, setConfirmName] = useState('')
-  const [addingLevel, setAddingLevel] = useState(false)
   const levels = program.levels ?? []
 
   // When this program opens (collapsing siblings above may shift the page),
   // bring its heading row back into view under the fixed app header. The
   // initially open program must not scroll on page load.
   const headerRef = useRef<HTMLDivElement>(null)
-  const addLevelFormRef = useRef<HTMLDivElement>(null)
   const skippedInitial = useRef(false)
 
   useEffect(() => {
@@ -438,12 +337,6 @@ function ProgramRows({
       headerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }, [expanded])
-
-  useEffect(() => {
-    if (addingLevel) {
-      addLevelFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [addingLevel])
 
   return (
     <Box style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
@@ -587,28 +480,7 @@ function ProgramRows({
                 {levels.length}
               </Badge>
             </Group>
-            <Guard for="program.manage">
-              <Button
-                type="button"
-                variant="default"
-                size="xs"
-                leftSection={<IconPlus size={14} />}
-                onClick={() => setAddingLevel((current) => !current)}
-              >
-                {addingLevel ? 'Close form' : 'Add level'}
-              </Button>
-            </Guard>
           </Group>
-          {addingLevel && (
-            <Box ref={addLevelFormRef} ml={64} mr="lg" mb="md" style={{ scrollMarginTop: 84 }}>
-              <ProgramLevelAddForm
-                program={program}
-                curriculumOptions={curriculumOptions}
-                onCancel={() => setAddingLevel(false)}
-                onSuccess={() => setAddingLevel(false)}
-              />
-            </Box>
-          )}
           {levels.length === 0 && (
             <Text size="sm" c="dimmed" pl={64} pb="md">
               This program has no levels yet.
@@ -619,10 +491,8 @@ function ProgramRows({
               <LevelCard
                 level={level}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
-                termOptions={termOptions}
                 instructorOptions={instructorOptions}
                 pendingInstructorOptions={pendingInstructorOptions}
-                skillOptions={skillOptions}
               />
             </Box>
           ))}
@@ -635,19 +505,13 @@ function ProgramRows({
 export default function ProgramTable({
   programs,
   classes,
-  termOptions,
   instructorOptions,
   pendingInstructorOptions,
-  skillOptions,
-  curriculumOptions,
 }: {
   programs: Data.Program[]
   classes: SwimmingClass[]
-  termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
-  skillOptions: ClassSkillOption[]
-  curriculumOptions: CurriculumChoice[]
 }) {
   // Exclusive accordion: at most one program panel open, first one initially.
   const [openProgramId, setOpenProgramId] = useState<number | null>(programs[0]?.id ?? null)
@@ -667,11 +531,8 @@ export default function ProgramTable({
           key={program.id}
           program={program}
           classes={classes.filter((swimmingClass) => swimmingClass.level?.programId === program.id)}
-          termOptions={termOptions}
           instructorOptions={instructorOptions}
           pendingInstructorOptions={pendingInstructorOptions}
-          skillOptions={skillOptions}
-          curriculumOptions={curriculumOptions}
           expanded={openProgramId === program.id}
           onToggle={() =>
             setOpenProgramId((current) => (current === program.id ? null : program.id))

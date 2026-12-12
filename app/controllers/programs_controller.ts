@@ -8,12 +8,9 @@ import Program from '#models/program'
 import SwimYear from '#models/swim_year'
 import SwimmingClass from '#models/swimming_class'
 import { permissions } from '#start/permissions'
-import BankPackService from '#services/bank_pack_service'
 import ProgramAuthoringService from '#services/program_authoring_service'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import StageInstructorService from '#services/stage_instructor_service'
-import SkillBankFamilyService from '#services/skill_bank_family_service'
-import SkillBankService from '#services/skill_bank_service'
 import InvitationTransformer from '#transformers/invitation_transformer'
 import MembershipTransformer from '#transformers/membership_transformer'
 import ProgramTransformer from '#transformers/program_transformer'
@@ -23,40 +20,8 @@ import { storeProgramValidator, updateProgramValidator } from '#validators/progr
 import { curriculumOptions } from '#services/curriculum_options'
 import { RoleName } from '#values/role'
 
-async function classSkillOptions(
-  organisationId: number,
-  bank: SkillBankService,
-  families: SkillBankFamilyService,
-  packs: BankPackService
-) {
-  await packs.syncEnabledPacks(organisationId)
-  const [skills, organisationFamilies] = await Promise.all([
-    bank.forOrganisation(organisationId),
-    families.forOrganisation(organisationId),
-  ])
-  const familyNames = new Map(
-    organisationFamilies.map((family) => [family.familyKey, family.displayName])
-  )
-
-  return skills.map((skill) => ({
-    id: skill.id,
-    sourceKey: skill.sourceKey,
-    familyKey: skill.family,
-    familyName: familyNames.get(skill.family) ?? skill.family,
-    name: skill.name,
-    description: skill.description,
-    passCriteria: skill.passCriteria,
-  }))
-}
-
 export default class ProgramsController {
-  @inject()
-  async index(
-    { auth, inertia }: HttpContext,
-    bank: SkillBankService,
-    families: SkillBankFamilyService,
-    packs: BankPackService
-  ) {
+  async index({ auth, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
 
@@ -118,13 +83,6 @@ export default class ProgramsController {
       )
     )
 
-    // Ongoing and upcoming swim years feed the class builder's term picker.
-    const termYears = await SwimYear.query()
-      .where('schoolId', schoolId)
-      .where('endsOn', '>=', DateTime.now().toISODate()!)
-      .preload('terms', (termsQuery) => termsQuery.orderBy('position'))
-      .orderBy('startsOn')
-
     // Teachers and head coaches feed the builder's instructor picker.
     const instructorMemberships = await Membership.query()
       .where('schoolId', schoolId)
@@ -151,11 +109,8 @@ export default class ProgramsController {
     return inertia.render('programs/index', {
       programs: ProgramTransformer.transform(programs, schoolId, stageInstructors),
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
-      termOptions: SwimYearTransformer.transform(termYears),
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
-      skillBankSkills: await classSkillOptions(user.activeOrganisationId!, bank, families, packs),
-      curriculumOptions: canManage ? await curriculumOptions(user.activeOrganisationId!) : [],
     })
   }
 

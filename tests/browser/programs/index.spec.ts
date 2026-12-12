@@ -152,16 +152,15 @@ test.group('Programs index', (group) => {
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
   })
 
-  test('program managers can add a level from the expanded program row', async ({
+  test('the expanded program row has no Add level button: levels are added in the program form', async ({
     visit,
     route,
     browserContext,
-    db,
   }) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({
+    await ProgramFactory.merge({
       name: 'Learn to Swim',
       organisationId: school.organisationId,
       description: 'This is Learn to swim for kids',
@@ -169,28 +168,11 @@ test.group('Programs index', (group) => {
     await browserContext.loginAs(manager)
 
     const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: 'Add level' }).click()
-    await page.getByLabel('Level name').fill('Dolphin')
-    await page.getByLabel('From age').selectOption('3')
-    await page.getByLabel('To age').selectOption('5')
-    await page.getByLabel('Lessons required to complete this Level').fill('24')
-    await page.getByLabel('Fee (GHS)').fill('50')
-    await page.getByLabel('Level description').fill('This is where they learn aqua safety')
-    await page.getByRole('button', { name: 'Save level' }).click()
-
-    await page.assertPath(route('programs.index'))
-    await page.assertVisible('text=Program updated.')
-    await page.assertVisible(page.getByText('Dolphin'))
-    await db.assertHas('levels', {
-      program_id: program.id,
-      name: 'Dolphin',
-      age_group: '3–5 yrs',
-      default_fee: 5000,
-      classes_count: 24,
-    })
+    await page.assertVisible('text=This program has no levels yet.')
+    await page.assertNotExists(page.getByRole('button', { name: 'Add level' }))
   })
 
-  test('expanded stages list existing classes instead of editing stage skills', async ({
+  test('expanded stages list classes read-only: no code, edit or cancel', async ({
     visit,
     route,
     browserContext,
@@ -259,22 +241,12 @@ test.group('Programs index', (group) => {
     await page.getByRole('button', { name: /Water Discovery/ }).click()
 
     await page.assertVisible('text=Evening squad')
-    await page.assertVisible('text=ST90CL01')
-    await page.assertVisible(page.getByText('Front float', { exact: true }))
+    await page.assertNotExists('text=ST90CL01')
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
-    await page.getByRole('button', { name: 'Edit Evening squad' }).click()
-    await page.assertVisible(page.getByLabel('Class name'))
-    await page.assertVisible(page.getByLabel('Duration (mins)'))
-    await page.assertNotExists(page.getByLabel('Select stage'))
-    await page.getByRole('button', { name: 'Add skill' }).click()
-    await page.assertVisible(page.getByLabel('Search skills bank'))
-    await page.assertVisible(page.getByRole('button', { name: 'Remove Front float' }))
-    await page.assertNotExists(page.getByRole('button', { name: /Edit skill/ }))
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Cancel Evening squad' }).click()
-    await page.assertPath(route('programs.index'))
-    await page.assertVisible('text=Class cancelled.')
-    await page.assertNotExists('text=Evening squad')
+    await page.assertNotExists(page.getByRole('button', { name: 'Edit Evening squad' }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Cancel Evening squad' }))
+    await page.getByRole('button', { name: 'View details' }).click()
+    await page.assertVisible(page.getByText('Front float', { exact: true }))
   })
 
   test('scheduled classes have no Duplicate button: new classes come from the curriculum', async ({
