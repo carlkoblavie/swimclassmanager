@@ -1,17 +1,6 @@
 import vine from '@vinejs/vine'
 import { LESSON_ACTIVITY_LEADER_VALUES } from '#values/lesson_activity_leader'
 
-// A class is now stage + skills + duration + instructors. It no longer carries
-// a weekday or start time — those are set later, when the class is scheduled.
-const classCurriculumFields = {
-  levelStageId: vine.number().withoutDecimals().positive(),
-  skillIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
-}
-
-const redirectFields = {
-  redirectTo: vine.enum(['back']).optional(),
-}
-
 const instructorFields = {
   // One lead instructor, plus optional assistant instructors.
   leadInstructorMembershipId: vine.number().withoutDecimals().positive().optional(),
@@ -43,46 +32,6 @@ export const assignStageInstructorsValidator = vine.create({
     .positive()
     .exists({ table: 'level_stages', column: 'id' }),
   ...instructorFields,
-})
-
-// Create a single class. Name is optional — a name is generated from the level
-// and stage when left blank.
-export const storeSwimmingClassesValidator = vine.create({
-  levelId: vine.number().withoutDecimals().positive().exists({ table: 'levels', column: 'id' }),
-  termId: vine.number().withoutDecimals().positive().exists({ table: 'terms', column: 'id' }),
-  name: vine.string().trim().minLength(1).maxLength(120).optional(),
-  aim: vine.string().trim().minLength(1).maxLength(500),
-  assessmentGoals: vine
-    .array(vine.string().trim().minLength(1).maxLength(500))
-    .minLength(1)
-    .maxLength(50),
-  prerequisiteStageId: vine.number().withoutDecimals().positive().optional(),
-  durationMinutes: vine.number().withoutDecimals().positive(),
-  maxLessons: vine.number().withoutDecimals().positive(),
-  ...classCurriculumFields,
-  ...redirectFields,
-})
-
-export const updateSwimmingClassValidator = vine.create({
-  // Optional so classes created before swim years existed can be tied later.
-  termId: vine
-    .number()
-    .withoutDecimals()
-    .positive()
-    .exists({ table: 'terms', column: 'id' })
-    .optional(),
-  name: vine.string().trim().minLength(1).maxLength(120).optional(),
-  aim: vine.string().trim().minLength(1).maxLength(500),
-  assessmentGoals: vine
-    .array(vine.string().trim().minLength(1).maxLength(500))
-    .minLength(1)
-    .maxLength(50),
-  prerequisiteStageId: vine.number().withoutDecimals().positive().optional(),
-  durationMinutes: vine.number().withoutDecimals().positive(),
-  location: vine.string().trim().maxLength(255).nullable().optional(),
-  maxLessons: vine.number().withoutDecimals().positive(),
-  ...classCurriculumFields,
-  ...redirectFields,
 })
 
 export const storeClassLessonValidator = vine.create({
@@ -167,12 +116,6 @@ export const updateLessonPlanValidator = vine.create({
   skillIds: vine.array(vine.number().withoutDecimals().positive()).distinct().minLength(1),
 })
 
-export type StoreSwimmingClassesInput = Awaited<
-  ReturnType<typeof storeSwimmingClassesValidator.validate>
->
-export type UpdateSwimmingClassInput = Awaited<
-  ReturnType<typeof updateSwimmingClassValidator.validate>
->
 export type StoreClassLessonInput = Awaited<ReturnType<typeof storeClassLessonValidator.validate>>
 export type UpdateLessonActivitiesInput = Awaited<
   ReturnType<typeof updateLessonActivitiesValidator.validate>

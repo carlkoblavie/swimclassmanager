@@ -192,9 +192,7 @@ export interface ApiDefinition {
   }
   swimmingClasses: {
     index: typeof routes['swimming_classes.index']
-    store: typeof routes['swimming_classes.store']
     show: typeof routes['swimming_classes.show']
-    duplicate: typeof routes['swimming_classes.duplicate']
   }
   classLessons: {
     store: typeof routes['class_lessons.store']

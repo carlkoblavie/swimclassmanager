@@ -2,10 +2,8 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Invitation from '#models/invitation'
 import Membership from '#models/membership'
-import School from '#models/school'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
-import ClassSeriesAuthoringService from '#services/class_series_authoring_service'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import StageInstructorService from '#services/stage_instructor_service'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
@@ -15,7 +13,6 @@ import InvitationTransformer from '#transformers/invitation_transformer'
 import MembershipTransformer from '#transformers/membership_transformer'
 import SchoolActivityCategoryTransformer from '#transformers/school_activity_category_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
-import { storeSwimmingClassesValidator } from '#validators/swimming_class'
 import { RoleName } from '#values/role'
 
 export default class SwimmingClassesController {
@@ -83,27 +80,6 @@ export default class SwimmingClassesController {
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
       leadStageIds,
     })
-  }
-
-  /**
-   * Create one class per submitted day (from the inline builder on programs)
-   */
-  @inject()
-  async store(
-    { auth, request, response, session }: HttpContext,
-    authoring: ClassSeriesAuthoringService
-  ) {
-    const user = auth.getUserOrFail()
-    const school = await School.findOrFail(user.activeSchoolId!)
-    const payload = await request.validateUsing(storeSwimmingClassesValidator)
-
-    const swimmingClass = await authoring.createOne(school, payload)
-
-    session.flash('success', 'Class created.')
-    if (payload.redirectTo === 'back') {
-      return response.redirect().back()
-    }
-    return response.redirect().toRoute('levels.show', { id: swimmingClass.levelId })
   }
 
   /**
@@ -214,25 +190,5 @@ export default class SwimmingClassesController {
       pendingInstructorOptions: InvitationTransformer.transform(pendingInstructorInvitations),
       canManageLessons,
     })
-  }
-
-  /**
-   * Duplicate a class into the same stage
-   */
-  @inject()
-  async duplicate(
-    { auth, response, params, session }: HttpContext,
-    authoring: ClassSeriesAuthoringService
-  ) {
-    const user = auth.getUserOrFail()
-    const school = await School.findOrFail(user.activeSchoolId!)
-    const swimmingClass = await SwimmingClass.query()
-      .where('id', params.id)
-      .where('schoolId', school.id)
-      .firstOrFail()
-
-    const copy = await authoring.duplicate(swimmingClass, school)
-    session.flash('success', 'Class duplicated.')
-    return response.redirect().toRoute('levels.show', { id: copy.levelId })
   }
 }

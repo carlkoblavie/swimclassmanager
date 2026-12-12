@@ -3,21 +3,17 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
-import { ProgramFactory } from '#database/factories/program_factory'
-import { LevelFactory } from '#database/factories/level_factory'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import ClassLesson from '#models/class_lesson'
 import LessonActivity from '#models/lesson_activity'
-import SchoolLevelSetting from '#models/school_level_setting'
 import SwimYear from '#models/swim_year'
 import SwimmingClass from '#models/swimming_class'
-import LevelStage from '#models/level_stage'
 import LevelStageActivity from '#models/level_stage_activity'
 import LevelStageSkill from '#models/level_stage_skill'
 import SchoolActivity from '#models/school_activity'
 import SkillBankSkill from '#models/skill_bank_skill'
 import ClassSeriesAuthoringService from '#services/class_series_authoring_service'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
-import type { StoreSwimmingClassesInput } from '#validators/swimming_class'
 import { seedRoles, joinSchool, seedCurriculum } from '#tests/helpers'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
 import { RoleName } from '#values/role'
@@ -79,19 +75,24 @@ async function setupContext() {
     endsOn: DateTime.fromISO('2026-12-31'),
   })
 
-  // A class is stage + skills + duration (+ optional name). No day or time.
-  const classInput = (
-    overrides: Partial<StoreSwimmingClassesInput> = {}
-  ): Omit<StoreSwimmingClassesInput, 'levelId' | 'termId'> => ({
-    levelStageId: curriculum.stage.id,
-    skillIds: [bankSkill.id],
-    durationMinutes: 45,
-    maxLessons: 5,
-    name: 'Evening squad',
-    aim: 'Build confidence in the water.',
-    assessmentGoals: ['Float unaided for 10 seconds.'],
-    ...overrides,
-  })
+  // A class instance on the curriculum stage with the bank skill, and no schedule yet.
+  const createClass = async (name = 'Evening squad'): Promise<SwimmingClass> => {
+    const created = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      levelId: curriculum.level.id,
+      levelStageId: curriculum.stage.id,
+      termId: term.id,
+      name,
+      weekday: null,
+      startTime: null,
+      durationMinutes: 45,
+      maxLessons: 5,
+    }).create()
+    await created
+      .related('classSkills')
+      .create({ skillBankSkillId: bankSkill.id, levelStageSkillId: curriculum.skill.id })
+    return created
+  }
 
   // Classes are created without a schedule; simulate scheduling a class so the
   // (deferred) lesson planner can run against it.
@@ -102,7 +103,7 @@ async function setupContext() {
     return scheduled
   }
 
-  return { manager, school, ...curriculum, bankSkill, term, classInput, scheduleClass }
+  return { manager, school, ...curriculum, bankSkill, term, createClass, scheduleClass }
 }
 
 test.group('Class series authoring service', (group) => {
@@ -112,222 +113,9 @@ test.group('Class series authoring service', (group) => {
     return truncate
   })
 
-  test('creates a class with its curriculum and no schedule or lessons', async ({ assert }) => {
-    const { school, level, stage, skill, bankSkill, term, classInput } = await setupContext()
-
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
-
-    assert.equal(created.code, 'ST01CL01')
-    assert.equal(created.levelStageId, stage.id)
-    assert.equal(created.weekday, null)
-    assert.equal(created.startTime, null)
-    assert.equal(created.durationMinutes, 45)
-    assert.equal(created.aim, 'Build confidence in the water.')
-    assert.equal(created.assessmentGoals, JSON.stringify(['Float unaided for 10 seconds.']))
-    assert.equal(created.prerequisiteStageId, null)
-    await created.load('classSkills')
-    assert.equal(created.classSkills[0].skillBankSkillId, bankSkill.id)
-    assert.equal(created.classSkills[0].levelStageSkillId, skill.id)
-    await created.load('lessons')
-    assert.equal(created.lessons.length, 0)
-  })
-
-  test('a class may be created without selected bank skills', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ skillIds: undefined }),
-    })
-
-    await created.load('classSkills')
-    assert.equal(created.classSkills.length, 0)
-  })
-
-  test('generates a name from the level and stage when left blank', async ({ assert }) => {
-    const { school, level, stage, term, classInput } = await setupContext()
-
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: undefined }),
-    })
-
-    assert.equal(created.name, `${level.name} · ${stage.name}`)
-  })
-
-  test('draft program levels cannot be used for class creation', async ({ assert }) => {
-    const { school, term, classInput } = await setupContext()
-    const draftProgram = await ProgramFactory.apply('draft')
-      .merge({ organisationId: school.organisationId })
-      .create()
-    const draftLevel = await LevelFactory.merge({ programId: draftProgram.id }).create()
-    const draftStage = await LevelStage.create({
-      code: 'L90ST905',
-      levelId: draftLevel.id,
-      name: 'Draft Stage',
-      position: 1,
-      classesCount: 10,
-      description: null,
-    })
-
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().createOne(school, {
-          levelId: draftLevel.id,
-          termId: term.id,
-          ...classInput({ levelStageId: draftStage.id, skillIds: [] }),
-        }),
-      'This program is not yet active.'
-    )
-  })
-
-  test('unavailable levels cannot be used for class creation', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, available: false })
-
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().createOne(school, {
-          levelId: level.id,
-          termId: term.id,
-          ...classInput(),
-        }),
-      'This program level is not available for this school.'
-    )
-  })
-
-  test('the stage must belong to the selected level', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    const otherCurriculum = await seedCurriculum({
-      program: 'Other Program',
-      level: 'Other Level',
-    })
-
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().createOne(school, {
-          levelId: level.id,
-          termId: term.id,
-          ...classInput({ levelStageId: otherCurriculum.stage.id, skillIds: [] }),
-        }),
-      'Choose a stage from this level.'
-    )
-  })
-
-  test('selected skills must be available in the skill bank', async ({ assert }) => {
-    const { school, level, stage, term, classInput } = await setupContext()
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().createOne(school, {
-          levelId: level.id,
-          termId: term.id,
-          ...classInput({ levelStageId: stage.id, skillIds: [999_999] }),
-        }),
-      'A selected skill is not available in the skill bank.'
-    )
-  })
-
-  test('a class name must be unique within the stage', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: 'Same Name' }),
-    })
-
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().createOne(school, {
-          levelId: level.id,
-          termId: term.id,
-          ...classInput({ name: 'same name' }),
-        }),
-      'A class with this name already exists.'
-    )
-  })
-
-  test('class codes stay continuous across separate creations', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: 'First class' }),
-    })
-
-    const second = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: 'Second class' }),
-    })
-
-    assert.equal(second.code, 'ST01CL02')
-  })
-
-  test('the term must belong to the school', async ({ assert }) => {
-    const { manager, school, level, classInput } = await setupContext()
-    const otherSchool = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
-    const foreignYear = await SwimYear.create({
-      schoolId: otherSchool.id,
-      name: '2026',
-      startsOn: DateTime.fromISO('2026-01-01'),
-      endsOn: DateTime.fromISO('2026-12-31'),
-    })
-    const foreignTerm = await foreignYear.related('terms').create({
-      name: 'Term 1',
-      position: 1,
-      startsOn: DateTime.fromISO('2026-01-01'),
-      endsOn: DateTime.fromISO('2026-12-31'),
-    })
-
-    await expectAuthoringError(
-      assert,
-      () =>
-        new ClassSeriesAuthoringService().createOne(school, {
-          levelId: level.id,
-          termId: foreignTerm.id,
-          ...classInput(),
-        }),
-      'Choose a term from one of this school’s swim years.'
-    )
-  })
-
-  test('duplicating a class copies its stage and skills', async ({ assert }) => {
-    const { school, level, term, skill, bankSkill, classInput } = await setupContext()
-
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: 'Squad Prep' }),
-    })
-
-    const copy = await new ClassSeriesAuthoringService().duplicate(created, school)
-
-    assert.notEqual(copy.id, created.id)
-    assert.equal(copy.levelStageId, created.levelStageId)
-    assert.equal(copy.name, 'Squad Prep (copy)')
-    assert.equal(copy.code, 'ST01CL02')
-    await copy.load('classSkills')
-    assert.equal(copy.classSkills[0].skillBankSkillId, bankSkill.id)
-    assert.equal(copy.classSkills[0].levelStageSkillId, skill.id)
-  })
-
   test('lessons cannot be planned until a class is scheduled', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { createClass } = await setupContext()
+    const created = await createClass()
 
     await expectAuthoringError(
       assert,
@@ -342,12 +130,8 @@ test.group('Class series authoring service', (group) => {
   test('generates empty lessons for selected weekdays without duplicating dates', async ({
     assert,
   }) => {
-    const { school, level, term, classInput } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { createClass } = await setupContext()
+    const created = await createClass()
     await ClassLesson.create({
       swimmingClassId: created.id,
       date: DateTime.fromISO('2026-09-15'),
@@ -376,12 +160,8 @@ test.group('Class series authoring service', (group) => {
   })
 
   test('copying activities rejects lessons that are not empty', async ({ assert }) => {
-    const { school, level, term, activity, classInput } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { activity, createClass } = await setupContext()
+    const created = await createClass()
     const source = await ClassLesson.create({
       swimmingClassId: created.id,
       date: DateTime.fromISO('2026-09-14'),
@@ -409,7 +189,7 @@ test.group('Class series authoring service', (group) => {
   })
 
   test('lesson activities must belong to the class skills', async ({ assert }) => {
-    const { school, level, stage, term, classInput } = await setupContext()
+    const { stage, createClass } = await setupContext()
     const otherSkill = await LevelStageSkill.create({
       levelStageId: stage.id,
       name: 'Unselected Skill',
@@ -422,11 +202,7 @@ test.group('Class series authoring service', (group) => {
       description: null,
       applicationNotes: null,
     })
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const created = await createClass()
 
     await expectAuthoringError(
       assert,
@@ -440,12 +216,8 @@ test.group('Class series authoring service', (group) => {
   })
 
   test('school activity bank items can be planned with lesson objectives', async ({ assert }) => {
-    const { school, level, term, classInput, scheduleClass } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { school, createClass, scheduleClass } = await setupContext()
+    const created = await createClass()
     const scheduled = await scheduleClass(created.id)
     const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const activity = bank[0].activities[0]
@@ -472,12 +244,8 @@ test.group('Class series authoring service', (group) => {
   })
 
   test('custom lesson activities are added to the school activity bank', async ({ assert }) => {
-    const { school, level, term, classInput, scheduleClass } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { school, createClass, scheduleClass } = await setupContext()
+    const created = await createClass()
     const scheduled = await scheduleClass(created.id)
     const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const category = bank[0]
@@ -503,12 +271,8 @@ test.group('Class series authoring service', (group) => {
   test('selected skill curriculum activities are copied into scoped activity bank suggestions', async ({
     assert,
   }) => {
-    const { school, level, term, classInput, skill, activity } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { school, level, createClass, skill, activity } = await setupContext()
+    const created = await createClass()
     await created.load('classSkills', (classSkillQuery) =>
       classSkillQuery.preload('levelStageSkill', (skillQuery) => skillQuery.preload('activities'))
     )
@@ -532,12 +296,8 @@ test.group('Class series authoring service', (group) => {
   })
 
   test('school activity bank items must match the class curriculum scope', async ({ assert }) => {
-    const { school, level, term, classInput } = await setupContext()
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const { school, createClass } = await setupContext()
+    const created = await createClass()
     const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
     const category = bank[0]
     const otherCurriculum = await seedCurriculum({
@@ -580,15 +340,11 @@ test.group('Class series authoring service', (group) => {
   })
 
   test("lesson planning stops at the level's classes count", async ({ assert }) => {
-    const { school, level, term, classInput, scheduleClass } = await setupContext()
+    const { level, createClass, scheduleClass } = await setupContext()
     level.merge({ classesCount: 1 })
     await level.save()
 
-    const created = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput(),
-    })
+    const created = await createClass()
     const scheduled = await scheduleClass(created.id)
 
     // First lesson fills the one-lesson allowance.
@@ -607,20 +363,12 @@ test.group('Class series authoring service', (group) => {
   })
 
   test('shares a level lesson allowance across classes', async ({ assert }) => {
-    const { school, level, term, classInput, scheduleClass } = await setupContext()
+    const { level, createClass, scheduleClass } = await setupContext()
     level.merge({ classesCount: 2 })
     await level.save()
 
-    const first = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: 'Morning squad' }),
-    })
-    const second = await new ClassSeriesAuthoringService().createOne(school, {
-      levelId: level.id,
-      termId: term.id,
-      ...classInput({ name: 'Evening squad' }),
-    })
+    const first = await createClass('Morning squad')
+    const second = await createClass('Evening squad')
     const scheduledFirst = await scheduleClass(first.id)
     const scheduledSecond = await scheduleClass(second.id)
 

@@ -1267,18 +1267,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['index']>>>
     }
   }
-  'swimming_classes.store': {
-    methods: ["POST"]
-    pattern: '/classes'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').storeSwimmingClassesValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').storeSwimmingClassesValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'swimming_classes.show': {
     methods: ["GET","HEAD"]
     pattern: '/classes/:id'
@@ -1289,18 +1277,6 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['show']>>>
-    }
-  }
-  'swimming_classes.duplicate': {
-    methods: ["POST"]
-    pattern: '/classes/:id/duplicate'
-    types: {
-      body: {}
-      paramsTuple: [ParamValue]
-      params: { id: ParamValue }
-      query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['duplicate']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/swimming_classes_controller').default['duplicate']>>>
     }
   }
   'class_lessons.store': {

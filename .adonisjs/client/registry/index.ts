@@ -636,23 +636,11 @@ const routes = {
     tokens: [{"old":"/classes","type":0,"val":"classes","end":""}],
     types: placeholder as Registry['swimming_classes.index']['types'],
   },
-  'swimming_classes.store': {
-    methods: ["POST"],
-    pattern: '/classes',
-    tokens: [{"old":"/classes","type":0,"val":"classes","end":""}],
-    types: placeholder as Registry['swimming_classes.store']['types'],
-  },
   'swimming_classes.show': {
     methods: ["GET","HEAD"],
     pattern: '/classes/:id',
     tokens: [{"old":"/classes/:id","type":0,"val":"classes","end":""},{"old":"/classes/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['swimming_classes.show']['types'],
-  },
-  'swimming_classes.duplicate': {
-    methods: ["POST"],
-    pattern: '/classes/:id/duplicate',
-    tokens: [{"old":"/classes/:id/duplicate","type":0,"val":"classes","end":""},{"old":"/classes/:id/duplicate","type":1,"val":"id","end":""},{"old":"/classes/:id/duplicate","type":0,"val":"duplicate","end":""}],
-    types: placeholder as Registry['swimming_classes.duplicate']['types'],
   },
   'class_lessons.store': {
     methods: ["POST"],

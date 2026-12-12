@@ -3,12 +3,9 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import ClassAuthoringException from '#exceptions/class_authoring_exception'
 import Level from '#models/level'
-import type LevelStage from '#models/level_stage'
-import LevelStageActivity from '#models/level_stage_activity'
 import LevelStageSkill from '#models/level_stage_skill'
 import SchoolActivity from '#models/school_activity'
 import SchoolActivityCategory from '#models/school_activity_category'
-import SkillBankSkill from '#models/skill_bank_skill'
 import School from '#models/school'
 import SwimmingClass from '#models/swimming_class'
 import ClassLesson from '#models/class_lesson'
@@ -17,12 +14,9 @@ import LessonActivity from '#models/lesson_activity'
 import Term from '#models/term'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
-import { classCode, codeSegment, nextTierNumber } from '#values/account_code'
 import {
   type StoreClassLessonInput,
   type GenerateClassLessonsInput,
-  type StoreSwimmingClassesInput,
-  type UpdateSwimmingClassInput,
   type UpdateLessonActivitiesInput,
 } from '#validators/swimming_class'
 
@@ -35,28 +29,11 @@ function serializeEquipment(values: string[] | undefined): string | null {
   return equipment.length > 0 ? JSON.stringify(equipment) : null
 }
 
-function serializeAssessmentGoals(values: string[]): string {
-  const goals = values.map((value) => value.trim()).filter(Boolean)
-  if (goals.length === 0) {
-    throw new ClassAuthoringException('Add at least one assessment goal.')
-  }
-  return JSON.stringify(goals)
-}
-
 type LessonPlanSelection = {
   date?: DateTime
   startTime?: string
   objectives?: string[]
   skillIds?: number[]
-}
-
-type CurriculumSelection = {
-  stage: LevelStage
-  skillIds: number[]
-  skills: {
-    skillBankSkillId: number
-    levelStageSkillId: number | null
-  }[]
 }
 
 type SchoolLessonActivitySelection = {
@@ -73,194 +50,6 @@ type CustomSchoolActivitySelection = {
 
 export default class ClassSeriesAuthoringService {
   protected lessonCapacity = new ClassLessonCapacityService()
-
-  /**
-   * Create a single class under an available level. The class carries its
-   * stage, skills, and a lesson duration; scheduling (days, times, and the
-   * dated lessons) happens later, separately.
-   */
-  async createOne(school: School, data: StoreSwimmingClassesInput): Promise<SwimmingClass> {
-    return db.transaction(async (trx) => {
-      const level = await this.loadAvailableLevel(school, data.levelId, trx)
-      const term = await this.loadTerm(school, data.termId, trx)
-
-      const selection = await this.resolveClassCurriculum(school, level, data, trx)
-      const prerequisiteStageId = this.resolvePrerequisiteStageId(
-        level,
-        data.prerequisiteStageId,
-        selection.stage.id
-      )
-      const name = data.name?.trim() || this.generatedClassName(level, selection.stage)
-      await this.assertNameAvailable(school, name, selection.stage.id, trx)
-
-      const existingCodeRows = await SwimmingClass.query({ client: trx }).select('code')
-      const existingCodes = existingCodeRows.map((row) => row.code)
-      const code = classCode(selection.stage.code, nextTierNumber(existingCodes, 'class'))
-
-      const swimmingClass = new SwimmingClass()
-      swimmingClass.useTransaction(trx)
-      swimmingClass.merge({
-        schoolId: school.id,
-        levelId: level.id,
-        levelStageId: selection.stage.id,
-        termId: term.id,
-        name,
-        aim: data.aim,
-        assessmentGoals: serializeAssessmentGoals(data.assessmentGoals),
-        prerequisiteStageId,
-        code,
-        durationMinutes: data.durationMinutes,
-        location: null,
-        maxLessons: data.maxLessons,
-      })
-      await swimmingClass.save()
-      await swimmingClass.related('classSkills').createMany(selection.skills)
-
-      return swimmingClass
-    })
-  }
-
-  /**
-   * Duplicate a class into the same stage, copying its skills. The copy gets
-   * its own code and a distinct name; instructors follow the stage.
-   */
-  async duplicate(swimmingClass: SwimmingClass, school: School): Promise<SwimmingClass> {
-    return db.transaction(async (trx) => {
-      const level = await this.loadAvailableLevel(school, swimmingClass.levelId, trx)
-      const stage = level.stages.find((candidate) => candidate.id === swimmingClass.levelStageId)
-      if (!stage) {
-        throw new ClassAuthoringException('This class’s stage no longer exists.')
-      }
-
-      const sourceSkills = await ClassSkill.query({ client: trx }).where(
-        'swimmingClassId',
-        swimmingClass.id
-      )
-
-      const name = await this.availableCopyName(
-        school,
-        `${swimmingClass.name} (copy)`,
-        swimmingClass.levelStageId,
-        trx
-      )
-      const existingCodeRows = await SwimmingClass.query({ client: trx }).select('code')
-      const existingCodes = existingCodeRows.map((row) => row.code)
-      const code = classCode(stage.code, nextTierNumber(existingCodes, 'class'))
-
-      const copy = new SwimmingClass()
-      copy.useTransaction(trx)
-      copy.merge({
-        schoolId: school.id,
-        levelId: swimmingClass.levelId,
-        levelStageId: swimmingClass.levelStageId,
-        termId: swimmingClass.termId,
-        name,
-        aim: swimmingClass.aim,
-        assessmentGoals: swimmingClass.assessmentGoals,
-        prerequisiteStageId: swimmingClass.prerequisiteStageId,
-        code,
-        durationMinutes: swimmingClass.durationMinutes,
-        location: swimmingClass.location,
-      })
-      await copy.save()
-
-      if (sourceSkills.length > 0) {
-        await copy.related('classSkills').createMany(
-          sourceSkills.map((skill) => ({
-            skillBankSkillId: skill.skillBankSkillId,
-            levelStageSkillId: skill.levelStageSkillId,
-          }))
-        )
-      }
-
-      return copy
-    })
-  }
-
-  protected generatedClassName(level: Level, stage: LevelStage): string {
-    return `${level.name} · ${stage.name}`
-  }
-
-  protected async availableCopyName(
-    school: School,
-    base: string,
-    levelStageId: number,
-    trx: TransactionClientContract
-  ): Promise<string> {
-    let name = base
-    let suffix = 2
-    while (
-      await SwimmingClass.query({ client: trx })
-        .where('schoolId', school.id)
-        .where('levelStageId', levelStageId)
-        .whereRaw('lower(name) = ?', [name.trim().toLowerCase()])
-        .first()
-    ) {
-      name = `${base} ${suffix++}`
-    }
-    return name
-  }
-
-  /**
-   * Update one class: schedule, name, location, instructor, and its
-   * stage/skills. Changing curriculum is refused while lessons use
-   * activities outside the new skill set.
-   */
-  async update(
-    swimmingClass: SwimmingClass,
-    school: School,
-    data: UpdateSwimmingClassInput
-  ): Promise<SwimmingClass> {
-    return db.transaction(async (trx) => {
-      const level = await this.loadAvailableLevel(school, swimmingClass.levelId, trx)
-
-      const selection = await this.resolveClassCurriculum(school, level, data, trx)
-      const prerequisiteStageId = this.resolvePrerequisiteStageId(
-        level,
-        data.prerequisiteStageId,
-        selection.stage.id
-      )
-      const name = data.name?.trim() || this.generatedClassName(level, selection.stage)
-      await this.assertNameAvailable(school, name, selection.stage.id, trx, swimmingClass.id)
-
-      let termId = swimmingClass.termId
-      if (data.termId !== undefined && data.termId !== termId) {
-        const term = await this.loadTerm(school, data.termId, trx)
-        termId = term.id
-      }
-
-      await this.assertLessonActivitiesCovered(swimmingClass, selection, trx)
-
-      // Codes are strictly system-generated: the class keeps its own CL
-      // number, but the parent segment follows the class to its new stage.
-      let code = swimmingClass.code
-      if (selection.stage.id !== swimmingClass.levelStageId) {
-        const parent = codeSegment(selection.stage.code, 'stage') ?? selection.stage.code
-        const own = codeSegment(swimmingClass.code, 'class')
-        code = own ? `${parent}${own}` : swimmingClass.code
-      }
-
-      swimmingClass.useTransaction(trx)
-      swimmingClass.merge({
-        levelStageId: selection.stage.id,
-        termId,
-        name,
-        aim: data.aim,
-        assessmentGoals: serializeAssessmentGoals(data.assessmentGoals),
-        prerequisiteStageId,
-        code,
-        durationMinutes: data.durationMinutes,
-        location: data.location ?? null,
-        maxLessons: data.maxLessons,
-      })
-      await swimmingClass.save()
-
-      await ClassSkill.query({ client: trx }).where('swimmingClassId', swimmingClass.id).delete()
-      await swimmingClass.related('classSkills').createMany(selection.skills)
-
-      return swimmingClass
-    })
-  }
 
   /**
    * Plan the class's next lesson: dates are system-appended on the class's
@@ -895,180 +684,11 @@ export default class ClassSeriesAuthoringService {
       return swimmingClass
     })
   }
-
-  protected async loadTerm(
-    school: School,
-    termId: number,
-    trx: TransactionClientContract
-  ): Promise<Term> {
-    const term = await Term.query({ client: trx })
-      .where('id', termId)
-      .whereHas('swimYear', (yearQuery) => yearQuery.where('schoolId', school.id))
-      .first()
-
-    if (!term) {
-      throw new ClassAuthoringException('Choose a term from one of this school’s swim years.')
-    }
-
-    return term
-  }
-
   protected assertDateWithinTerm(date: DateTime, term: Term): void {
     if (date < term.startsOn.startOf('day') || date > term.endsOn.startOf('day')) {
       throw new ClassAuthoringException(
         `Lesson dates must fall within ${term.name} (${term.startsOn.toFormat('d LLL yyyy')} – ${term.endsOn.toFormat('d LLL yyyy')}).`
       )
-    }
-  }
-
-  protected async loadAvailableLevel(
-    school: School,
-    levelId: number,
-    trx: TransactionClientContract
-  ): Promise<Level> {
-    const level = await Level.query({ client: trx })
-      .where('id', levelId)
-      .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
-      .preload('program')
-      .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
-      .preload('stages', (stagesQuery) =>
-        stagesQuery.preload('skills', (skillsQuery) => skillsQuery.preload('activities'))
-      )
-      .firstOrFail()
-
-    if (!level.program.isActive) {
-      throw new ClassAuthoringException('This program is not yet active.')
-    }
-
-    const setting = level.schoolLevelSettings?.[0]
-    if (setting?.available === false) {
-      throw new ClassAuthoringException('This program level is not available for this school.')
-    }
-
-    return level
-  }
-
-  protected async resolveClassCurriculum(
-    school: School,
-    level: Level,
-    selection: { levelStageId: number; skillIds?: number[] },
-    trx: TransactionClientContract
-  ): Promise<CurriculumSelection> {
-    const stage = level.stages.find((candidate) => candidate.id === selection.levelStageId)
-    if (!stage) {
-      throw new ClassAuthoringException('Choose a stage from this level.')
-    }
-
-    const skillIds = uniqueNumbers(selection.skillIds ?? [])
-    if (skillIds.length === 0) {
-      return { stage, skillIds, skills: [] }
-    }
-
-    const bankSkills = await SkillBankSkill.query({ client: trx })
-      .whereIn('id', skillIds)
-      .where('isActive', true)
-      .where((query) =>
-        query.whereNull('organisationId').orWhere('organisationId', school.organisationId)
-      )
-
-    if (bankSkills.length !== skillIds.length) {
-      throw new ClassAuthoringException('A selected skill is not available in the skill bank.')
-    }
-
-    const stageSkillIds = new Set(stage.skills.map((skill) => skill.id))
-    const stageSkillByName = new Map(
-      stage.skills.map((skill) => [skill.name.trim().toLowerCase(), skill.id])
-    )
-
-    return {
-      stage,
-      skillIds,
-      skills: skillIds.map((skillId) => {
-        const skill = bankSkills.find((candidate) => candidate.id === skillId)!
-        const sourceStageSkillId = skill.sourceKey?.startsWith('level_stage_skill:')
-          ? Number(skill.sourceKey.split(':')[1])
-          : null
-        const matchedStageSkillId =
-          sourceStageSkillId && stageSkillIds.has(sourceStageSkillId)
-            ? sourceStageSkillId
-            : (stageSkillByName.get(skill.name.trim().toLowerCase()) ?? null)
-
-        return {
-          skillBankSkillId: skill.id,
-          levelStageSkillId: matchedStageSkillId,
-        }
-      }),
-    }
-  }
-
-  protected resolvePrerequisiteStageId(
-    level: Level,
-    stageId: number | undefined,
-    classStageId: number
-  ): number | null {
-    if (stageId === undefined) {
-      return null
-    }
-
-    if (stageId === classStageId) {
-      throw new ClassAuthoringException('A class cannot require its own stage.')
-    }
-
-    if (!level.stages.some((stage) => stage.id === stageId)) {
-      throw new ClassAuthoringException('Choose a prerequisite stage from this level.')
-    }
-
-    return stageId
-  }
-
-  protected async assertLessonActivitiesCovered(
-    swimmingClass: SwimmingClass,
-    selection: CurriculumSelection,
-    trx: TransactionClientContract
-  ): Promise<void> {
-    const usedActivities = await LessonActivity.query({ client: trx }).whereHas(
-      'classLesson',
-      (lessonQuery) => lessonQuery.where('swimmingClassId', swimmingClass.id)
-    )
-    const usedActivityIds = usedActivities.flatMap((lessonActivity) =>
-      lessonActivity.levelStageActivityId ? [lessonActivity.levelStageActivityId] : []
-    )
-
-    if (usedActivityIds.length === 0) {
-      return
-    }
-
-    const selectedLegacySkillIds = selection.skills.flatMap((skill) =>
-      skill.levelStageSkillId ? [skill.levelStageSkillId] : []
-    )
-
-    const allowed = await LevelStageActivity.query({ client: trx })
-      .whereIn('id', uniqueNumbers(usedActivityIds))
-      .whereIn('levelStageSkillId', selectedLegacySkillIds)
-
-    if (allowed.length !== uniqueNumbers(usedActivityIds).length) {
-      throw new ClassAuthoringException(
-        'Lessons use activities outside the selected skills; adjust the lessons first.'
-      )
-    }
-  }
-
-  protected async assertNameAvailable(
-    school: School,
-    name: string,
-    levelStageId: number,
-    trx: TransactionClientContract,
-    excludeClassId?: number
-  ): Promise<void> {
-    const nameQuery = SwimmingClass.query({ client: trx })
-      .where('schoolId', school.id)
-      .where('levelStageId', levelStageId)
-      .whereRaw('lower(name) = ?', [name.trim().toLowerCase()])
-    if (excludeClassId) {
-      nameQuery.whereNot('id', excludeClassId)
-    }
-    if (await nameQuery.first()) {
-      throw new ClassAuthoringException('A class with this name already exists.')
     }
   }
 }

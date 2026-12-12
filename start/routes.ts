@@ -388,22 +388,15 @@ router
   .use(middleware.activeSchool())
   .use(middleware.authorize('curriculum.manage'))
 
-// Swimming classes — day-based classes created inline from the programs list.
+// Swimming classes — instances created by scheduling a curriculum class's lessons.
 router
   .group(() => {
     router
       .resource('classes', controllers.SwimmingClasses)
-      .except(['destroy', 'create', 'edit', 'update'])
+      .only(['index', 'show'])
       .as('swimming_classes')
       .where('id', router.matchers.number())
       .use(['index', 'show'], middleware.authorize('class.view'))
-      .use(['store'], middleware.authorize('class.manage'))
-
-    router
-      .post('classes/:id/duplicate', [controllers.SwimmingClasses, 'duplicate'])
-      .as('swimming_classes.duplicate')
-      .where('id', router.matchers.number())
-      .use(middleware.authorize('class.manage'))
 
     router
       .post('classes/:id/lessons', [controllers.ClassLessons, 'store'])

@@ -109,9 +109,7 @@ export type ScannedRoutes = {
     'curriculum_class_prerequisites.store': { paramsTuple: [ParamValue]; params: {'classId': ParamValue} }
     'curriculum_class_prerequisites.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'classId': ParamValue,'id': ParamValue} }
     'swimming_classes.index': { paramsTuple?: []; params?: {} }
-    'swimming_classes.store': { paramsTuple?: []; params?: {} }
     'swimming_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.duplicate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.index': { paramsTuple?: []; params?: {} }
     'lessons.store': { paramsTuple?: []; params?: {} }
@@ -241,8 +239,6 @@ export type ScannedRoutes = {
     'curriculum_class_goals.store': { paramsTuple: [ParamValue]; params: {'classId': ParamValue} }
     'curriculum_class_skills.store': { paramsTuple: [ParamValue]; params: {'classId': ParamValue} }
     'curriculum_class_prerequisites.store': { paramsTuple: [ParamValue]; params: {'classId': ParamValue} }
-    'swimming_classes.store': { paramsTuple?: []; params?: {} }
-    'swimming_classes.duplicate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.store': { paramsTuple?: []; params?: {} }
     'class_lessons.copy_activities': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
