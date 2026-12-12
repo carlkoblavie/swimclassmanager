@@ -4,7 +4,7 @@ import { Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { Guard } from '~/utils/permissions'
-import ProgramTable from '~/components/program_table'
+import ProgramTable, { type CurriculumStages } from '~/components/program_table'
 import StatCard from '~/components/stat_card'
 import type { ClassSkillOption } from '~/components/class_form'
 import type { CurriculumChoice } from '~/components/level_form'
@@ -17,6 +17,7 @@ type PageProps = InertiaProps<{
   pendingInstructorOptions: Data.Invitation[]
   skillBankSkills: ClassSkillOption[]
   curriculumOptions: CurriculumChoice[]
+  curriculumStagesByLevel: Record<number, CurriculumStages>
 }>
 
 export default function ProgramsIndex({
@@ -27,6 +28,7 @@ export default function ProgramsIndex({
   pendingInstructorOptions,
   skillBankSkills,
   curriculumOptions,
+  curriculumStagesByLevel,
 }: PageProps) {
   const levels = programs.flatMap((program) => program.levels ?? [])
   const availableLevels = levels.filter((level) => level.available)
@@ -78,6 +80,7 @@ export default function ProgramsIndex({
             pendingInstructorOptions={pendingInstructorOptions}
             skillOptions={skillBankSkills}
             curriculumOptions={curriculumOptions}
+            curriculumStagesByLevel={curriculumStagesByLevel}
           />
         )}
       </Stack>

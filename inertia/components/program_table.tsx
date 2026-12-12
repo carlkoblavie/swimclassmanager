@@ -35,6 +35,9 @@ import ClassDetails from '~/components/class_details'
 import ProgramLevelAddForm from '~/components/program_level_add_form'
 import type { CurriculumChoice } from '~/components/level_form'
 import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
+import CurriculumStageClasses, {
+  type CurriculumStageClass,
+} from '~/components/curriculum_stage_classes'
 import StageInstructorsModal from '~/components/stage_instructors_modal'
 
 // Mockup's catalog columns: Program | Levels | Status | actions.
@@ -47,6 +50,7 @@ const ROW_GRID = {
 
 type Stage = Data.Level['stages'][number]
 type SwimmingClass = Data.SwimmingClass
+export type CurriculumStages = { num: number; name: string; classes: CurriculumStageClass[] }[]
 
 function stripStageSuffix(name: string, stageName: string): string {
   const suffix = ` · ${stageName}`
@@ -75,6 +79,7 @@ function StageAccordion({
   level,
   duplicateLevels,
   stageClasses,
+  curriculumClasses,
   canCreateClass,
   termOptions,
   instructorOptions,
@@ -87,6 +92,8 @@ function StageAccordion({
   level: Data.Level
   duplicateLevels: Data.Level[]
   stageClasses: SwimmingClass[]
+  /** Library classes placed in the matching curriculum stage; null when the level is not linked. */
+  curriculumClasses: CurriculumStageClass[] | null
   canCreateClass: boolean
   termOptions: Data.SwimYear[]
   instructorOptions: Data.Membership[]
@@ -164,6 +171,12 @@ function StageAccordion({
       {open && (
         <Box bg="gray.0" p="sm" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
           <Stack gap="sm">
+            {curriculumClasses && level.curriculum && (
+              <CurriculumStageClasses
+                curriculumName={level.curriculum.name}
+                classes={curriculumClasses}
+              />
+            )}
             <Guard for="class.manage">
               <Card withBorder shadow="none" padding="sm" radius="md">
                 <Group justify="space-between" wrap="nowrap" align="center">
@@ -363,6 +376,7 @@ function StageAccordion({
 
 function LevelCard({
   level,
+  curriculumStages,
   classes,
   canCreateClass,
   duplicateLevels,
@@ -372,6 +386,7 @@ function LevelCard({
   skillOptions,
 }: {
   level: Data.Level
+  curriculumStages: CurriculumStages | undefined
   classes: SwimmingClass[]
   canCreateClass: boolean
   duplicateLevels: Data.Level[]
@@ -476,6 +491,11 @@ function LevelCard({
               level={level}
               duplicateLevels={duplicateLevels}
               stageClasses={classesByStage.get(stage.id) ?? []}
+              curriculumClasses={
+                curriculumStages
+                  ? (curriculumStages.find((entry) => entry.num === stage.position)?.classes ?? [])
+                  : null
+              }
               canCreateClass={canCreateClass}
               termOptions={termOptions}
               instructorOptions={instructorOptions}
@@ -499,6 +519,7 @@ function ProgramRows({
   pendingInstructorOptions,
   skillOptions,
   curriculumOptions,
+  curriculumStagesByLevel,
   expanded,
   onToggle,
 }: {
@@ -509,6 +530,7 @@ function ProgramRows({
   pendingInstructorOptions: Data.Invitation[]
   skillOptions: ClassSkillOption[]
   curriculumOptions: CurriculumChoice[]
+  curriculumStagesByLevel: Record<number, CurriculumStages>
   expanded: boolean
   onToggle: () => void
 }) {
@@ -713,6 +735,7 @@ function ProgramRows({
             <Box key={level.id} ml={64} mr="lg" mb="md">
               <LevelCard
                 level={level}
+                curriculumStages={curriculumStagesByLevel[level.id]}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
                 canCreateClass={program.isActive && level.available}
                 duplicateLevels={levels}
@@ -737,6 +760,7 @@ export default function ProgramTable({
   pendingInstructorOptions,
   skillOptions,
   curriculumOptions,
+  curriculumStagesByLevel,
 }: {
   programs: Data.Program[]
   classes: SwimmingClass[]
@@ -745,6 +769,7 @@ export default function ProgramTable({
   pendingInstructorOptions: Data.Invitation[]
   skillOptions: ClassSkillOption[]
   curriculumOptions: CurriculumChoice[]
+  curriculumStagesByLevel: Record<number, CurriculumStages>
 }) {
   // Exclusive accordion: at most one program panel open, first one initially.
   const [openProgramId, setOpenProgramId] = useState<number | null>(programs[0]?.id ?? null)
@@ -769,6 +794,7 @@ export default function ProgramTable({
           pendingInstructorOptions={pendingInstructorOptions}
           skillOptions={skillOptions}
           curriculumOptions={curriculumOptions}
+          curriculumStagesByLevel={curriculumStagesByLevel}
           expanded={openProgramId === program.id}
           onToggle={() =>
             setOpenProgramId((current) => (current === program.id ? null : program.id))

@@ -10,6 +10,8 @@ import Curriculum from '#models/curriculum'
 import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
+import SkillBankSkill from '#models/skill_bank_skill'
+import { SkillBankFamilyKey } from '#values/skill_bank_family'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import { seedRoles, joinSchool, sendPageRequest } from '#tests/helpers'
@@ -50,8 +52,9 @@ async function setup(role: RoleName = RoleName.ADMINISTRATOR) {
     programId: program.id,
     name: 'Watersmart - Gaia Half',
   }).create()
-  return { user, curriculum, level }
+  return { user, curriculum, level, organisationId }
 }
+const setupWithOrg = setup
 
 test.group('Level curriculum', (group) => {
   group.each.setup(async () => {
@@ -81,10 +84,9 @@ test.group('Level curriculum', (group) => {
     await page.getByRole('button', { name: 'Save curriculum' }).click()
 
     await page.assertTextContains('body', 'Level linked to Watersmart, stages 1–2.')
-    await page.assertTextContains('body', '1. Starter')
+    await page.assertTextContains('body', 'Starter')
     await page.assertTextContains('body', 'Water Confidence WTS001')
-    await page.assertTextContains('body', '2. Improver')
-    await page.assertNotExists('text=3. Survivor')
+    await page.assertTextContains('body', 'Improver')
     const edit = page.getByRole('link', { name: 'Edit in Curriculum' })
     assert.include(
       (await edit.getAttribute('href'))!,
@@ -124,9 +126,85 @@ test.group('Level curriculum', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('levels.show', { id: level.id }))
-    await page.assertTextContains('body', '1. Starter')
+    await page.assertTextContains('body', 'Starter')
     await page.assertVisible(page.getByRole('button', { name: 'Add class' }))
     assert.isAbove(await page.getByText('Starter').count(), 1)
+  })
+
+  async function linkedWithClass() {
+    const { user, curriculum, level, organisationId } = await setupWithOrg()
+    const stage = await CurriculumStage.query()
+      .where('curriculumId', curriculum.id)
+      .where('position', 1)
+      .firstOrFail()
+    const placed = await CurriculumClass.create({
+      organisationId,
+      name: 'Water confidence',
+      durationMinutes: 30,
+    })
+    await CurriculumStageClass.create({
+      curriculumId: curriculum.id,
+      curriculumStageId: stage.id,
+      curriculumClassId: placed.id,
+      position: 2,
+    })
+    for (const name of ['Blow bubbles', 'Float on back']) {
+      const skill = await SkillBankSkill.create({
+        organisationId,
+        sourceType: 'custom',
+        sourceKey: null,
+        sourceVersion: null,
+        family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+        name,
+        description: null,
+        passCriteria: null,
+        position: 1,
+        isActive: true,
+        createdByUserId: null,
+      })
+      await placed.related('skills').attach([skill.id])
+    }
+    await LevelStage.create({
+      levelId: level.id,
+      code: 'L01ST01',
+      name: 'Starter',
+      position: 1,
+      classesCount: 1,
+      description: null,
+    })
+    await level.merge({ curriculumId: curriculum.id, stageCount: 1 }).save()
+    return { user, level }
+  }
+
+  test("program page lists a linked stage's curriculum classes", async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user } = await linkedWithClass()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('programs.index'))
+    await page.getByRole('button', { name: /Starter/ }).click()
+    await page.assertTextContains('body', 'CURRICULUM CLASSES')
+    await page.assertTextContains('body', 'Water confidence')
+    await page.assertTextContains('body', '2 skills')
+  })
+
+  test('level page shows curriculum classes inside the stage card', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, level } = await linkedWithClass()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('levels.show', { id: level.id }))
+    await page.assertTextContains('body', 'CURRICULUM CLASSES')
+    await page.assertTextContains('body', '1.2 Water confidence')
+    await page.assertTextContains('body', '2 skills')
+    // The panel no longer repeats the stage list ("1. Starter" was its card heading).
+    await page.assertNotExists('text=1. Starter')
   })
 
   test('a refused link shows the reason and changes nothing', async ({
