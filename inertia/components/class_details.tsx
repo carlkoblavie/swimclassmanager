@@ -111,7 +111,7 @@ export default function ClassDetails({
   rightAction?: ReactNode
   displayName?: string
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const prerequisite = swimmingClass.prerequisiteStage
   const prerequisiteLabel = prerequisite
     ? `${prerequisite.level?.name ? `${prerequisite.level.name} - ` : ''}${prerequisite.name}`
