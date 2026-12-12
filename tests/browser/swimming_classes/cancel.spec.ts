@@ -5,7 +5,8 @@ import { SchoolFactory } from '#database/factories/school_factory'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import ClassLesson from '#models/class_lesson'
 import { DateTime } from 'luxon'
-import { seedRoles, joinSchool } from '#tests/helpers'
+import { seedRoles, joinSchool, sendPageRequest } from '#tests/helpers'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import { RoleName } from '#values/role'
 
 test.group('Swimming classes cancel', (group) => {
@@ -32,9 +33,14 @@ test.group('Swimming classes cancel', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
-    await page.getByRole('button', { name: 'Cancel class' }).click()
-
-    await page.assertVisible('text=Class cancelled.')
+    await sendPageRequest(
+      page,
+      'PUT',
+      urlFor('swimming_classes.update', { id: swimmingClass.id }),
+      {
+        intent: 'cancel',
+      }
+    )
 
     await swimmingClass.refresh()
     assert.isNotNull(swimmingClass.cancelledAt)
@@ -58,7 +64,14 @@ test.group('Swimming classes cancel', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
-    await page.getByRole('button', { name: 'Cancel class' }).click()
+    await sendPageRequest(
+      page,
+      'PUT',
+      urlFor('swimming_classes.update', { id: swimmingClass.id }),
+      {
+        intent: 'cancel',
+      }
+    )
 
     assert.isNull(await ClassLesson.find(lesson.id))
   })

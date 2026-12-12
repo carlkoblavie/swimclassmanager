@@ -18,7 +18,7 @@ import {
 import { IconCalendar, IconPencil, IconPrinter, IconTrash } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
-import { Form, Link } from '@adonisjs/inertia/react'
+import { Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
@@ -282,29 +282,6 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
                   </Text>
                 </div>
               </Group>
-              <Guard for="lesson.generate">
-                <Group gap="sm">
-                  <Button
-                    component={Link}
-                    href={urlFor('swimming_classes.edit', { id: swimmingClass.id })}
-                    variant="default"
-                  >
-                    Edit class
-                  </Button>
-                  {!swimmingClass.isCancelled && (
-                    <Form route="swimming_classes.update" routeParams={{ id: swimmingClass.id }}>
-                      {({ processing }) => (
-                        <>
-                          <input type="hidden" name="intent" value="cancel" />
-                          <Button type="submit" color="red" variant="light" loading={processing}>
-                            Cancel class
-                          </Button>
-                        </>
-                      )}
-                    </Form>
-                  )}
-                </Group>
-              </Guard>
             </Group>
             <Divider />
             <MetaStrip
@@ -442,7 +419,8 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
             lesson.durationMinutes,
             lesson.startTime?.raw
           )
-          const lessonStartFormatted = lesson.startTime?.formatted ?? swimmingClass.startTime?.formatted
+          const lessonStartFormatted =
+            lesson.startTime?.formatted ?? swimmingClass.startTime?.formatted
           // Taught lessons (today or past) can't be edited/removed — take attendance.
           const isPastOrToday = lesson.date.raw <= todayIso()
 

@@ -80,7 +80,11 @@ test.group('Swimming classes show', (group) => {
     await page.assertNotExists('text=Hidden Class')
   })
 
-  test('managers see edit and cancel controls', async ({ visit, route, browserContext }) => {
+  test('managers see no edit or cancel controls: classes come from the curriculum', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
@@ -89,8 +93,9 @@ test.group('Swimming classes show', (group) => {
 
     const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
 
-    await page.assertVisible(page.getByRole('link', { name: 'Edit class' }))
-    await page.assertVisible(page.getByRole('button', { name: 'Cancel class' }))
+    await page.assertVisible(`text=${swimmingClass.name}`)
+    await page.assertNotExists(page.getByRole('link', { name: 'Edit class' }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Cancel class' }))
   })
 
   test('non-managers do not see edit or cancel controls', async ({
