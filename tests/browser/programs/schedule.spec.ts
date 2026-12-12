@@ -7,7 +7,9 @@ import { SchoolFactory } from '#database/factories/school_factory'
 import { ProgramFactory } from '#database/factories/program_factory'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
+import ClassLesson from '#models/class_lesson'
 import StageInstructor from '#models/stage_instructor'
+import SwimmingClass from '#models/swimming_class'
 import {
   seedRoles,
   joinSchool,
@@ -243,5 +245,83 @@ test.group('Programs page scheduling', (group) => {
 
       assert.equal(response?.status(), 403)
       await page.assertNotExists('text=Edit program')
+    })
+
+  test('only staffing managers receive the member list ({roleName})')
+    .with([
+      { roleName: RoleName.TEACHER, receivesEmails: false },
+      { roleName: RoleName.ADMINISTRATOR, receivesEmails: true },
+    ])
+    .run(async ({ assert, visit, route, browserContext }, { roleName, receivesEmails }) => {
+      const owner = await UserFactory.apply('completed').create()
+      const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
+      const viewer = await UserFactory.apply('completed').create()
+      await joinSchool(viewer, school, roleName)
+      const colleague = await UserFactory.apply('completed')
+        .merge({ email: 'colleague.teacher@example.com' })
+        .create()
+      await joinSchool(colleague, school, RoleName.TEACHER)
+      await seedSwimYear(school)
+      await seedLinkedLevel(school)
+      await browserContext.loginAs(viewer)
+
+      const page = await visit(route('programs.index'))
+      await page.assertVisible(page.getByRole('button', { name: /Starter/ }))
+
+      if (receivesEmails) {
+        assert.include(await page.content(), 'colleague.teacher@example.com')
+      } else {
+        assert.notInclude(await page.content(), 'colleague.teacher@example.com')
+      }
+    })
+
+  test('instructors see lessons only for stages they staff ({roleName})')
+    .with([
+      { roleName: RoleName.TEACHER, seesLessons: false },
+      { roleName: RoleName.ADMINISTRATOR, seesLessons: true },
+    ])
+    .run(async ({ visit, route, browserContext }, { roleName, seesLessons }) => {
+      const owner = await UserFactory.apply('completed').create()
+      const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
+      const viewer = await UserFactory.apply('completed').create()
+      const membership = await joinSchool(viewer, school, roleName)
+      const { term } = await seedSwimYear(school)
+      const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school)
+      // The viewer staffs stage 1 only; stage 2 has a scheduled class with lessons.
+      await StageInstructor.create({
+        schoolId: school.id,
+        levelStageId: levelStages[0].id,
+        membershipId: membership.id,
+        invitationId: null,
+        role: ClassInstructorRole.SUPPORTING,
+      })
+      const improver = await SwimmingClass.create({
+        schoolId: school.id,
+        levelId: level.id,
+        levelStageId: levelStages[1].id,
+        termId: term.id,
+        curriculumClassId: curriculumClasses[1][0].id,
+        code: 'ST91CL01',
+        name: 'Improver WTI000',
+        durationMinutes: 30,
+        location: null,
+      })
+      const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
+      await ClassLesson.createMany([
+        { swimmingClassId: improver.id, date: monday },
+        { swimmingClassId: improver.id, date: monday.plus({ days: 2 }) },
+      ])
+      await browserContext.loginAs(viewer)
+
+      const page = await visit(route('programs.index'))
+      await page.getByRole('button', { name: /Improver/ }).click()
+      await page.assertVisible(page.getByText('Improver WTI000', { exact: true }))
+
+      if (seesLessons) {
+        await page.assertVisible(page.getByText(/2 lessons ·/))
+      } else {
+        await page.assertNotExists(page.getByText(/2 lessons ·/))
+        await page.assertVisible(page.getByText('No lessons yet'))
+      }
     })
 })

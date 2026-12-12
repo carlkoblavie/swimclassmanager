@@ -40,6 +40,14 @@ export default class ProgramsController {
     const access = membership ? await permissions.createAccessFor(membership) : undefined
     const canManage = access?.allows('program.manage') ?? false
     const canViewClasses = access?.allows('class.view') ?? false
+    // Only staffing managers pick instructors; others never receive the member list.
+    const canStaff = canManage || (access?.allows('class.manage') ?? false)
+    // Instructors see only the class instances of stages they staff (any role).
+    const instructorMembershipId = membership?.roles.some(
+      (role) => role.name === RoleName.TEACHER || role.name === RoleName.ASSISTANT_COACH
+    )
+      ? membership.id
+      : null
 
     const programs = await Program.query()
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
@@ -87,6 +95,18 @@ export default class ProgramsController {
             .where('termId', selectedTerm.id)
             .whereNull('cancelledAt')
             .whereHas('level', (levelQuery) => levelQuery.whereIn('programId', programIds))
+            .if(instructorMembershipId !== null, (query) =>
+              query.whereExists((existsQuery) => {
+                existsQuery
+                  .from('stage_instructors')
+                  .whereColumn(
+                    'stage_instructors.level_stage_id',
+                    'swimming_classes.level_stage_id'
+                  )
+                  .where('stage_instructors.school_id', schoolId)
+                  .where('stage_instructors.membership_id', instructorMembershipId!)
+              })
+            )
             .preload('level', (levelQuery) => levelQuery.preload('program'))
             .preload('term', (termQuery) => termQuery.preload('swimYear'))
             .preload('levelStage')
@@ -98,9 +118,10 @@ export default class ProgramsController {
             .orderBy('levelStageId')
             .orderBy('name')
         : []
+    // Lessons per Level across every term (the Level's lesson cap is not per term).
     const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(
       schoolId,
-      classes.map((swimmingClass) => swimmingClass.levelId)
+      programs.flatMap((program) => program.levels.map((level) => level.id))
     )
     // Every stage across the shown programs, so the stage instructor panel can
     // render current assignments even for stages with no classes yet.
@@ -112,27 +133,31 @@ export default class ProgramsController {
     )
 
     // Teachers and head coaches feed the builder's instructor picker.
-    const instructorMemberships = await Membership.query()
-      .where('schoolId', schoolId)
-      .whereHas('roles', (rolesQuery) => {
-        rolesQuery.whereIn('name', [
-          RoleName.TEACHER,
-          RoleName.ASSISTANT_COACH,
-          RoleName.HEAD_COACH,
-        ])
-      })
-      .preload('user')
-      .preload('roles')
-      .orderBy('id')
+    const instructorMemberships = canStaff
+      ? await Membership.query()
+          .where('schoolId', schoolId)
+          .whereHas('roles', (rolesQuery) => {
+            rolesQuery.whereIn('name', [
+              RoleName.TEACHER,
+              RoleName.ASSISTANT_COACH,
+              RoleName.HEAD_COACH,
+            ])
+          })
+          .preload('user')
+          .preload('roles')
+          .orderBy('id')
+      : []
 
     // Teachers who were invited but have not accepted yet are assignable too.
-    const pendingInvitations = await Invitation.query()
-      .where('schoolId', schoolId)
-      .whereHas('role', (roleQuery) =>
-        roleQuery.whereIn('name', [RoleName.TEACHER, RoleName.ASSISTANT_COACH])
-      )
-      .whereNull('acceptedAt')
-      .orderBy('id')
+    const pendingInvitations = canStaff
+      ? await Invitation.query()
+          .where('schoolId', schoolId)
+          .whereHas('role', (roleQuery) =>
+            roleQuery.whereIn('name', [RoleName.TEACHER, RoleName.ASSISTANT_COACH])
+          )
+          .whereNull('acceptedAt')
+          .orderBy('id')
+      : []
 
     // Each Level stage lists its curriculum classes, keyed levelId → levelStageId.
     const levelClasses: Record<number, Record<number, LevelClassRow[]>> = {}
@@ -142,14 +167,11 @@ export default class ProgramsController {
 
     // Which stages this user may schedule for: instructors only their LEAD
     // stages; everyone else gets null = no per-stage restriction.
-    const isInstructor = membership?.roles.some(
-      (role) => role.name === RoleName.TEACHER || role.name === RoleName.ASSISTANT_COACH
-    )
     let leadStageIds: number[] | null = null
-    if (membership && isInstructor) {
+    if (instructorMembershipId !== null) {
       const leadRows = await StageInstructor.query()
         .where('schoolId', schoolId)
-        .where('membershipId', membership.id)
+        .where('membershipId', instructorMembershipId)
         .where('role', ClassInstructorRole.LEAD)
         .select('levelStageId')
       leadStageIds = leadRows.map((row) => row.levelStageId)
@@ -163,12 +185,7 @@ export default class ProgramsController {
       termOptions: SwimYearTransformer.transform(termYears),
       selectedTermId: selectedTerm?.id ?? null,
       levelClasses,
-      levelLessonCounts: Object.fromEntries(
-        await new ClassLessonCapacityService().countByLevel(
-          schoolId,
-          programs.flatMap((program) => program.levels.map((level) => level.id))
-        )
-      ),
+      levelLessonCounts: Object.fromEntries(levelLessonCounts),
       leadStageIds,
     })
   }
