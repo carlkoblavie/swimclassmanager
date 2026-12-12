@@ -235,6 +235,13 @@ test.group('Curriculum import from a Program Level', (group) => {
     }
     const [bubbles, frontFloat, starFloat] = bank
 
+    // Classes must run a curriculum class; keep it in another organisation so the import ignores it.
+    const elsewhere = await OrganisationFactory.create()
+    const placeholder = await CurriculumClass.create({
+      organisationId: elsewhere.id,
+      name: 'Placeholder',
+      durationMinutes: 45,
+    })
     let code = 0
     async function seedClass(
       stageId: number,
@@ -252,6 +259,7 @@ test.group('Curriculum import from a Program Level', (group) => {
         schoolId: school.id,
         levelId: level.id,
         levelStageId: stageId,
+        curriculumClassId: placeholder.id,
         code: `ST00CL${code}`,
         name: 'Class',
         durationMinutes: 45,

@@ -15,6 +15,11 @@ import SkillBankSkill from '#models/skill_bank_skill'
 import { ProgramFactory } from '#database/factories/program_factory'
 import { LevelFactory } from '#database/factories/level_factory'
 import { SkillBankFamilyKey } from '#values/skill_bank_family'
+import Curriculum from '#models/curriculum'
+import CurriculumClass from '#models/curriculum_class'
+import CurriculumStage from '#models/curriculum_stage'
+import CurriculumStageClass from '#models/curriculum_stage_class'
+import LevelCurriculumService from '#services/level_curriculum_service'
 
 /**
  * Idempotently ensure the default role catalog exists with each role's
@@ -165,6 +170,83 @@ export async function seedProgramLevel(
   }
 
   return { program, level, stages: levelStages }
+}
+
+/**
+ * Seed a published curriculum in the school's organisation and a Program
+ * Level linked to its first `stageCount` stages (default: all), so the
+ * Level's stages mirror the curriculum stages. Library classes are reused by
+ * name, so a second call in the same organisation shares them (a new
+ * curriculum, Program and Level each time). `curriculumClasses[i]` holds the
+ * classes of curriculum stage i + 1, in order.
+ */
+export async function seedLinkedLevel(
+  school: School,
+  opts: {
+    stageNames?: string[]
+    classNamesByStage?: string[][]
+    stageCount?: number
+    classesCount?: number
+  } = {}
+) {
+  const organisationId = school.organisationId
+  const stageNames = opts.stageNames ?? ['Starter', 'Improver']
+  const classNamesByStage = opts.classNamesByStage ?? [
+    ['Water Confidence WTS001', 'Body Position WTS002'],
+    ['Improver WTI000'],
+  ]
+
+  const taken = await Curriculum.query().where('organisationId', organisationId)
+  const curriculum = await Curriculum.create({
+    organisationId,
+    name: taken.length === 0 ? 'Watersmart' : `Watersmart ${taken.length + 1}`,
+    status: 'published',
+  })
+
+  const curriculumStages: CurriculumStage[] = []
+  const curriculumClasses: CurriculumClass[][] = []
+  for (const [index, name] of stageNames.entries()) {
+    const stage = await CurriculumStage.create({
+      curriculumId: curriculum.id,
+      name,
+      position: index + 1,
+    })
+    curriculumStages.push(stage)
+
+    const classes: CurriculumClass[] = []
+    for (const [position, className] of (classNamesByStage[index] ?? []).entries()) {
+      const curriculumClass =
+        (await CurriculumClass.findByName(organisationId, className)) ??
+        (await CurriculumClass.create({
+          organisationId,
+          name: className,
+          durationMinutes: 30,
+          mainObjective: `${className} objective`,
+        }))
+      await CurriculumStageClass.create({
+        curriculumId: curriculum.id,
+        curriculumStageId: stage.id,
+        curriculumClassId: curriculumClass.id,
+        position: position + 1,
+      })
+      classes.push(curriculumClass)
+    }
+    curriculumClasses.push(classes)
+  }
+
+  const program = await ProgramFactory.merge({ organisationId }).create()
+  const level = await LevelFactory.merge({
+    programId: program.id,
+    classesCount: opts.classesCount ?? 10,
+  }).create()
+  await new LevelCurriculumService().link(
+    level,
+    curriculum.id,
+    opts.stageCount ?? stageNames.length
+  )
+  const levelStages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+
+  return { program, level, curriculum, curriculumStages, curriculumClasses, levelStages }
 }
 
 export async function seedBankSkill(

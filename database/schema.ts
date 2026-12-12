@@ -1012,7 +1012,7 @@ export class SwimYearSchema extends BaseModel {
 }
 
 export class SwimmingClassSchema extends BaseModel {
-  static $columns = ['aim', 'assessmentGoals', 'cancelledAt', 'code', 'createdAt', 'durationMinutes', 'id', 'levelId', 'levelStageId', 'location', 'maxLessons', 'name', 'prerequisiteStageId', 'schoolId', 'startTime', 'termId', 'updatedAt', 'weekday'] as const
+  static $columns = ['aim', 'assessmentGoals', 'cancelledAt', 'code', 'createdAt', 'curriculumClassId', 'durationMinutes', 'id', 'levelId', 'levelStageId', 'location', 'maxLessons', 'name', 'prerequisiteStageId', 'schoolId', 'startTime', 'termId', 'updatedAt', 'weekday'] as const
   $columns = SwimmingClassSchema.$columns
   @column()
   declare aim: string | null
@@ -1024,6 +1024,8 @@ export class SwimmingClassSchema extends BaseModel {
   declare code: string
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare curriculumClassId: number
   @column()
   declare durationMinutes: number
   @column({ isPrimary: true })

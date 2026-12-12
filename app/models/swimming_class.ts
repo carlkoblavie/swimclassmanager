@@ -9,6 +9,7 @@ import ClassLesson from '#models/class_lesson'
 import ClassSkill from '#models/class_skill'
 import Enrollment from '#models/enrollment'
 import Term from '#models/term'
+import CurriculumClass from '#models/curriculum_class'
 
 export default class SwimmingClass extends SwimmingClassSchema {
   @belongsTo(() => Term)
@@ -19,6 +20,10 @@ export default class SwimmingClass extends SwimmingClassSchema {
 
   @belongsTo(() => Level)
   declare level: BelongsTo<typeof Level>
+
+  /** The curriculum class this scheduled class is an instance of. */
+  @belongsTo(() => CurriculumClass)
+  declare curriculumClass: BelongsTo<typeof CurriculumClass>
 
   @belongsTo(() => LevelStage)
   declare levelStage: BelongsTo<typeof LevelStage>

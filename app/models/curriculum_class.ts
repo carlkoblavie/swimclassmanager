@@ -6,6 +6,7 @@ import CurriculumClassGoal from '#models/curriculum_class_goal'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import Organisation from '#models/organisation'
 import SkillBankSkill from '#models/skill_bank_skill'
+import SwimmingClass from '#models/swimming_class'
 
 export const CLASS_NAME_TAKEN = 'A class with this name already exists in the library.'
 
@@ -15,6 +16,10 @@ export default class CurriculumClass extends CurriculumClassSchema {
 
   @hasMany(() => CurriculumStageClass, { foreignKey: 'curriculumClassId' })
   declare placements: HasMany<typeof CurriculumStageClass>
+
+  /** Scheduled instances: one per (school, term, Level) that runs this class. */
+  @hasMany(() => SwimmingClass, { foreignKey: 'curriculumClassId' })
+  declare scheduledClasses: HasMany<typeof SwimmingClass>
 
   @hasMany(() => CurriculumClassGoal, {
     foreignKey: 'curriculumClassId',

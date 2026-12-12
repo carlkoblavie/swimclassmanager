@@ -7,6 +7,7 @@ import Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import LevelStageSkill from '#models/level_stage_skill'
 import SwimmingClass from '#models/swimming_class'
+import CurriculumClass from '#models/curriculum_class'
 import ClassSkill from '#models/class_skill'
 import SkillBankSkill from '#models/skill_bank_skill'
 import { seedRoles, joinSchool, seedSwimYear } from '#tests/helpers'
@@ -221,10 +222,16 @@ test.group('Programs index', (group) => {
       isActive: true,
       createdByUserId: null,
     })
+    const eveningSquad = await CurriculumClass.create({
+      organisationId: school.organisationId,
+      name: 'Evening squad',
+      durationMinutes: 45,
+    })
     const swimmingClass = await SwimmingClass.create({
       schoolId: school.id,
       levelId: level.id,
       levelStageId: stage.id,
+      curriculumClassId: eveningSquad.id,
       code: 'ST90CL01',
       name: 'Evening squad',
       durationMinutes: 45,
@@ -299,11 +306,17 @@ test.group('Programs index', (group) => {
       isActive: true,
       createdByUserId: null,
     })
+    const eveningSquad = await CurriculumClass.create({
+      organisationId: school.organisationId,
+      name: 'Evening squad',
+      durationMinutes: 45,
+    })
     const swimmingClass = await SwimmingClass.create({
       schoolId: school.id,
       levelId: sourceLevel.id,
       levelStageId: sourceStage.id,
       termId: term.id,
+      curriculumClassId: eveningSquad.id,
       code: 'ST90CL02',
       name: 'Evening squad',
       durationMinutes: 45,

@@ -2,6 +2,8 @@ import factory from '@adonisjs/lucid/factories'
 import { DateTime } from 'luxon'
 import SwimmingClass from '#models/swimming_class'
 import LevelStage from '#models/level_stage'
+import CurriculumClass from '#models/curriculum_class'
+import School from '#models/school'
 import { LevelFactory } from './level_factory.js'
 import { SchoolFactory } from './school_factory.js'
 
@@ -36,6 +38,29 @@ export const SwimmingClassFactory = factory
       durationMinutes: 45,
       location: null,
     }
+  })
+  // Every class runs a curriculum class: give it its own in the school's organisation unless one was merged in.
+  .before('create', async (_factory, swimmingClass, { $trx }) => {
+    if (swimmingClass.curriculumClassId) {
+      return
+    }
+    const school = await School.findOrFail(swimmingClass.schoolId, { client: $trx })
+    let name = swimmingClass.name
+    let suffix = 1
+    while (await CurriculumClass.nameTaken(school.organisationId, name, { trx: $trx })) {
+      suffix += 1
+      name = `${swimmingClass.name} (${suffix})`
+    }
+    const curriculumClass = await CurriculumClass.create(
+      {
+        organisationId: school.organisationId,
+        name,
+        durationMinutes: swimmingClass.durationMinutes,
+        mainObjective: swimmingClass.aim,
+      },
+      { client: $trx }
+    )
+    swimmingClass.curriculumClassId = curriculumClass.id
   })
   .state('cancelled', (swimmingClass) => {
     swimmingClass.cancelledAt = DateTime.now()
