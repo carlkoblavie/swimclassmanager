@@ -5,6 +5,8 @@ import { DateTime } from 'luxon'
 import type { Page } from 'playwright'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
+import { ProgramFactory } from '#database/factories/program_factory'
+import { LevelFactory } from '#database/factories/level_factory'
 import ClassLesson from '#models/class_lesson'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
@@ -39,6 +41,34 @@ function schedule(page: Page, body: Record<string, unknown>) {
     startTime: '17:00',
     ...body,
   })
+}
+
+// Don't follow the redirect, so the flash survives for the next page visit.
+function scheduleKeepingFlash(page: Page, body: Record<string, unknown>) {
+  return page.evaluate(
+    async (request) => {
+      const { document } = globalThis as unknown as { document: { cookie: string } }
+      const xsrf = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length)
+      const response = await fetch(request.url, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/html',
+          'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? ''),
+        },
+        body: JSON.stringify(request.body),
+      })
+      return response.type === 'opaqueredirect'
+    },
+    {
+      url: urlFor('lessons.store'),
+      body: { ...nextWeek(), weekdays: [1, 3], startTime: '17:00', ...body },
+    }
+  )
 }
 
 test.group('Scheduling curriculum class lessons', (group) => {
@@ -101,12 +131,13 @@ test.group('Scheduling curriculum class lessons', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('lessons.index'))
-    await schedule(page, body)
-    // Monday again plus Friday: only Friday is new.
-    await schedule(page, { ...body, weekdays: [1, 5] })
+    await schedule(page, { ...body, location: 'Main pool' })
+    // Monday again plus Friday: only Friday is new. A blank location keeps the old one.
+    await schedule(page, { ...body, weekdays: [1, 5], location: null })
 
     const classes = await SwimmingClass.all()
     assert.lengthOf(classes, 1)
+    assert.equal(classes[0].location, 'Main pool')
     const lessons = await ClassLesson.query()
       .where('swimmingClassId', classes[0].id)
       .orderBy('date')
@@ -237,39 +268,13 @@ test.group('Scheduling curriculum class lessons', (group) => {
     await browserContext.loginAs(teacher)
 
     const page = await visit(route('lessons.index'))
-    // Don't follow the redirect, so the flash survives for the next page.
-    const redirected = await page.evaluate(
-      async (request) => {
-        const { document } = globalThis as unknown as { document: { cookie: string } }
-        const xsrf = document.cookie
-          .split('; ')
-          .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
-          ?.slice('XSRF-TOKEN='.length)
-        const response = await fetch(request.url, {
-          method: 'POST',
-          redirect: 'manual',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'text/html',
-            'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? ''),
-          },
-          body: JSON.stringify(request.body),
-        })
-        return response.type === 'opaqueredirect'
-      },
-      {
-        url: urlFor('lessons.store'),
-        body: {
-          ...nextWeek(),
-          weekdays: [1, 3],
-          startTime: '17:00',
-          termId: term.id,
-          levelId: level.id,
-          curriculumClassId: curriculumClasses[0][0].id,
-        },
-      }
+    assert.isTrue(
+      await scheduleKeepingFlash(page, {
+        termId: term.id,
+        levelId: level.id,
+        curriculumClassId: curriculumClasses[0][0].id,
+      })
     )
-    assert.isTrue(redirected)
 
     await page.goto(route('lessons.index'))
     await page.assertTextContains(
@@ -303,5 +308,128 @@ test.group('Scheduling curriculum class lessons', (group) => {
       weekdays: [1],
     })
     assert.lengthOf(await ClassLesson.all(), 1)
+  })
+
+  test("each schedule refreshes the class's cap from the Level", async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { level, curriculumClasses } = await seedLinkedLevel(school, { classesCount: 2 })
+    const body = {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+    }
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, body)
+    level.classesCount = 4
+    await level.save()
+    const monday = DateTime.now().plus({ weeks: 2 }).startOf('week')
+    await schedule(page, {
+      ...body,
+      startDate: monday.toISODate(),
+      endDate: monday.plus({ days: 6 }).toISODate(),
+    })
+
+    const [instance] = await SwimmingClass.all()
+    assert.equal(instance.maxLessons, 4)
+    assert.lengthOf(await ClassLesson.all(), 4)
+  })
+
+  test('a draft program is refused and nothing is created', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { program, level, curriculumClasses } = await seedLinkedLevel(school)
+    program.activatedAt = null
+    await program.save()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    assert.isTrue(
+      await scheduleKeepingFlash(page, {
+        termId: term.id,
+        levelId: level.id,
+        curriculumClassId: curriculumClasses[0][0].id,
+      })
+    )
+
+    await page.goto(route('lessons.index'))
+    await page.assertTextContains(
+      page.locator('[data-sonner-toast]'),
+      'This program is not yet active.'
+    )
+    assert.lengthOf(await SwimmingClass.all(), 0)
+    assert.lengthOf(await ClassLesson.all(), 0)
+  })
+
+  test('an unlinked Level is refused and nothing is created', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { curriculumClasses } = await seedLinkedLevel(school)
+    const program = await ProgramFactory.merge({ organisationId: school.organisationId }).create()
+    const unlinked = await LevelFactory.merge({ programId: program.id }).create()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    assert.isTrue(
+      await scheduleKeepingFlash(page, {
+        termId: term.id,
+        levelId: unlinked.id,
+        curriculumClassId: curriculumClasses[0][0].id,
+      })
+    )
+
+    await page.goto(route('lessons.index'))
+    await page.assertTextContains(
+      page.locator('[data-sonner-toast]'),
+      'Link a curriculum to schedule classes'
+    )
+    assert.lengthOf(await SwimmingClass.all(), 0)
+    assert.lengthOf(await ClassLesson.all(), 0)
+  })
+
+  test('the lead instructor of the Level stage can schedule', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { school, term } = await administrator()
+    const { level, curriculumClasses, levelStages } = await seedLinkedLevel(school)
+    const teacher = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    await StageInstructor.create({
+      schoolId: school.id,
+      levelStageId: levelStages[0].id,
+      membershipId: membership.id,
+      invitationId: null,
+      role: ClassInstructorRole.LEAD,
+    })
+    await browserContext.loginAs(teacher)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+    })
+
+    const classes = await SwimmingClass.all()
+    assert.lengthOf(classes, 1)
+    assert.equal(classes[0].levelStageId, levelStages[0].id)
+    assert.lengthOf(await ClassLesson.all(), 2)
   })
 })

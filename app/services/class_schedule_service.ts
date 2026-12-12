@@ -16,6 +16,15 @@ import type { ScheduleClassLessonsInput } from '#validators/swimming_class'
 /** A Level with no lesson count has no practical cap on a class's lessons. */
 const UNCAPPED_LESSONS = 9999
 
+/** The insert hit the unique (school, term, Level, curriculum class) instance index. */
+function isInstanceKeyConflict(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : ''
+  return (
+    message.includes('swimming_classes_instance_unique') ||
+    message.includes('UNIQUE constraint failed: swimming_classes.school_id')
+  )
+}
+
 /**
  * Schedules a curriculum class's lessons for a term in one Level. The class
  * record (`swimming_classes`) is the hidden instance per (school, term,
@@ -63,15 +72,25 @@ export default class ClassScheduleService {
           durationMinutes: placement.curriculumClass.durationMinutes,
           code: classCode(levelStage.code, nextTierNumber(existingCodes, 'class')),
           location: null,
-          maxLessons: level.classesCount ?? UNCAPPED_LESSONS,
         })
       }
 
       swimmingClass.useTransaction(trx)
-      if (data.location !== undefined) {
+      // The per-class cap always mirrors the Level's lesson count.
+      swimmingClass.maxLessons = level.classesCount ?? UNCAPPED_LESSONS
+      // A blank location keeps the one already set.
+      if (data.location) {
         swimmingClass.location = data.location
       }
-      await swimmingClass.save()
+      try {
+        await swimmingClass.save()
+      } catch (error) {
+        // A concurrent request created the same instance first.
+        if (isInstanceKeyConflict(error)) {
+          throw new ClassAuthoringException('This class was just scheduled — try again.')
+        }
+        throw error
+      }
 
       const lessons = await this.authoring.generateLessons(swimmingClass, data, trx)
       return { swimmingClass, lessons }
@@ -121,8 +140,13 @@ export default class ClassScheduleService {
     const level = await Level.query(client)
       .where('id', levelId)
       .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
+      .preload('program')
       .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
       .firstOrFail()
+
+    if (!level.program.isActive) {
+      throw new ClassAuthoringException('This program is not yet active.')
+    }
 
     if (level.schoolLevelSettings[0]?.available === false) {
       throw new ClassAuthoringException('This program level is not available for this school.')
