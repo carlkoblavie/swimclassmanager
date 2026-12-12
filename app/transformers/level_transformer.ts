@@ -1,4 +1,5 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type Curriculum from '#models/curriculum'
 import type Level from '#models/level'
 import type LevelStage from '#models/level_stage'
 import type Program from '#models/program'
@@ -26,12 +27,15 @@ export default class LevelTransformer extends BaseTransformer<Level> {
     const preloaded = this.resource.$preloaded as {
       schoolLevelSettings?: SchoolLevelSetting[]
       stages?: LevelStage[]
+      curriculum?: Curriculum | null
     }
     const settings = preloaded.schoolLevelSettings ?? this.resource.schoolLevelSettings ?? []
     const setting = settings[0]
     const effectiveFee = setting?.fee ?? this.resource.defaultFee
     const available = setting?.available ?? true
     const stages = preloaded.stages ?? []
+    // Needs `curriculum` preloaded with its `stages` so the total is known.
+    const curriculum = preloaded.curriculum ?? null
 
     return {
       ...this.pick(this.resource, [
@@ -52,6 +56,10 @@ export default class LevelTransformer extends BaseTransformer<Level> {
       },
       fee: { raw: effectiveFee, formatted: formatCedis(effectiveFee) },
       available,
+      stageCount: this.resource.stageCount,
+      curriculum: curriculum
+        ? { id: curriculum.id, name: curriculum.name, stageCount: curriculum.stages?.length ?? 0 }
+        : null,
       stages: stages.map((stage) => ({
         id: stage.id,
         code: stage.code,

@@ -3,15 +3,14 @@ import { Form } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import ProgramFormBody from '~/components/program_form_body'
-import type { LevelDraft } from '~/components/level_form'
-import type { SkillBankOption } from '~/components/stage_tree'
+import type { CurriculumChoice, LevelDraft } from '~/components/level_form'
 
 type PageProps = InertiaProps<{
   program: Data.Program.Variants['forEdit']
-  skillBankSkills: SkillBankOption[]
+  curriculumOptions: CurriculumChoice[]
 }>
 
-export default function EditProgram({ program, skillBankSkills }: PageProps) {
+export default function EditProgram({ program, curriculumOptions }: PageProps) {
   const initial = {
     name: program.name,
     description: program.description,
@@ -25,26 +24,11 @@ export default function EditProgram({ program, skillBankSkills }: PageProps) {
         defaultFee: String(level.defaultFee),
         classesCount: level.classesCount === null ? '' : String(level.classesCount),
         audience: level.audience,
-        stages: level.stages.map((stage) => ({
-          id: stage.id,
-          code: stage.code,
-          name: stage.name,
-          position: String(stage.position),
-          classesCount: stage.classesCount === null ? '' : String(stage.classesCount),
-          description: stage.description ?? '',
-          skills: stage.skills.map((skill) => ({
-            id: skill.id,
-            name: skill.name,
-            passCriteria: skill.passCriteria,
-            description: skill.description ?? '',
-            activities: skill.activities.map((activity) => ({
-              id: activity.id,
-              name: activity.name,
-              description: activity.description ?? '',
-              applicationNotes: activity.applicationNotes ?? '',
-            })),
-          })),
-        })),
+        curriculumId: level.curriculumId === null ? '' : String(level.curriculumId),
+        stageCount:
+          level.curriculumId === null || !level.stageCount ? '' : String(level.stageCount),
+        savedLink: `${level.curriculumId ?? ''}|${level.curriculumId === null ? '' : (level.stageCount ?? '')}`,
+        stages: level.stages.map((stage) => ({ name: stage.name, position: stage.position })),
       })
     ),
   }
@@ -66,7 +50,11 @@ export default function EditProgram({ program, skillBankSkills }: PageProps) {
               </Button>
             </Group>
 
-            <ProgramFormBody errors={errors} initial={initial} skillBankSkills={skillBankSkills} />
+            <ProgramFormBody
+              errors={errors}
+              initial={initial}
+              curriculumOptions={curriculumOptions}
+            />
           </Stack>
         )}
       </Form>

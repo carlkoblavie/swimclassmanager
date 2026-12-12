@@ -1,14 +1,14 @@
 import { Button, Container, Group, Stack, Text, Title } from '@mantine/core'
 import { Form } from '@adonisjs/inertia/react'
 import ProgramFormBody from '~/components/program_form_body'
-import type { SkillBankOption } from '~/components/stage_tree'
+import type { CurriculumChoice } from '~/components/level_form'
 import type { InertiaProps } from '~/types'
 
 type PageProps = InertiaProps<{
-  skillBankSkills: SkillBankOption[]
+  curriculumOptions: CurriculumChoice[]
 }>
 
-export default function CreateProgram({ skillBankSkills }: PageProps) {
+export default function CreateProgram({ curriculumOptions }: PageProps) {
   return (
     <Container size="lg" py="xl">
       <Form route="programs.store">
@@ -37,7 +37,7 @@ export default function CreateProgram({ skillBankSkills }: PageProps) {
               </Group>
             </Group>
 
-            <ProgramFormBody errors={errors} skillBankSkills={skillBankSkills} />
+            <ProgramFormBody errors={errors} curriculumOptions={curriculumOptions} />
           </Stack>
         )}
       </Form>

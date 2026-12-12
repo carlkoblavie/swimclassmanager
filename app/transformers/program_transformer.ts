@@ -38,25 +38,13 @@ export default class ProgramTransformer extends BaseTransformer<Program> {
         defaultFee: level.defaultFee / 100,
         classesCount: level.classesCount,
         audience: level.audience,
+        curriculumId: level.curriculumId,
+        stageCount: level.stageCount,
+        // Read-only: a level's stages follow its curriculum link.
         stages: (level.stages ?? []).map((stage) => ({
           id: stage.id,
-          code: stage.code,
           name: stage.name,
           position: stage.position,
-          classesCount: stage.classesCount,
-          description: stage.description,
-          skills: (stage.skills ?? []).map((skill) => ({
-            id: skill.id,
-            name: skill.name,
-            passCriteria: skill.passCriteria,
-            description: skill.description,
-            activities: (skill.activities ?? []).map((activity) => ({
-              id: activity.id,
-              name: activity.name,
-              description: activity.description,
-              applicationNotes: activity.applicationNotes,
-            })),
-          })),
         })),
       })),
     }

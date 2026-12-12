@@ -194,51 +194,6 @@ test.group('Programs index', (group) => {
     })
   })
 
-  test('program managers can add a stage inside a level from the expanded program row', async ({
-    visit,
-    route,
-    browserContext,
-    db,
-  }) => {
-    const manager = await UserFactory.apply('completed').create()
-    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
-    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({
-      name: 'Learn to Swim',
-      organisationId: school.organisationId,
-    }).create()
-    const level = await Level.create({
-      code: 'P90L910',
-      programId: program.id,
-      name: 'Dolphin',
-      ageGroup: '3–5 yrs',
-      description: 'Aqua safety.',
-      defaultFee: 5000,
-      classesCount: 24,
-      capacity: 8,
-    })
-    await browserContext.loginAs(manager)
-
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: 'Add stage' }).click()
-    await page.getByLabel('Stage name').fill('Stage 1')
-    await page.getByLabel('Order').fill('1')
-    await page.getByLabel('Classes assigned to this stage').fill('5')
-    await page.getByLabel('Stage description (optional)').fill('Core swimming')
-    await page.getByRole('button', { name: 'Save stage' }).click()
-
-    await page.assertPath(route('programs.index'))
-    await page.assertVisible('text=Program updated.')
-    await page.assertVisible(page.getByText('Stage 1'))
-    await db.assertHas('level_stages', {
-      level_id: level.id,
-      name: 'Stage 1',
-      position: 1,
-      classes_count: 5,
-      description: 'Core swimming',
-    })
-  })
-
   test('expanded stages list existing classes instead of editing stage skills', async ({
     visit,
     route,

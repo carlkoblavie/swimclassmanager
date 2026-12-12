@@ -20,35 +20,8 @@ import ProgramTransformer from '#transformers/program_transformer'
 import SwimYearTransformer from '#transformers/swim_year_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { storeProgramValidator, updateProgramValidator } from '#validators/program'
+import { curriculumOptions } from '#services/curriculum_options'
 import { RoleName } from '#values/role'
-
-async function stageSkillOptions(
-  organisationId: number,
-  bank: SkillBankService,
-  families: SkillBankFamilyService,
-  packs: BankPackService
-) {
-  await packs.syncEnabledPacks(organisationId)
-  const [skills, organisationFamilies] = await Promise.all([
-    bank.forOrganisation(organisationId),
-    families.forOrganisation(organisationId),
-  ])
-  const familyNames = new Map(
-    organisationFamilies.map((family) => [family.familyKey, family.displayName])
-  )
-
-  return skills
-    .filter((skill) => familyNames.has(skill.family))
-    .map((skill) => ({
-      id: skill.id,
-      sourceKey: skill.sourceKey,
-      familyKey: skill.family,
-      familyName: familyNames.get(skill.family)!,
-      name: skill.name,
-      description: skill.description,
-      passCriteria: skill.passCriteria,
-    }))
-}
 
 async function classSkillOptions(
   organisationId: number,
@@ -102,6 +75,7 @@ export default class ProgramsController {
       .if(!canManage, (query) => query.withScopes((scopes) => scopes.active()))
       .preload('levels', (levelsQuery) =>
         levelsQuery
+          .preload('curriculum', (query) => query.preload('stages'))
           .preload('schoolLevelSettings', (settingsQuery) =>
             settingsQuery.where('schoolId', schoolId)
           )
@@ -181,20 +155,15 @@ export default class ProgramsController {
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
       skillBankSkills: await classSkillOptions(user.activeOrganisationId!, bank, families, packs),
+      curriculumOptions: canManage ? await curriculumOptions(user.activeOrganisationId!) : [],
     })
   }
 
-  @inject()
-  async create(
-    { auth, inertia }: HttpContext,
-    bank: SkillBankService,
-    families: SkillBankFamilyService,
-    packs: BankPackService
-  ) {
+  async create({ auth, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
 
     return inertia.render('programs/create', {
-      skillBankSkills: await stageSkillOptions(user.activeOrganisationId!, bank, families, packs),
+      curriculumOptions: await curriculumOptions(user.activeOrganisationId!),
     })
   }
 
@@ -217,6 +186,7 @@ export default class ProgramsController {
       .if(!canManage, (query) => query.withScopes((scopes) => scopes.active()))
       .preload('levels', (levelsQuery) =>
         levelsQuery
+          .preload('curriculum', (query) => query.preload('stages'))
           .preload('schoolLevelSettings', (settingsQuery) =>
             settingsQuery.where('schoolId', schoolId)
           )
@@ -263,6 +233,7 @@ export default class ProgramsController {
       program: ProgramTransformer.transform(program, schoolId, stageInstructors),
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
       termOptions: SwimYearTransformer.transform(termYears),
+      curriculumOptions: canManage ? await curriculumOptions(user.activeOrganisationId!) : [],
     })
   }
 
@@ -289,13 +260,7 @@ export default class ProgramsController {
     return response.redirect().toRoute('programs.index')
   }
 
-  @inject()
-  async edit(
-    { params, auth, inertia }: HttpContext,
-    bank: SkillBankService,
-    families: SkillBankFamilyService,
-    packs: BankPackService
-  ) {
+  async edit({ params, auth, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
 
@@ -304,18 +269,17 @@ export default class ProgramsController {
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .preload('levels', (levelsQuery) =>
         levelsQuery
-          .preload('stages', (stagesQuery) =>
-            stagesQuery
-              .preload('skills', (skillsQuery) => skillsQuery.preload('activities'))
-              .orderBy('position')
-          )
+          .preload('stages', (stagesQuery) => stagesQuery.orderBy('position'))
           .orderBy('id')
       )
       .firstOrFail()
 
     return inertia.render('programs/edit', {
       program: ProgramTransformer.transform(program, schoolId).useVariant('forEdit'),
-      skillBankSkills: await stageSkillOptions(user.activeOrganisationId!, bank, families, packs),
+      curriculumOptions: await curriculumOptions(
+        user.activeOrganisationId!,
+        program.levels.flatMap((level) => (level.curriculumId ? [level.curriculumId] : []))
+      ),
     })
   }
 

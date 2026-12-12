@@ -33,7 +33,8 @@ import ClassEditForm from '~/components/class_edit_form'
 import ClassForm, { type ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
 import ProgramLevelAddForm from '~/components/program_level_add_form'
-import ProgramStageAddForm from '~/components/program_stage_add_form'
+import type { CurriculumChoice } from '~/components/level_form'
+import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
 import StageInstructorsModal from '~/components/stage_instructors_modal'
 
 // Mockup's catalog columns: Program | Levels | Status | actions.
@@ -361,7 +362,6 @@ function StageAccordion({
 }
 
 function LevelCard({
-  program,
   level,
   classes,
   canCreateClass,
@@ -371,7 +371,6 @@ function LevelCard({
   pendingInstructorOptions,
   skillOptions,
 }: {
-  program: Data.Program
   level: Data.Level
   classes: SwimmingClass[]
   canCreateClass: boolean
@@ -383,8 +382,6 @@ function LevelCard({
 }) {
   // Exclusive within the level: opening a stage closes its siblings.
   const [openStageId, setOpenStageId] = useState<number | null>(null)
-  const [addingStage, setAddingStage] = useState(false)
-  const addStageFormRef = useRef<HTMLDivElement>(null)
   const activeClasses = classes.filter((swimmingClass) => !swimmingClass.isCancelled)
   const levelLessonCount = classes[0]?.levelLessonCount ?? 0
   const classesByStage = new Map<number, SwimmingClass[]>()
@@ -393,12 +390,6 @@ function LevelCard({
     list.push(swimmingClass)
     classesByStage.set(swimmingClass.levelStageId, list)
   }
-
-  useEffect(() => {
-    if (addingStage) {
-      addStageFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [addingStage])
 
   return (
     <Card withBorder shadow="none" radius="md">
@@ -461,29 +452,17 @@ function LevelCard({
               {level.stages.length}
             </Badge>
           </Group>
-          <Guard for="program.manage">
-            <Button
-              type="button"
-              variant="default"
-              size="xs"
-              leftSection={<IconPlus size={14} />}
-              onClick={() => setAddingStage((current) => !current)}
-            >
-              {addingStage ? 'Close form' : 'Add stage'}
-            </Button>
-          </Guard>
         </Group>
 
-        {addingStage && (
-          <Box ref={addStageFormRef} style={{ scrollMarginTop: 84 }}>
-            <ProgramStageAddForm
-              program={program}
-              level={level}
-              onCancel={() => setAddingStage(false)}
-              onSuccess={() => setAddingStage(false)}
-            />
-          </Box>
-        )}
+        <Text size="sm" c="dimmed">
+          {level.curriculum && level.stageCount
+            ? curriculumLinkLabel(
+                level.curriculum.name,
+                level.stageCount,
+                level.curriculum.stageCount
+              )
+            : 'No curriculum yet'}
+        </Text>
 
         {level.stages.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -519,6 +498,7 @@ function ProgramRows({
   instructorOptions,
   pendingInstructorOptions,
   skillOptions,
+  curriculumOptions,
   expanded,
   onToggle,
 }: {
@@ -528,6 +508,7 @@ function ProgramRows({
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
   skillOptions: ClassSkillOption[]
+  curriculumOptions: CurriculumChoice[]
   expanded: boolean
   onToggle: () => void
 }) {
@@ -717,6 +698,7 @@ function ProgramRows({
             <Box ref={addLevelFormRef} ml={64} mr="lg" mb="md" style={{ scrollMarginTop: 84 }}>
               <ProgramLevelAddForm
                 program={program}
+                curriculumOptions={curriculumOptions}
                 onCancel={() => setAddingLevel(false)}
                 onSuccess={() => setAddingLevel(false)}
               />
@@ -730,7 +712,6 @@ function ProgramRows({
           {levels.map((level) => (
             <Box key={level.id} ml={64} mr="lg" mb="md">
               <LevelCard
-                program={program}
                 level={level}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
                 canCreateClass={program.isActive && level.available}
@@ -755,6 +736,7 @@ export default function ProgramTable({
   instructorOptions,
   pendingInstructorOptions,
   skillOptions,
+  curriculumOptions,
 }: {
   programs: Data.Program[]
   classes: SwimmingClass[]
@@ -762,6 +744,7 @@ export default function ProgramTable({
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
   skillOptions: ClassSkillOption[]
+  curriculumOptions: CurriculumChoice[]
 }) {
   // Exclusive accordion: at most one program panel open, first one initially.
   const [openProgramId, setOpenProgramId] = useState<number | null>(programs[0]?.id ?? null)
@@ -785,6 +768,7 @@ export default function ProgramTable({
           instructorOptions={instructorOptions}
           pendingInstructorOptions={pendingInstructorOptions}
           skillOptions={skillOptions}
+          curriculumOptions={curriculumOptions}
           expanded={openProgramId === program.id}
           onToggle={() =>
             setOpenProgramId((current) => (current === program.id ? null : program.id))

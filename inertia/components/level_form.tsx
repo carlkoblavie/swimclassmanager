@@ -1,6 +1,25 @@
 import { type ChangeEvent, useEffect, useRef, useState } from 'react'
-import { Button, Card, Group, NativeSelect, Stack, Textarea, TextInput, Title } from '@mantine/core'
-import type { StageDraft } from '~/components/stage_builder'
+import {
+  Button,
+  Card,
+  Group,
+  NativeSelect,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import CurriculumStageChecklist, {
+  type CurriculumStageOption,
+} from '~/components/curriculum_stage_checklist'
+
+export type CurriculumChoice = {
+  id: number
+  name: string
+  stageCount: number
+  stages: CurriculumStageOption[]
+}
 
 // Age range selects: bounded ranges read "2–6 yrs", open-ended ones "2yrs+".
 const AGE_OPTIONS = Array.from({ length: 18 }, (_, index) => String(index + 1))
@@ -29,10 +48,20 @@ export type LevelDraft = {
   defaultFee: string // cedis, as entered
   classesCount: string // sessions to complete the level; stages inherit it
   audience: string // 'child' | 'adult' — selects the public signup form
-  stages: StageDraft[]
+  curriculumId: string // '' = no curriculum
+  stageCount: string // stages 1..n of the curriculum; '' when unlinked
+  savedLink?: string // `${curriculumId}|${stageCount}` as loaded; the link is only sent when it changed
+  stages: { name: string; position: number }[] // the level's own stages, shown read-only
 }
 
-type LevelField = 'name' | 'ageGroup' | 'description' | 'defaultFee' | 'classesCount' | 'audience'
+type LevelField =
+  | 'name'
+  | 'ageGroup'
+  | 'description'
+  | 'defaultFee'
+  | 'classesCount'
+  | 'audience'
+  | 'stageCount'
 
 const REQUIRED: LevelField[] = ['name', 'ageGroup', 'description', 'defaultFee', 'classesCount']
 
@@ -44,16 +73,20 @@ function emptyDraft(): LevelDraft {
     defaultFee: '',
     classesCount: '',
     audience: 'child',
+    curriculumId: '',
+    stageCount: '',
     stages: [],
   }
 }
 
 export default function LevelForm({
   initial,
+  curriculumOptions = [],
   onCancel,
   onSave,
 }: {
   initial?: LevelDraft
+  curriculumOptions?: CurriculumChoice[]
   onCancel: () => void
   onSave: (draft: LevelDraft) => void
 }) {
@@ -79,6 +112,8 @@ export default function LevelForm({
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
+  const chosen = curriculumOptions.find((option) => option.id.toString() === draft.curriculumId)
+
   const set =
     (field: LevelField) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const value = event.currentTarget.value
@@ -89,6 +124,9 @@ export default function LevelForm({
     const next: Partial<Record<LevelField, string>> = {}
     for (const field of REQUIRED) {
       if (!String(draft[field]).trim()) next[field] = 'This field is required'
+    }
+    if (draft.curriculumId && !Number(draft.stageCount)) {
+      next.stageCount = 'Choose at least stage 1'
     }
     if (Object.keys(next).length > 0) {
       setErrors(next)
@@ -167,6 +205,42 @@ export default function LevelForm({
               { value: 'adult', label: 'Adults' },
             ]}
           />
+        </Group>
+        <Group gap="md" align="flex-start">
+          <NativeSelect
+            label="Curriculum"
+            flex={1}
+            value={draft.curriculumId}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              setDraft((current) => ({ ...current, curriculumId: value, stageCount: '' }))
+              setErrors((current) => ({ ...current, stageCount: undefined }))
+            }}
+            data={[
+              { value: '', label: 'None' },
+              ...curriculumOptions.map((option) => ({
+                value: option.id.toString(),
+                label: option.name,
+              })),
+            ]}
+          />
+          {chosen && (
+            <div style={{ flex: 1 }}>
+              <CurriculumStageChecklist
+                stages={chosen.stages}
+                value={Number(draft.stageCount) || 0}
+                onChange={(count) => {
+                  setDraft((current) => ({ ...current, stageCount: count ? String(count) : '' }))
+                  setErrors((current) => ({ ...current, stageCount: undefined }))
+                }}
+              />
+              {errors.stageCount && (
+                <Text c="red" size="sm" mt={4}>
+                  {errors.stageCount}
+                </Text>
+              )}
+            </div>
+          )}
         </Group>
         <Textarea
           label="Level description"

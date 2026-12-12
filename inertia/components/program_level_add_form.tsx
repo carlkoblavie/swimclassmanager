@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
-import LevelForm, { type LevelDraft } from '~/components/level_form'
+import LevelForm, { type CurriculumChoice, type LevelDraft } from '~/components/level_form'
 
 export function levelDraftFromLevel(level: Data.Level): LevelDraft {
   return {
@@ -13,26 +13,10 @@ export function levelDraftFromLevel(level: Data.Level): LevelDraft {
     defaultFee: String(level.defaultFee.raw / 100),
     classesCount: String(level.classesCount ?? ''),
     audience: level.audience,
-    stages: level.stages.map((stage) => ({
-      id: stage.id,
-      code: stage.code,
-      name: stage.name,
-      position: String(stage.position),
-      classesCount: String(stage.classesCount ?? ''),
-      description: stage.description ?? '',
-      skills: stage.skills.map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        passCriteria: skill.passCriteria,
-        description: skill.description ?? '',
-        activities: skill.activities.map((activity) => ({
-          id: activity.id,
-          name: activity.name,
-          description: activity.description ?? '',
-          applicationNotes: activity.applicationNotes ?? '',
-        })),
-      })),
-    })),
+    curriculumId: level.curriculum ? String(level.curriculum.id) : '',
+    stageCount: level.curriculum && level.stageCount ? String(level.stageCount) : '',
+    savedLink: `${level.curriculum?.id ?? ''}|${level.curriculum ? (level.stageCount ?? '') : ''}`,
+    stages: level.stages.map((stage) => ({ name: stage.name, position: stage.position })),
   }
 }
 
@@ -48,86 +32,25 @@ export function LevelFields({ level, index }: { level: LevelDraft; index: number
       <input type="hidden" name={`levels[${index}][defaultFee]`} value={level.defaultFee} />
       <input type="hidden" name={`levels[${index}][classesCount]`} value={level.classesCount} />
       <input type="hidden" name={`levels[${index}][audience]`} value={level.audience} />
-      {level.stages.map((stage, stageIndex) => {
-        const prefix = `levels[${index}][stages][${stageIndex}]`
-
-        return (
-          <Fragment key={stageIndex}>
-            {stage.id !== undefined && (
-              <input type="hidden" name={`${prefix}[id]`} value={stage.id} />
-            )}
-            <input type="hidden" name={`${prefix}[name]`} value={stage.name} />
-            <input type="hidden" name={`${prefix}[position]`} value={stage.position} />
-            <input type="hidden" name={`${prefix}[classesCount]`} value={stage.classesCount} />
-            <input type="hidden" name={`${prefix}[description]`} value={stage.description} />
-            {stage.skills.map((skill, skillIndex) => {
-              const skillPrefix = `${prefix}[skills][${skillIndex}]`
-
-              return (
-                <Fragment key={skillIndex}>
-                  {skill.id !== undefined && (
-                    <input type="hidden" name={`${skillPrefix}[id]`} value={skill.id} />
-                  )}
-                  {skill.familyKey && (
-                    <input
-                      type="hidden"
-                      name={`${skillPrefix}[familyKey]`}
-                      value={skill.familyKey}
-                    />
-                  )}
-                  <input type="hidden" name={`${skillPrefix}[name]`} value={skill.name} />
-                  <input
-                    type="hidden"
-                    name={`${skillPrefix}[passCriteria]`}
-                    value={skill.passCriteria}
-                  />
-                  <input
-                    type="hidden"
-                    name={`${skillPrefix}[description]`}
-                    value={skill.description}
-                  />
-                  {skill.activities.map((activity, activityIndex) => {
-                    const activityPrefix = `${skillPrefix}[activities][${activityIndex}]`
-
-                    return (
-                      <Fragment key={activityIndex}>
-                        {activity.id !== undefined && (
-                          <input type="hidden" name={`${activityPrefix}[id]`} value={activity.id} />
-                        )}
-                        <input
-                          type="hidden"
-                          name={`${activityPrefix}[name]`}
-                          value={activity.name}
-                        />
-                        <input
-                          type="hidden"
-                          name={`${activityPrefix}[description]`}
-                          value={activity.description}
-                        />
-                        <input
-                          type="hidden"
-                          name={`${activityPrefix}[applicationNotes]`}
-                          value={activity.applicationNotes}
-                        />
-                      </Fragment>
-                    )
-                  })}
-                </Fragment>
-              )
-            })}
-          </Fragment>
-        )
-      })}
+      {/* The link is only sent when it changed, so saving never re-syncs an untouched level. */}
+      {`${level.curriculumId}|${level.stageCount}` !== level.savedLink && (
+        <>
+          <input type="hidden" name={`levels[${index}][curriculumId]`} value={level.curriculumId} />
+          <input type="hidden" name={`levels[${index}][stageCount]`} value={level.stageCount} />
+        </>
+      )}
     </Fragment>
   )
 }
 
 export default function ProgramLevelAddForm({
   program,
+  curriculumOptions,
   onCancel,
   onSuccess,
 }: {
   program: Data.Program
+  curriculumOptions: CurriculumChoice[]
   onCancel: () => void
   onSuccess: () => void
 }) {
@@ -151,7 +74,11 @@ export default function ProgramLevelAddForm({
           {levels.map((level, index) => (
             <LevelFields key={`${level.id ?? 'new'}-${index}`} level={level} index={index} />
           ))}
-          <LevelForm onCancel={onCancel} onSave={setNewLevel} />
+          <LevelForm
+            curriculumOptions={curriculumOptions}
+            onCancel={onCancel}
+            onSave={setNewLevel}
+          />
           <button ref={submitRef} type="submit" hidden>
             Save
           </button>

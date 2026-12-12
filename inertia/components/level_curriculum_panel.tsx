@@ -3,6 +3,7 @@ import { Anchor, Button, Card, Group, NativeSelect, Stack, Text } from '@mantine
 import { Form, Link } from '@adonisjs/inertia/react'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
+import CurriculumStageChecklist from '~/components/curriculum_stage_checklist'
 
 export type LevelCurriculumLink = {
   curriculumId: number | null
@@ -15,7 +16,12 @@ export type LevelCurriculumLink = {
   }[]
 }
 
-export type LevelCurriculumOption = { id: number; name: string; stageCount: number }
+export type LevelCurriculumOption = {
+  id: number
+  name: string
+  stageCount: number
+  stages: { position: number; name: string }[]
+}
 
 type Props = {
   levelId: number
@@ -25,21 +31,11 @@ type Props = {
 
 export default function LevelCurriculumPanel({ levelId, link, options }: Props) {
   const [curriculumId, setCurriculumId] = useState(link.curriculumId?.toString() ?? '')
-  const [stageCount, setStageCount] = useState(link.stageCount?.toString() ?? '')
+  const [stageCount, setStageCount] = useState(link.stageCount ?? 0)
 
-  // A linked curriculum that is no longer published still has to appear in the picker.
-  const choices =
-    link.curriculumId && !options.some((option) => option.id === link.curriculumId)
-      ? [
-          ...options,
-          {
-            id: link.curriculumId,
-            name: link.curriculumName ?? 'Curriculum',
-            stageCount: link.stageCount ?? 1,
-          },
-        ]
-      : options
-  const chosen = choices.find((option) => option.id.toString() === curriculumId)
+  const [stageError, setStageError] = useState<string | null>(null)
+  // The controller includes the linked curriculum even if it is no longer published.
+  const chosen = options.find((option) => option.id.toString() === curriculumId)
 
   return (
     <Stack gap="md">
@@ -47,39 +43,51 @@ export default function LevelCurriculumPanel({ levelId, link, options }: Props) 
         <Card withBorder shadow="none" padding="md">
           <Form route="level_curricula.update" routeParams={{ id: levelId }}>
             {({ processing }) => (
-              <Group align="flex-end" gap="md" wrap="wrap">
+              <Group align="flex-start" gap="md" wrap="wrap">
                 <NativeSelect
                   label="Curriculum"
                   name="curriculumId"
                   value={curriculumId}
                   onChange={(event) => {
                     setCurriculumId(event.currentTarget.value)
-                    setStageCount('')
+                    setStageCount(0)
                   }}
                   data={[
                     { value: '', label: 'No curriculum' },
-                    ...choices.map((option) => ({
+                    ...options.map((option) => ({
                       value: option.id.toString(),
                       label: option.name,
                     })),
                   ]}
                 />
                 {chosen && (
-                  <NativeSelect
-                    label="Stages covered"
-                    name="stageCount"
-                    value={stageCount}
-                    onChange={(event) => setStageCount(event.currentTarget.value)}
-                    data={[
-                      { value: '', label: 'Choose' },
-                      ...Array.from({ length: chosen.stageCount }, (_, index) => ({
-                        value: (index + 1).toString(),
-                        label: index === 0 ? '1 stage' : `${index + 1} stages`,
-                      })),
-                    ]}
-                  />
+                  <>
+                    <CurriculumStageChecklist
+                      stages={chosen.stages}
+                      value={stageCount}
+                      onChange={(count) => {
+                        setStageCount(count)
+                        setStageError(null)
+                      }}
+                    />
+                    <input type="hidden" name="stageCount" value={stageCount || ''} />
+                    {stageError && (
+                      <Text c="red" size="sm">
+                        {stageError}
+                      </Text>
+                    )}
+                  </>
                 )}
-                <Button type="submit" loading={processing}>
+                <Button
+                  type="submit"
+                  loading={processing}
+                  onClick={(event) => {
+                    if (chosen && stageCount < 1) {
+                      event.preventDefault()
+                      setStageError('Choose at least stage 1')
+                    }
+                  }}
+                >
                   Save curriculum
                 </Button>
               </Group>

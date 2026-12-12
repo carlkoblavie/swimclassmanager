@@ -77,7 +77,7 @@ test.group('Level curriculum', (group) => {
     assert.notInclude(options, 'Draft Plan')
 
     await picker.selectOption({ label: 'Watersmart' })
-    await page.getByLabel('Stages covered').selectOption({ label: '2 stages' })
+    await page.getByLabel('2  Improver').check()
     await page.getByRole('button', { name: 'Save curriculum' }).click()
 
     await page.assertTextContains('body', 'Level linked to Watersmart, stages 1–2.')
@@ -161,7 +161,7 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('levels.show', { id: level.id }))
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
-    await page.getByLabel('Stages covered').selectOption({ label: '1 stage' })
+    await page.getByLabel('1  Starter').check()
     await page.getByRole('button', { name: 'Save curriculum' }).click()
 
     await page.assertTextContains(
@@ -193,5 +193,96 @@ test.group('Level curriculum', (group) => {
     assert.equal(status, 404)
     const fresh = await Level.findOrFail(level.id)
     assert.isNull(fresh.curriculumId)
+  })
+
+  test('program page has no Add stage and shows the curriculum link', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, curriculum, level } = await setup()
+    await level.merge({ curriculumId: curriculum.id, stageCount: 2 }).save()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('programs.index'))
+    await page.assertTextContains('body', 'Stages from Watersmart, 1–2 of 4')
+    await page.assertNotExists(page.getByRole('button', { name: 'Add stage' }))
+  })
+
+  test('editing a program links a level to a curriculum', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, level } = await setup()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('programs.edit', { id: level.programId }))
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
+    await page.getByLabel('2  Improver').check()
+    await page.getByRole('button', { name: 'Save level' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await page.assertPath(route('programs.index'))
+
+    const fresh = await Level.findOrFail(level.id)
+    assert.equal(fresh.stageCount, 2)
+    const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    assert.deepEqual(
+      stages.map((stage) => stage.name),
+      ['Starter', 'Improver']
+    )
+  })
+
+  test('the stage checklist lists curriculum stages by name and keeps them 1..N', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, level } = await setup()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('levels.show', { id: level.id }))
+    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
+    for (const label of ['1  Starter', '2  Improver', '3  Survivor', '4  Swimmer']) {
+      await page.assertVisible(page.getByLabel(label))
+    }
+
+    await page.getByLabel('3  Survivor').check()
+    for (const label of ['1  Starter', '2  Improver', '3  Survivor']) {
+      assert.isTrue(await page.getByLabel(label).isChecked())
+    }
+    assert.isFalse(await page.getByLabel('4  Swimmer').isChecked())
+
+    await page.getByLabel('2  Improver').uncheck()
+    assert.isTrue(await page.getByLabel('1  Starter').isChecked())
+    assert.isFalse(await page.getByLabel('2  Improver').isChecked())
+    assert.isFalse(await page.getByLabel('3  Survivor').isChecked())
+
+    await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await page.assertTextContains('body', 'Level linked to Watersmart')
+    const fresh = await Level.findOrFail(level.id)
+    assert.equal(fresh.stageCount, 1)
+  })
+
+  test('an unlinked level shows its stages read-only', async ({ visit, route, browserContext }) => {
+    const { user, level } = await setup()
+    await LevelStage.create({
+      levelId: level.id,
+      code: 'L01ST01',
+      name: 'Bubbles',
+      position: 1,
+      classesCount: 1,
+      description: null,
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('programs.edit', { id: level.programId }))
+    await page.assertTextContains('body', 'Bubbles')
+    await page.assertTextContains('body', 'No curriculum yet')
+    await page.assertNotExists(page.getByRole('button', { name: 'Add stage' }))
+    await page.assertNotExists(page.getByLabel('Stage name'))
   })
 })

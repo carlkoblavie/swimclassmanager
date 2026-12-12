@@ -8,14 +8,17 @@ import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
 import ClassCard from '~/components/class_card'
 import ProgramLevelAddForm from '~/components/program_level_add_form'
+import type { CurriculumChoice } from '~/components/level_form'
+import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
 
 type PageProps = InertiaProps<{
   program: Data.Program
   classes: Data.SwimmingClass[]
   termOptions: Data.SwimYear[]
+  curriculumOptions: CurriculumChoice[]
 }>
 
-export default function ProgramsShow({ program, classes }: PageProps) {
+export default function ProgramsShow({ program, classes, curriculumOptions }: PageProps) {
   const levels = program.levels ?? []
   const [addingLevel, setAddingLevel] = useState(false)
 
@@ -86,6 +89,7 @@ export default function ProgramsShow({ program, classes }: PageProps) {
         {addingLevel && (
           <ProgramLevelAddForm
             program={program}
+            curriculumOptions={curriculumOptions}
             onCancel={() => setAddingLevel(false)}
             onSuccess={() => setAddingLevel(false)}
           />
@@ -135,6 +139,15 @@ export default function ProgramsShow({ program, classes }: PageProps) {
                       {typeof level.capacity === 'number' && `Capacity: ${level.capacity} · `}
                       {level.fee.formatted}
                       {typeof level.classesCount === 'number' && ` · ${level.classesCount} classes`}
+                    </Text>
+                    <Text size="sm">
+                      {level.curriculum && level.stageCount
+                        ? curriculumLinkLabel(
+                            level.curriculum.name,
+                            level.stageCount,
+                            level.curriculum.stageCount
+                          )
+                        : 'No curriculum yet'}
                     </Text>
                     {level.stages.length > 0 && (
                       <Text size="sm" c="dimmed">
