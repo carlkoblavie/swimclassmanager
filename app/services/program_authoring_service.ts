@@ -10,16 +10,13 @@ import LessonActivity from '#models/lesson_activity'
 import SwimmingClass from '#models/swimming_class'
 import ProgramAuthoringException from '#exceptions/program_authoring_exception'
 import SkillBankService from '#services/skill_bank_service'
+import LevelCurriculumService from '#services/level_curriculum_service'
 import { levelCode, nextTierNumber, programCode, stageCode } from '#values/account_code'
 import type { Infer } from '@vinejs/vine/types'
 import type { storeProgramValidator, updateProgramValidator } from '#validators/program'
 
 type StoreData = Infer<typeof storeProgramValidator>
 type UpdateData = Infer<typeof updateProgramValidator>
-
-type StageInput = NonNullable<StoreData['levels'][number]['stages']>[number]
-type SkillInput = NonNullable<StageInput['skills']>[number]
-type ActivityInput = NonNullable<SkillInput['activities']>[number]
 
 function toMinorUnits(cedis: number): number {
   return Math.round(cedis * 100)
@@ -50,52 +47,6 @@ export function reserveStageCode(parentLevelCode: string, codes: CodeState): str
   const code = stageCode(parentLevelCode, nextTierNumber(codes.stageCodes, 'stage'))
   codes.stageCodes.push(code)
   return code
-}
-
-/**
- * Curriculum rows are reconciled by id (update kept, create new, delete
- * missing) rather than replaced, because classes reference them. Deleting
- * curriculum a class uses is refused.
- */
-async function reconcileActivities(
-  skill: LevelStageSkill,
-  inputs: ActivityInput[],
-  trx: TransactionClientContract
-): Promise<void> {
-  const existing = await LevelStageActivity.query({ client: trx }).where(
-    'levelStageSkillId',
-    skill.id
-  )
-  const existingById = new Map(existing.map((activity) => [activity.id, activity]))
-  const keptIds = new Set<number>()
-
-  for (const input of inputs) {
-    const attrs = {
-      name: input.name,
-      description: input.description ?? null,
-      applicationNotes: input.applicationNotes ?? null,
-    }
-    const target = input.id ? existingById.get(input.id) : undefined
-    if (target) {
-      target.useTransaction(trx)
-      target.merge(attrs)
-      await target.save()
-      keptIds.add(target.id)
-    } else {
-      await skill.related('activities').create(attrs)
-    }
-  }
-
-  const removedIds = existing.filter((activity) => !keptIds.has(activity.id)).map((a) => a.id)
-  if (removedIds.length > 0) {
-    const used = await LessonActivity.query({ client: trx })
-      .whereIn('levelStageActivityId', removedIds)
-      .first()
-    if (used) {
-      throw new ProgramAuthoringException('An activity in use by classes cannot be removed.')
-    }
-    await LevelStageActivity.query({ client: trx }).whereIn('id', removedIds).delete()
-  }
 }
 
 export async function assertSkillsUnused(
@@ -137,121 +88,29 @@ export async function deleteSkills(
   await LevelStageSkill.query({ client: trx }).whereIn('id', skillIds).delete()
 }
 
-async function reconcileSkills(
-  stage: LevelStage,
-  inputs: SkillInput[],
-  trx: TransactionClientContract,
-  organisationId?: number
-): Promise<void> {
-  const existing = await LevelStageSkill.query({ client: trx }).where('levelStageId', stage.id)
-  const existingById = new Map(existing.map((skill) => [skill.id, skill]))
-  const keptIds = new Set<number>()
-
-  for (const input of inputs) {
-    const attrs = {
-      name: input.name,
-      passCriteria: input.passCriteria,
-      description: input.description ?? null,
-    }
-    const target = input.id ? existingById.get(input.id) : undefined
-    let skill: LevelStageSkill
-    if (target) {
-      target.useTransaction(trx)
-      target.merge(attrs)
-      await target.save()
-      keptIds.add(target.id)
-      skill = target
-    } else {
-      skill = await stage.related('skills').create(attrs)
-    }
-    if (organisationId && input.familyKey) {
-      await new SkillBankService().syncStageSkillModel(organisationId, skill, input.familyKey, trx)
-    }
-    await reconcileActivities(skill, input.activities ?? [], trx)
-  }
-
-  const removedIds = existing.filter((skill) => !keptIds.has(skill.id)).map((s) => s.id)
-  await assertSkillsUnused(removedIds, trx)
-  await deleteSkills(removedIds, trx, organisationId)
-}
-
-async function reconcileStages(
-  level: Level,
-  inputs: StageInput[],
-  trx: TransactionClientContract,
-  codes: CodeState,
-  organisationId?: number
-): Promise<void> {
-  const existing = await LevelStage.query({ client: trx }).where('levelId', level.id)
-  const existingById = new Map(existing.map((stage) => [stage.id, stage]))
-  const keptIds = new Set<number>()
-
-  // Positions are unique per level; park existing rows on temporary negative
-  // positions so reorders cannot transiently collide.
-  for (const [index, stage] of existing.entries()) {
-    stage.useTransaction(trx)
-    stage.position = -(index + 1)
-    await stage.save()
-  }
-
-  const kept: { stage: LevelStage; input: StageInput }[] = []
-  for (const input of inputs) {
-    const target = input.id ? existingById.get(input.id) : undefined
-    if (target) {
-      keptIds.add(target.id)
-      kept.push({ stage: target, input })
-    }
-  }
-
-  // Delete removed stages (and their curriculum) before assigning final
-  // positions, so their parked slots cannot conflict either.
-  const removed = existing.filter((stage) => !keptIds.has(stage.id))
-  if (removed.length > 0) {
-    const removedIds = removed.map((stage) => stage.id)
-    const usedStage = await SwimmingClass.query({ client: trx })
-      .whereIn('levelStageId', removedIds)
-      .first()
-    if (usedStage) {
-      throw new ProgramAuthoringException('A stage in use by classes cannot be removed.')
-    }
-    const nestedSkills = await LevelStageSkill.query({ client: trx }).whereIn(
-      'levelStageId',
-      removedIds
-    )
-    const nestedSkillIds = nestedSkills.map((skill) => skill.id)
-    await assertSkillsUnused(nestedSkillIds, trx)
-    await deleteSkills(nestedSkillIds, trx, organisationId)
-    await LevelStage.query({ client: trx }).whereIn('id', removedIds).delete()
-  }
-
-  for (const { stage, input } of kept) {
-    stage.useTransaction(trx)
-    stage.merge({
-      name: input.name,
-      position: input.position,
-      classesCount: input.classesCount,
-      description: input.description ?? null,
-    })
-    await stage.save()
-    await reconcileSkills(stage, input.skills ?? [], trx, organisationId)
-  }
-
-  for (const input of inputs) {
-    if (input.id && existingById.has(input.id)) {
-      continue
-    }
-    const stage = await level.related('stages').create({
-      name: input.name,
-      position: input.position,
-      classesCount: input.classesCount,
-      description: input.description ?? null,
-      code: reserveStageCode(level.code, codes),
-    })
-    await reconcileSkills(stage, input.skills ?? [], trx, organisationId)
-  }
-}
-
 export default class ProgramAuthoringService {
+  private levelCurricula = new LevelCurriculumService()
+
+  /**
+   * Apply the submitted curriculum link inside the program transaction. An
+   * omitted `curriculumId` leaves the level's link and stages untouched.
+   */
+  private async linkCurriculum(
+    level: Level,
+    input: { curriculumId?: number | null; stageCount?: number | null },
+    trx: TransactionClientContract
+  ): Promise<void> {
+    if (input.curriculumId === undefined) {
+      return
+    }
+    await this.levelCurricula.link(
+      level,
+      input.curriculumId,
+      input.curriculumId === null ? null : (input.stageCount ?? null),
+      trx
+    )
+  }
+
   /**
    * Create a program and its levels in one transaction, converting each
    * level fee from cedis to minor units.
@@ -281,7 +140,7 @@ export default class ProgramAuthoringService {
           audience: input.audience,
           code: reserveLevelCode(program.code, codes),
         })
-        await reconcileStages(level, input.stages ?? [], trx, codes, organisationId)
+        await this.linkCurriculum(level, input, trx)
       }
       return program
     })
@@ -327,10 +186,10 @@ export default class ProgramAuthoringService {
   /**
    * Update a program and reconcile its levels: levels with an id belonging to
    * this program are updated, levels without one are created, and existing
-   * levels absent from the payload are removed. Stage/skill/activity rows are
-   * reconciled the same way because classes reference them.
+   * levels absent from the payload are removed. Stages are never written
+   * here; a level's stages follow its curriculum link.
    */
-  async update(program: Program, data: UpdateData, organisationId?: number): Promise<Program> {
+  async update(program: Program, data: UpdateData): Promise<Program> {
     return db.transaction(async (trx) => {
       program.useTransaction(trx)
       program.merge({ name: data.name, description: data.description })
@@ -367,7 +226,7 @@ export default class ProgramAuthoringService {
           level = created
         }
 
-        await reconcileStages(level, input.stages ?? [], trx, codes, organisationId)
+        await this.linkCurriculum(level, input, trx)
       }
 
       for (const level of existing) {

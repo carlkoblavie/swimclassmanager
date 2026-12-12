@@ -29,36 +29,6 @@ async function uniqueProgramName(value: unknown, _options: undefined, field: Fie
 
 const uniqueProgramNameRule = vine.createRule(uniqueProgramName)
 
-const stageObject = {
-  id: vine.number().optional(),
-  name: vine.string().trim().minLength(1).maxLength(120),
-  position: vine.number().withoutDecimals().positive(),
-  classesCount: vine.number().withoutDecimals().positive(),
-  description: vine.string().trim().maxLength(2000).nullable().optional(),
-  skills: vine
-    .array(
-      vine.object({
-        id: vine.number().optional(),
-        familyKey: vine.string().trim().minLength(1).maxLength(120).optional(),
-        name: vine.string().trim().minLength(1).maxLength(120),
-        passCriteria: vine.string().trim().minLength(1).maxLength(255),
-        description: vine.string().trim().maxLength(2000).nullable().optional(),
-        activities: vine
-          .array(
-            vine.object({
-              id: vine.number().optional(),
-              name: vine.string().trim().minLength(1).maxLength(120),
-              description: vine.string().trim().maxLength(2000).nullable().optional(),
-              applicationNotes: vine.string().trim().maxLength(2000).nullable().optional(),
-            })
-          )
-          .optional(),
-      })
-    )
-    .distinct('name')
-    .optional(),
-}
-
 const levelObject = {
   name: vine.string().trim().minLength(1).maxLength(120),
   ageGroup: vine.string().trim().minLength(1).maxLength(80),
@@ -66,7 +36,8 @@ const levelObject = {
   defaultFee: vine.number().min(0).decimal([0, 2]), // cedis; converted to minor units in the service
   classesCount: vine.number().withoutDecimals().positive(),
   audience: vine.enum([LevelAudience.CHILD, LevelAudience.ADULT]),
-  stages: vine.array(vine.object(stageObject)).distinct('position').optional(),
+  curriculumId: vine.number().withoutDecimals().positive().nullable().optional(),
+  stageCount: vine.number().withoutDecimals().positive().nullable().optional(),
 }
 
 export const storeProgramValidator = vine.withMetaData<{ organisationId: number }>().create({

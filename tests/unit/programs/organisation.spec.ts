@@ -2,6 +2,8 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { OrganisationFactory } from '#database/factories/organisation_factory'
 import { ProgramFactory } from '#database/factories/program_factory'
+import Curriculum from '#models/curriculum'
+import CurriculumStage from '#models/curriculum_stage'
 import Program from '#models/program'
 import ProgramAuthoringService from '#services/program_authoring_service'
 import { storeProgramValidator } from '#validators/program'
@@ -17,7 +19,6 @@ const payload = (name: string) => ({
       defaultFee: 50,
       classesCount: 8,
       audience: 'child' as const,
-      stages: [],
     },
   ],
 })
@@ -62,5 +63,23 @@ test.group('Program organisation', (group) => {
       () => Program.create({ name: 'Orphan', code: 'ZZP000009', description: 'x' }),
       'A program must belong to an organisation'
     )
+  })
+
+  test('a refused curriculum link rolls back the whole program create', async ({ assert }) => {
+    const organisation = await OrganisationFactory.create()
+    const curriculum = await Curriculum.create({
+      organisationId: organisation.id,
+      name: 'Draft Plan',
+      status: 'draft',
+    })
+    await CurriculumStage.create({ curriculumId: curriculum.id, name: 'Starter', position: 1 })
+    const data = payload('Linked')
+    data.levels[0] = { ...data.levels[0], curriculumId: curriculum.id, stageCount: 1 } as never
+
+    await assert.rejects(
+      () => new ProgramAuthoringService().create(data, organisation.name, organisation.id),
+      'Publish this curriculum before a Level can use it.'
+    )
+    assert.lengthOf(await Program.query(), 0)
   })
 })

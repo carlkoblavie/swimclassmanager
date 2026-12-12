@@ -21,7 +21,6 @@ test.group('Level audience', (group) => {
             defaultFee: 50,
             classesCount: 8,
             audience: 'adult',
-            stages: [],
           },
         ],
       },

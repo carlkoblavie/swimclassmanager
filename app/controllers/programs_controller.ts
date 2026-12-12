@@ -339,7 +339,7 @@ export default class ProgramsController {
     const payload = await request.validateUsing(updateProgramValidator, {
       meta: { programId: program.id, organisationId: program.organisationId },
     })
-    await authoring.update(program, payload, user.activeOrganisationId!)
+    await authoring.update(program, payload)
 
     session.flash('success', 'Program updated.')
     if (request.input('redirectTo') === 'back') {

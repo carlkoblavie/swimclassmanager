@@ -1,13 +1,16 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { ProgramFactory } from '#database/factories/program_factory'
 import { LevelFactory } from '#database/factories/level_factory'
-import { seedRoles, joinSchool } from '#tests/helpers'
+import { seedRoles, joinSchool, sendPageRequest } from '#tests/helpers'
 import { RoleName } from '#values/role'
+import Curriculum from '#models/curriculum'
+import CurriculumStage from '#models/curriculum_stage'
+import Level from '#models/level'
 import LevelStage from '#models/level_stage'
-import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import type User from '#models/user'
 
 async function manager(): Promise<User> {
@@ -55,12 +58,7 @@ test.group('Programs update', (group) => {
     await db.assertHas('levels', { program_id: program.id, default_fee: 6000 })
   })
 
-  test('renames curriculum in place without breaking class references', async ({
-    visit,
-    route,
-    browserContext,
-    db,
-  }) => {
+  test('update ignores stages in the payload', async ({ visit, route, browserContext, assert }) => {
     const admin = await manager()
     await browserContext.loginAs(admin)
     const program = await ProgramFactory.merge({
@@ -71,146 +69,91 @@ test.group('Programs update', (group) => {
     const stage = await LevelStage.create({
       code: 'L90ST901',
       levelId: level.id,
-      name: 'Old Stage Name',
+      name: 'Starter',
       position: 1,
       classesCount: 10,
       description: null,
     })
-    await SwimmingClassFactory.merge({
-      schoolId: admin.activeSchoolId!,
-      levelId: level.id,
-      levelStageId: stage.id,
-    }).create()
+    await stage.related('skills').create({ name: 'Float', passCriteria: '5s', description: null })
 
     const page = await visit(route('programs.edit', { id: program.id }))
-    await page.getByRole('button', { name: 'Edit stage' }).click()
-    await page.getByLabel('Stage name').fill('Renamed Stage')
-    await page.getByRole('button', { name: 'Save stage' }).click()
-    await page.getByRole('button', { name: 'Save changes' }).click()
+    await sendPageRequest(page, 'PUT', urlFor('programs.update', { id: program.id }), {
+      name: 'Learn to Swim',
+      description: 'x',
+      levels: [
+        {
+          id: level.id,
+          name: 'Beginners',
+          ageGroup: '4-7',
+          description: 'x',
+          defaultFee: 50,
+          classesCount: 8,
+          audience: 'child',
+          stages: [{ name: 'Hacked', position: 1, classesCount: 3 }],
+        },
+      ],
+    })
 
-    await page.assertPath(route('programs.index'))
-    await db.assertHas('level_stages', { id: stage.id, name: 'Renamed Stage' })
-    await db.assertHas('swimming_classes', { level_stage_id: stage.id })
+    const stages = await LevelStage.query().where('levelId', level.id)
+    assert.lengthOf(stages, 1)
+    assert.equal(stages[0].id, stage.id)
+    assert.equal(stages[0].name, 'Starter')
+    assert.lengthOf(await stage.related('skills').query(), 1)
   })
 
-  test('a stage in use by classes cannot be removed', async ({
-    visit,
-    route,
-    browserContext,
-    db,
-  }) => {
+  test('update can relink and unlink a level', async ({ visit, route, browserContext, assert }) => {
     const admin = await manager()
     await browserContext.loginAs(admin)
-    const program = await ProgramFactory.merge({
-      name: 'Learn to Swim',
-      organisationId: admin.activeOrganisationId!,
-    }).create()
+    const organisationId = admin.activeOrganisationId!
+    const program = await ProgramFactory.merge({ name: 'Learn to Swim', organisationId }).create()
     const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
-    const stage = await LevelStage.create({
-      code: 'L90ST902',
-      levelId: level.id,
-      name: 'Guarded Stage',
-      position: 1,
-      classesCount: 10,
-      description: null,
+    const curriculum = await Curriculum.create({
+      organisationId,
+      name: 'Watersmart',
+      status: 'published',
     })
-    await SwimmingClassFactory.merge({
-      schoolId: admin.activeSchoolId!,
-      levelId: level.id,
-      levelStageId: stage.id,
-    }).create()
+    for (const [index, name] of ['Starter', 'Explorer', 'Swimmer'].entries()) {
+      await CurriculumStage.create({ curriculumId: curriculum.id, name, position: index + 1 })
+    }
 
     const page = await visit(route('programs.edit', { id: program.id }))
-    await page.getByRole('button', { name: 'Remove stage' }).click()
-    await page.getByRole('button', { name: 'Save changes' }).click()
+    const save = (levelExtra: Record<string, unknown>) =>
+      sendPageRequest(page, 'PUT', urlFor('programs.update', { id: program.id }), {
+        name: 'Learn to Swim',
+        description: 'x',
+        levels: [
+          {
+            id: level.id,
+            name: 'Beginners',
+            ageGroup: '4-7',
+            description: 'x',
+            defaultFee: 50,
+            classesCount: 8,
+            audience: 'child',
+            ...levelExtra,
+          },
+        ],
+      })
 
-    await page.assertVisible('text=A stage in use by classes cannot be removed.')
-    await db.assertHas('level_stages', { id: stage.id, name: 'Guarded Stage' })
-  })
+    await save({ curriculumId: curriculum.id, stageCount: 2 })
+    let fresh = await Level.findOrFail(level.id)
+    assert.equal(fresh.curriculumId, curriculum.id)
+    assert.equal(fresh.stageCount, 2)
+    const names = async () =>
+      (await LevelStage.query().where('levelId', level.id).orderBy('position')).map((s) => s.name)
+    assert.deepEqual(await names(), ['Starter', 'Explorer'])
 
-  test('replaces a level stage when editing', async ({ visit, route, browserContext, db }) => {
-    const admin = await manager()
-    await browserContext.loginAs(admin)
-    const program = await ProgramFactory.merge({
-      name: 'Learn to Swim',
-      organisationId: admin.activeOrganisationId!,
-    }).create()
-    const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
-    await LevelStage.create({
-      code: 'L90ST903',
-      levelId: level.id,
-      name: 'Old Stage',
-      position: 1,
-      classesCount: 10,
-      description: 'Old requirement',
-    })
+    // Omitting curriculumId leaves link and stages untouched.
+    await save({})
+    fresh = await Level.findOrFail(level.id)
+    assert.equal(fresh.curriculumId, curriculum.id)
+    assert.deepEqual(await names(), ['Starter', 'Explorer'])
 
-    const page = await visit(route('programs.edit', { id: program.id }))
-    await page.getByRole('button', { name: 'Edit stage' }).click()
-    await page.getByLabel('Stage name').fill('Blowing Bubbles')
-    await page.getByRole('button', { name: 'Save stage' }).click()
-
-    await page.getByRole('button', { name: 'Add skill' }).click()
-    await page.getByRole('button', { name: 'Add custom skill' }).click()
-    await page.getByLabel('Skill name').fill('Rhythmic Breathing')
-    await page.getByLabel('Pass criteria').fill('Exhale underwater 3 times')
-    await page.getByRole('button', { name: 'Add', exact: true }).click()
-    await page.getByRole('button', { name: 'Save changes' }).click()
-
-    await page.assertPath(route('programs.index'))
-    await db.assertHas('level_stages', {
-      level_id: level.id,
-      name: 'Blowing Bubbles',
-      position: 1,
-    })
-    await db.assertHas('level_stage_skills', {
-      name: 'Rhythmic Breathing',
-      pass_criteria: 'Exhale underwater 3 times',
-    })
-    await db.assertMissing('level_stages', { level_id: level.id, name: 'Old Stage' })
-  })
-
-  test('keeps removed stage skills in the school skills bank', async ({
-    visit,
-    route,
-    browserContext,
-    db,
-  }) => {
-    const admin = await manager()
-    await browserContext.loginAs(admin)
-    const program = await ProgramFactory.merge({
-      name: 'Learn to Swim',
-      organisationId: admin.activeOrganisationId!,
-    }).create()
-    const level = await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
-    const stage = await LevelStage.create({
-      code: 'L90ST904',
-      levelId: level.id,
-      name: 'Water Safety',
-      position: 1,
-      classesCount: 10,
-      description: null,
-    })
-    const skill = await stage.related('skills').create({
-      name: 'Legacy tread water',
-      passCriteria: 'Treads safely for 10 seconds',
-      description: 'Older stage skill.',
-    })
-
-    const page = await visit(route('programs.edit', { id: program.id }))
-    await page.getByRole('button', { name: `Remove ${skill.name} from stage` }).click()
-    await page.getByRole('button', { name: 'Save changes' }).click()
-
-    await page.assertPath(route('programs.index'))
-    await db.assertMissing('level_stage_skills', { id: skill.id })
-    await db.assertHas('skill_bank_skills', {
-      organisation_id: admin.activeOrganisationId!,
-      source_type: 'legacy',
-      source_key: `level_stage_skill:${skill.id}`,
-      name: 'Legacy tread water',
-      pass_criteria: 'Treads safely for 10 seconds',
-      description: 'Older stage skill.',
-    })
+    await save({ curriculumId: null })
+    fresh = await Level.findOrFail(level.id)
+    assert.isNull(fresh.curriculumId)
+    assert.isNull(fresh.stageCount)
+    assert.deepEqual(await names(), ['Starter', 'Explorer'])
   })
 
   test('adds a level to a program', async ({ visit, route, browserContext, db }) => {
