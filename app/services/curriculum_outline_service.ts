@@ -142,7 +142,8 @@ export default class CurriculumOutlineService {
    */
   async scheduledUseRefusal(
     curriculumId: number | null,
-    curriculumClassId: number
+    curriculumClassId: number,
+    action: 'removed from this stage' | 'deleted'
   ): Promise<string | null> {
     const instances = await SwimmingClass.query()
       .where('curriculumClassId', curriculumClassId)
@@ -157,7 +158,7 @@ export default class CurriculumOutlineService {
     const uses = [
       ...new Set(instances.map((item) => `${item.level.name} at ${item.school.name}`)),
     ].sort(byName)
-    return `Scheduled in ${uses.join(', ')} \u2014 it can't be removed from this stage.`
+    return `Scheduled in ${uses.join(', ')} \u2014 it can't be ${action}.`
   }
 
   /**
@@ -165,7 +166,7 @@ export default class CurriculumOutlineService {
    * prerequisite.
    */
   async deletionBlock(classId: number): Promise<string | null> {
-    const scheduled = await this.scheduledUseRefusal(null, classId)
+    const scheduled = await this.scheduledUseRefusal(null, classId, 'deleted')
     if (scheduled) {
       return scheduled
     }

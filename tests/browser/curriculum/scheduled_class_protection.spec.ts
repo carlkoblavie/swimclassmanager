@@ -6,6 +6,8 @@ import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import CurriculumStageClass from '#models/curriculum_stage_class'
+import CurriculumClass from '#models/curriculum_class'
+import Term from '#models/term'
 import SwimmingClass from '#models/swimming_class'
 import { seedRoles, joinSchool, seedLinkedLevel, seedSwimYear } from '#tests/helpers'
 import { RoleName } from '#values/role'
@@ -49,7 +51,7 @@ async function setup(scheduled: boolean) {
       location: null,
     })
   }
-  return { user, school, ...seeded }
+  return { user, school, term, ...seeded }
 }
 
 test.group('Curriculum editor protects scheduled classes', (group) => {
@@ -100,10 +102,82 @@ test.group('Curriculum editor protects scheduled classes', (group) => {
     assert.isNull(await CurriculumStageClass.find(placement.id))
   })
 
-  test('deleting a curriculum class that is scheduled is refused', async ({ assert }) => {
-    const { level, curriculumClasses } = await setup(true)
-    const block = await new CurriculumOutlineService().deletionBlock(curriculumClasses[0][0].id)
-    assert.include(block ?? '', level.name)
-    assert.include(block ?? '', 'Scheduled in')
+  test('deleting a curriculum class that is scheduled is refused', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, level, school, curriculum, curriculumClasses } = await setup(true)
+    await browserContext.loginAs(user)
+    const target = curriculumClasses[0][0]
+
+    const page = await visit(route('curricula.show', { id: curriculum.id }))
+    await sendDelete(page, urlFor('curriculum_classes.destroy', { id: target.id }))
+    await page.goto(route('curricula.show', { id: curriculum.id }))
+    await page.assertTextContains(
+      'body',
+      `Scheduled in ${level.name} at ${school.name} \u2014 it can't be deleted.`
+    )
+    assert.isNotNull(await CurriculumClass.find(target.id))
+  })
+
+  test('only the curriculum a scheduled Level uses is protected', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, school, curriculum, curriculumClasses } = await setup(true)
+    const other = await seedLinkedLevel(school, {
+      classNamesByStage: [['Water Confidence WTS001']],
+    })
+    await browserContext.loginAs(user)
+    const target = curriculumClasses[0][0]
+    const placementIn = (curriculumId: number) =>
+      CurriculumStageClass.query()
+        .where('curriculumId', curriculumId)
+        .where('curriculumClassId', target.id)
+        .firstOrFail()
+    const inOther = await placementIn(other.curriculum.id)
+    const inScheduled = await placementIn(curriculum.id)
+
+    const page = await visit(route('curricula.show', { id: other.curriculum.id }))
+    await sendDelete(page, urlFor('curriculum_placements.destroy', { id: inOther.id }))
+    assert.isNull(await CurriculumStageClass.find(inOther.id))
+
+    await sendDelete(page, urlFor('curriculum_placements.destroy', { id: inScheduled.id }))
+    assert.isNotNull(await CurriculumStageClass.find(inScheduled.id))
+  })
+
+  test('two instances at one Level and school name it once', async ({ assert }) => {
+    const { level, school, term, levelStages, curriculum, curriculumClasses } = await setup(true)
+    const nextTerm = await Term.create({
+      swimYearId: term.swimYearId,
+      name: 'Term 2',
+      position: 2,
+      startsOn: term.startsOn,
+      endsOn: term.endsOn,
+    })
+    await SwimmingClass.create({
+      schoolId: school.id,
+      levelId: level.id,
+      levelStageId: levelStages[0].id,
+      termId: nextTerm.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+      code: 'ST01CL02',
+      name: 'Water Confidence WTS001',
+      durationMinutes: 30,
+      location: null,
+    })
+    const message = await new CurriculumOutlineService().scheduledUseRefusal(
+      curriculum.id,
+      curriculumClasses[0][0].id,
+      'deleted'
+    )
+    assert.equal(
+      message,
+      `Scheduled in ${level.name} at ${school.name} \u2014 it can't be deleted.`
+    )
   })
 })

@@ -158,7 +158,8 @@ export default class CurriculumPlacementsController {
 
     const refusal = await outline.scheduledUseRefusal(
       placement.curriculumId,
-      placement.curriculumClassId
+      placement.curriculumClassId,
+      'removed from this stage'
     )
     if (refusal) {
       session.flash('error', refusal)
