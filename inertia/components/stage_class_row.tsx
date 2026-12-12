@@ -32,17 +32,20 @@ export default function StageClassRow({
   const scheduleButton = canSchedule ? (
     <Guard for="lesson.generate">
       <Tooltip label="Add a term to this swim year first" disabled={term !== null}>
-        <Button
-          type="button"
-          variant={scheduling ? 'filled' : 'light'}
-          size="xs"
-          leftSection={<IconCalendarPlus size={15} />}
-          disabled={term === null}
-          onClick={() => setScheduling((current) => !current)}
-          style={{ flexShrink: 0 }}
-        >
-          Schedule lessons
-        </Button>
+        {/* A disabled button fires no hover events: the span carries the tooltip. */}
+        <span style={{ flexShrink: 0 }}>
+          <Button
+            type="button"
+            variant={scheduling ? 'filled' : 'light'}
+            size="xs"
+            leftSection={<IconCalendarPlus size={15} />}
+            disabled={term === null}
+            onClick={() => setScheduling((current) => !current)}
+            style={{ flexShrink: 0 }}
+          >
+            Schedule lessons
+          </Button>
+        </span>
       </Tooltip>
     </Guard>
   ) : null

@@ -196,6 +196,7 @@ function StageAccordion({
 
 function LevelCard({
   level,
+  levelLessonCount,
   classes,
   stageRows,
   schedule,
@@ -203,6 +204,8 @@ function LevelCard({
   pendingInstructorOptions,
 }: {
   level: Data.Level
+  // Lessons across every term: the Level's lesson cap is not per term.
+  levelLessonCount: number
   classes: SwimmingClass[]
   stageRows: Record<number, LevelClassRow[]>
   schedule: ScheduleContext
@@ -211,13 +214,10 @@ function LevelCard({
 }) {
   // Exclusive within the level: opening a stage closes its siblings.
   const [openStageId, setOpenStageId] = useState<number | null>(null)
-  const levelLessonCount = classes[0]?.levelLessonCount ?? 0
-  const instances = new Map<number, SwimmingClass>()
-  for (const swimmingClass of classes) {
-    if (!swimmingClass.isCancelled) {
-      instances.set(swimmingClass.curriculumClassId, swimmingClass)
-    }
-  }
+  // The server sends only the selected term's live (not cancelled) instances.
+  const instances = new Map(
+    classes.map((swimmingClass) => [swimmingClass.curriculumClassId, swimmingClass])
+  )
 
   return (
     <Card withBorder shadow="none" radius="md">
@@ -320,6 +320,7 @@ function LevelCard({
 
 function ProgramRows({
   program,
+  levelLessonCounts,
   classes,
   levelClasses,
   schedule,
@@ -329,6 +330,7 @@ function ProgramRows({
   onToggle,
 }: {
   program: Data.Program
+  levelLessonCounts: Record<number, number>
   classes: SwimmingClass[]
   levelClasses: LevelClasses
   schedule: ScheduleContext
@@ -509,6 +511,7 @@ function ProgramRows({
             <Box key={level.id} ml={64} mr="lg" mb="md">
               <LevelCard
                 level={level}
+                levelLessonCount={levelLessonCounts[level.id] ?? 0}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
                 stageRows={levelClasses[level.id] ?? {}}
                 schedule={schedule}
@@ -525,6 +528,7 @@ function ProgramRows({
 
 export default function ProgramTable({
   programs,
+  levelLessonCounts,
   classes,
   levelClasses,
   term,
@@ -533,6 +537,7 @@ export default function ProgramTable({
   pendingInstructorOptions,
 }: {
   programs: Data.Program[]
+  levelLessonCounts: Record<number, number>
   classes: SwimmingClass[]
   levelClasses: LevelClasses
   term: Term | null
@@ -558,6 +563,7 @@ export default function ProgramTable({
         <ProgramRows
           key={program.id}
           program={program}
+          levelLessonCounts={levelLessonCounts}
           classes={classes.filter((swimmingClass) => swimmingClass.level?.programId === program.id)}
           levelClasses={levelClasses}
           schedule={schedule}

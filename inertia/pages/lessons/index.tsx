@@ -180,6 +180,8 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
   const { props } = usePage()
   const userPermissions = (props.userPermissions as string[] | undefined) ?? []
   const canGenerateLessons = userPermissions.includes('lesson.generate')
+  // Scheduling lives on the Programs page, which only program.manage can open.
+  const canSchedule = userPermissions.includes('program.manage')
   const lockedClass = selectedClassId
     ? classes.find((swimmingClass) => swimmingClass.id === selectedClassId)
     : undefined
@@ -363,7 +365,7 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
               {canGenerateLessons ? 'No classes available' : 'No lessons assigned to you yet'}
             </Text>
             <Text c="dimmed" size="sm">
-              {canGenerateLessons
+              {canSchedule
                 ? 'Schedule lessons from a stage on the Programs page.'
                 : 'Lessons assigned to you will appear here.'}
             </Text>
@@ -751,7 +753,9 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
             </Text>
             <Text c="dimmed" size="sm">
               {selectedClass.lessons.length === 0
-                ? 'Schedule lessons from its stage on the Programs page.'
+                ? canSchedule
+                  ? 'Schedule lessons from its stage on the Programs page.'
+                  : 'Lessons scheduled for this class will appear here.'
                 : 'Adjust the date range or activity status, then apply the filters again.'}
             </Text>
           </Card>

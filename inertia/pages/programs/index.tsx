@@ -17,6 +17,8 @@ type PageProps = InertiaProps<{
   termOptions: Data.SwimYear[]
   selectedTermId: number | null
   levelClasses: LevelClasses
+  // Lessons per Level across every term, keyed by levelId.
+  levelLessonCounts: Record<number, number>
   // Stages this user may schedule for; null = no per-stage restriction (managers).
   leadStageIds: number[] | null
 }>
@@ -29,6 +31,7 @@ export default function ProgramsIndex({
   termOptions,
   selectedTermId,
   levelClasses,
+  levelLessonCounts,
   leadStageIds,
 }: PageProps) {
   const levels = programs.flatMap((program) => program.levels ?? [])
@@ -102,6 +105,7 @@ export default function ProgramsIndex({
             programs={programs}
             classes={classes}
             levelClasses={levelClasses}
+            levelLessonCounts={levelLessonCounts}
             term={selectedTerm}
             leadStageIds={leadStageIds}
             instructorOptions={instructorOptions}

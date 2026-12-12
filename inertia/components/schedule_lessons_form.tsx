@@ -56,6 +56,12 @@ export default function ScheduleLessonsForm({
           <input type="hidden" name="levelId" value={levelId} />
           <input type="hidden" name="curriculumClassId" value={curriculumClassId} />
           <Stack gap="sm">
+            {/* Errors on the hidden fields have no input to show them under. */}
+            {(errors.termId || errors.levelId || errors.curriculumClassId) && (
+              <Text size="sm" c="red" role="alert">
+                This class can&apos;t be scheduled for this term. Reload the page and try again.
+              </Text>
+            )}
             <Text size="sm" c="dimmed">
               {term.name} · {term.startsOn.formatted} – {term.endsOn.formatted}
             </Text>

@@ -111,6 +111,8 @@ test.group('Programs page scheduling', (group) => {
 
     await page.assertNotExists(page.getByText(/2 lessons ·/))
     await page.assertElementsCount(page.getByText('No lessons yet'), 2)
+    // The Level's lesson cap spans every term: the header keeps term 1's lessons.
+    await page.assertVisible(page.getByText(/2 of 10 lessons generated/))
   })
 
   test('an unlinked Level shows "Link a curriculum to schedule classes"', async ({

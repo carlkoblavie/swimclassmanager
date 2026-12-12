@@ -196,9 +196,29 @@ export default class CurriculumOutlineService {
     }))
   }
 
+  /** Curriculum stages with their placed classes, loaded once per curriculum per instance. */
+  protected stagesByCurriculum = new Map<number, Promise<CurriculumStage[]>>()
+
+  protected curriculumStages(curriculumId: number): Promise<CurriculumStage[]> {
+    let stages = this.stagesByCurriculum.get(curriculumId)
+    if (!stages) {
+      stages = CurriculumStage.query()
+        .where('curriculumId', curriculumId)
+        .orderBy('position')
+        .preload('placements', (placements) =>
+          placements.preload('curriculumClass').orderBy('position')
+        )
+        .exec()
+      this.stagesByCurriculum.set(curriculumId, stages)
+    }
+    return stages
+  }
+
   /**
    * A Level's curriculum classes in curriculum order, keyed by the Level stage at the same
    * position as the curriculum stage that holds them. Empty when the Level has no curriculum.
+   * Uses the Level's preloaded `stages` when present; curricula shared by several Levels are
+   * loaded once.
    */
   async levelClasses(level: Level): Promise<Map<number, LevelClassRow[]>> {
     const byStage = new Map<number, LevelClassRow[]>()
@@ -206,17 +226,15 @@ export default class CurriculumOutlineService {
       return byStage
     }
 
-    const levelStages = await LevelStage.query().where('levelId', level.id)
+    const levelStages =
+      (level.$preloaded as { stages?: LevelStage[] }).stages ??
+      (await LevelStage.query().where('levelId', level.id))
     const stageIdByPosition = new Map(levelStages.map((stage) => [stage.position, stage.id]))
 
-    const stages = await CurriculumStage.query()
-      .where('curriculumId', level.curriculumId)
-      .if(level.stageCount !== null, (query) => query.where('position', '<=', level.stageCount!))
-      .orderBy('position')
-      .preload('placements', (placements) =>
-        placements.preload('curriculumClass').orderBy('position')
-      )
-
+    const curriculumStages = await this.curriculumStages(level.curriculumId)
+    const stages = curriculumStages.filter(
+      (stage) => level.stageCount === null || stage.position <= level.stageCount
+    )
     for (const stage of stages) {
       const levelStageId = stageIdByPosition.get(stage.position)
       if (levelStageId === undefined) {

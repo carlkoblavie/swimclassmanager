@@ -386,18 +386,21 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
                 {swimmingClass.lessons.length === 1 ? 'lesson' : 'lessons'} · {plannedCount} planned
               </Text>
               {canManageLessons && (
-                <Button
-                  component={Link}
-                  href={urlFor(
-                    'programs.index',
-                    {},
-                    { qs: swimmingClass.term ? { termId: swimmingClass.term.id } : {} }
-                  )}
-                  variant="light"
-                  leftSection={<IconCalendar size={16} />}
-                >
-                  Schedule lessons
-                </Button>
+                // Scheduling lives on the Programs page, which needs program.manage.
+                <Guard for="program.manage">
+                  <Button
+                    component={Link}
+                    href={urlFor(
+                      'programs.index',
+                      {},
+                      { qs: swimmingClass.term ? { termId: swimmingClass.term.id } : {} }
+                    )}
+                    variant="light"
+                    leftSection={<IconCalendar size={16} />}
+                  >
+                    Schedule lessons
+                  </Button>
+                </Guard>
               )}
             </Group>
           </Group>

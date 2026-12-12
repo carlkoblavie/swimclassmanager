@@ -163,6 +163,12 @@ export default class ProgramsController {
       termOptions: SwimYearTransformer.transform(termYears),
       selectedTermId: selectedTerm?.id ?? null,
       levelClasses,
+      levelLessonCounts: Object.fromEntries(
+        await new ClassLessonCapacityService().countByLevel(
+          schoolId,
+          programs.flatMap((program) => program.levels.map((level) => level.id))
+        )
+      ),
       leadStageIds,
     })
   }
