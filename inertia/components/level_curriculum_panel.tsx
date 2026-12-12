@@ -3,7 +3,7 @@ import { Anchor, Button, Card, Group, NativeSelect, Stack, Text } from '@mantine
 import { Form, Link } from '@adonisjs/inertia/react'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
-import CurriculumStageChecklist from '~/components/curriculum_stage_checklist'
+import CurriculumStageChecklist, { StageChangeNotes } from '~/components/curriculum_stage_checklist'
 
 export type LevelCurriculumLink = {
   curriculumId: number | null
@@ -27,9 +27,10 @@ type Props = {
   levelId: number
   link: LevelCurriculumLink
   options: LevelCurriculumOption[]
+  currentStages: { name: string; position: number }[]
 }
 
-export default function LevelCurriculumPanel({ levelId, link, options }: Props) {
+export default function LevelCurriculumPanel({ levelId, link, options, currentStages }: Props) {
   const [curriculumId, setCurriculumId] = useState(link.curriculumId?.toString() ?? '')
   const [stageCount, setStageCount] = useState(link.stageCount ?? 0)
 
@@ -75,6 +76,13 @@ export default function LevelCurriculumPanel({ levelId, link, options }: Props) 
                     </>
                   )}
                 </Group>
+                {chosen && (
+                  <StageChangeNotes
+                    current={currentStages}
+                    curriculumStages={chosen.stages}
+                    count={stageCount}
+                  />
+                )}
                 {stageError && (
                   <Text c="red" size="sm">
                     {stageError}

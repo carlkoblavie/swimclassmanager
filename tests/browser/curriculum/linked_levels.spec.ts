@@ -8,6 +8,7 @@ import { ProgramFactory } from '#database/factories/program_factory'
 import { LevelFactory } from '#database/factories/level_factory'
 import Curriculum from '#models/curriculum'
 import CurriculumStage from '#models/curriculum_stage'
+import LevelStage from '#models/level_stage'
 import { seedRoles, joinSchool } from '#tests/helpers'
 import { RoleName } from '#values/role'
 
@@ -131,6 +132,39 @@ test.group('Curriculum editor with linked levels', (group) => {
       'Stage 2 is used by Watersmart - Gaia Full, Watersmart - Gaia Half.'
     )
     assert.isNotNull(await CurriculumStage.find(stages[1].id))
+  })
+
+  test('renaming a curriculum stage renames linked Level stages', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { user, organisationId, linkLevel } = await setup()
+    const { curriculum, stages } = await curriculumWithStages(organisationId, 'Watersmart', 3)
+    const level = await linkLevel('Watersmart - Gaia Half', curriculum.id, 2)
+    for (const stage of stages.slice(0, 2)) {
+      await LevelStage.create({
+        levelId: level.id,
+        code: `L01ST0${stage.position}`,
+        name: stage.name,
+        position: stage.position,
+        classesCount: 1,
+        description: null,
+      })
+    }
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curricula.show', { id: curriculum.id }))
+    await send(page, 'PUT', urlFor('curriculum_stages.update', { id: stages[1].id }), {
+      name: 'Improver',
+    })
+
+    const own = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    assert.deepEqual(
+      own.map((stage) => stage.name),
+      ['Stage 1', 'Improver']
+    )
   })
 
   test('a stage cannot move into or out of a level range', async ({

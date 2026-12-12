@@ -84,7 +84,7 @@ export default class LevelsController {
       )
       .firstOrFail()
 
-    await level.load('curriculum')
+    await level.load('curriculum', (query) => query.preload('stages'))
     const curriculumLink = {
       curriculumId: level.curriculumId,
       stageCount: level.stageCount,

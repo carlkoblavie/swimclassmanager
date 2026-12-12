@@ -83,7 +83,7 @@ test.group('Programs update', (group) => {
       levels: [
         {
           id: level.id,
-          name: 'Beginners',
+          name: 'Beginners Renamed',
           ageGroup: '4-7',
           description: 'x',
           defaultFee: 50,
@@ -94,6 +94,8 @@ test.group('Programs update', (group) => {
       ],
     })
 
+    // The request ran: the level's own fields were saved.
+    assert.equal((await level.refresh()).name, 'Beginners Renamed')
     const stages = await LevelStage.query().where('levelId', level.id)
     assert.lengthOf(stages, 1)
     assert.equal(stages[0].id, stage.id)

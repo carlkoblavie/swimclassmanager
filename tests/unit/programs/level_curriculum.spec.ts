@@ -8,6 +8,12 @@ import Curriculum from '#models/curriculum'
 import CurriculumStage from '#models/curriculum_stage'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
+import { DateTime } from 'luxon'
+import { SchoolFactory } from '#database/factories/school_factory'
+import Enrollment from '#models/enrollment'
+import EnrollmentStage from '#models/enrollment_stage'
+import Signup from '#models/signup'
+import SwimYear from '#models/swim_year'
 import LevelCurriculumService from '#services/level_curriculum_service'
 
 async function makeCurriculum(
@@ -175,6 +181,84 @@ test.group('LevelCurriculumService', (group) => {
 
     assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
     assert.equal((await Level.findOrFail(level.id)).stageCount, 2)
+  })
+
+  test('refuses to remove a stage that learners are assigned to and changes nothing', async ({
+    assert,
+  }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const level = await levelIn(org.id)
+    await service.link(level, curriculum.id, 2)
+    const stage2 = await LevelStage.query()
+      .where('levelId', level.id)
+      .where('position', 2)
+      .firstOrFail()
+    const school = await SchoolFactory.merge({ organisationId: org.id }).create()
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Parent',
+      contactEmail: 'parent@example.com',
+      contactPhone: '0555000111',
+      whatsapp: null,
+      message: null,
+    })
+    const learner = await signup.related('learners').create({
+      firstName: 'Kid',
+      lastName: 'One',
+      dateOfBirth: DateTime.fromISO('2018-01-01'),
+      gender: 'Male',
+      nationality: 'Ghanaian',
+      residentialLocation: 'Accra',
+      medicalInfo: 'None',
+    })
+    const swimYear = await SwimYear.create({
+      schoolId: school.id,
+      name: '2026',
+      startsOn: DateTime.fromISO('2026-01-01'),
+      endsOn: DateTime.fromISO('2026-12-31'),
+    })
+    const enrollment = await Enrollment.create({
+      schoolId: school.id,
+      learnerId: learner.id,
+      levelId: level.id,
+      swimYearId: swimYear.id,
+      status: 'pending',
+      price: 0,
+      currency: 'GHS',
+    })
+    await EnrollmentStage.updateOrCreate(
+      { enrollmentId: enrollment.id, levelStageId: stage2.id },
+      { status: 'upcoming', position: 2 }
+    )
+
+    assert.equal(
+      await messageOf(service.link(level, curriculum.id, 1)),
+      'Stage 2 (Explorer) has learners assigned. Move them to another stage first.'
+    )
+
+    assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
+    assert.equal((await Level.findOrFail(level.id)).stageCount, 2)
+  })
+
+  test('refuses to remove a stage that a class uses as its prerequisite', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const level = await levelIn(org.id)
+    await service.link(level, curriculum.id, 2)
+    const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    await SwimmingClassFactory.merge({
+      levelId: level.id,
+      levelStageId: stages[0].id,
+      prerequisiteStageId: stages[1].id,
+      name: 'Wed 5pm',
+    }).create()
+
+    assert.equal(
+      await messageOf(service.link(level, curriculum.id, 1)),
+      'Stage 2 (Explorer) has scheduled classes: Wed 5pm. Move or delete those classes first.'
+    )
+    assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
   })
 
   test('works inside a callers transaction and rolls back with it', async ({ assert }) => {

@@ -186,6 +186,7 @@ export default function LevelsShow({
           levelId={level.id}
           link={curriculumLink}
           options={curriculumOptions}
+          currentStages={level.stages}
         />
 
         {/* Stages, each listing its classes */}

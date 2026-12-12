@@ -14,6 +14,7 @@ import {
 import type { CodeState } from '#services/program_authoring_service'
 import Level from '#models/level'
 import LevelCurriculumException from '#exceptions/level_curriculum_exception'
+import ProgramAuthoringException from '#exceptions/program_authoring_exception'
 import { byName } from '#services/natural_sort'
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -95,9 +96,11 @@ export default class LevelCurriculumService {
       .orderBy('position')
     const extra = own.slice(covered.length)
 
-    // Refuse before touching anything when a stage to remove has scheduled classes.
+    // Refuse before touching anything when a stage to remove is still in use.
     for (const [offset, stage] of extra.entries()) {
-      const classes = await SwimmingClass.query({ client: trx }).where('levelStageId', stage.id)
+      const classes = await SwimmingClass.query({ client: trx })
+        .where('levelStageId', stage.id)
+        .orWhere('prerequisiteStageId', stage.id)
       if (classes.length > 0) {
         const names = classes
           .map((swimmingClass) => swimmingClass.name)
@@ -105,6 +108,18 @@ export default class LevelCurriculumService {
           .join(', ')
         throw new LevelCurriculumException(
           `Stage ${covered.length + offset + 1} (${stage.name}) has scheduled classes: ${names}. Move or delete those classes first.`
+        )
+      }
+    }
+    for (const [offset, stage] of extra.entries()) {
+      const assigned = await db
+        .from('enrollment_stages')
+        .useTransaction(trx)
+        .where('level_stage_id', stage.id)
+        .first()
+      if (assigned) {
+        throw new LevelCurriculumException(
+          `Stage ${covered.length + offset + 1} (${stage.name}) has learners assigned. Move them to another stage first.`
         )
       }
     }
@@ -120,7 +135,14 @@ export default class LevelCurriculumService {
       const extraIds = extra.map((stage) => stage.id)
       const skills = await LevelStageSkill.query({ client: trx }).whereIn('levelStageId', extraIds)
       const skillIds = skills.map((skill) => skill.id)
-      await assertSkillsUnused(skillIds, trx)
+      try {
+        await assertSkillsUnused(skillIds, trx)
+      } catch (error) {
+        if (error instanceof ProgramAuthoringException) {
+          throw new LevelCurriculumException(error.message)
+        }
+        throw error
+      }
       await deleteSkills(skillIds, trx, level.program.organisationId)
       await LevelStage.query({ client: trx }).whereIn('id', extraIds).delete()
     }

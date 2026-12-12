@@ -267,6 +267,33 @@ test.group('Level curriculum', (group) => {
     assert.equal(fresh.stageCount, 1)
   })
 
+  test('the level page previews stages a save would remove', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, curriculum, level } = await setup()
+    for (const [index, name] of ['Starter', 'Improver', 'Survivor'].entries()) {
+      await LevelStage.create({
+        levelId: level.id,
+        code: `L01ST0${index + 1}`,
+        name,
+        position: index + 1,
+        classesCount: 1,
+        description: null,
+      })
+    }
+    await level.merge({ curriculumId: curriculum.id, stageCount: 3 }).save()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('levels.show', { id: level.id }))
+    await page.getByLabel('Curriculum', { exact: true }).waitFor()
+    await page.assertNotExists('text=Saving will remove:')
+
+    await page.getByLabel('2  Improver').uncheck()
+    await page.assertTextContains('body', 'Saving will remove: Improver, Survivor')
+  })
+
   test('an unlinked level shows its stages read-only', async ({ visit, route, browserContext }) => {
     const { user, level } = await setup()
     await LevelStage.create({

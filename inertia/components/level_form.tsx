@@ -12,6 +12,7 @@ import {
 } from '@mantine/core'
 import CurriculumStageChecklist, {
   type CurriculumStageOption,
+  StageChangeNotes,
 } from '~/components/curriculum_stage_checklist'
 
 export type CurriculumChoice = {
@@ -233,6 +234,11 @@ export default function LevelForm({
                   setDraft((current) => ({ ...current, stageCount: count ? String(count) : '' }))
                   setErrors((current) => ({ ...current, stageCount: undefined }))
                 }}
+              />
+              <StageChangeNotes
+                current={draft.stages}
+                curriculumStages={chosen.stages}
+                count={Number(draft.stageCount) || 0}
               />
               {errors.stageCount && (
                 <Text c="red" size="sm" mt={4}>

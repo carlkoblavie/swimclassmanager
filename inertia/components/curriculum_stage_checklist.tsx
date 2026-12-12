@@ -1,4 +1,4 @@
-import { Checkbox, Input, Stack } from '@mantine/core'
+import { Checkbox, Input, Stack, Text } from '@mantine/core'
 
 export type CurriculumStageOption = { position: number; name: string }
 
@@ -37,5 +37,52 @@ export default function CurriculumStageChecklist({
         ))}
       </Stack>
     </Input.Wrapper>
+  )
+}
+
+/**
+ * What saving a link would do to a Level's own stages: stages above the new
+ * count are removed, and positions whose name differs are renamed.
+ */
+export function stageChangeNotes(
+  current: { name: string; position: number }[],
+  curriculumStages: CurriculumStageOption[],
+  count: number
+): { remove: string[]; rename: string[] } {
+  if (count < 1) return { remove: [], rename: [] }
+  const own = [...current].sort((a, b) => a.position - b.position)
+  const covered = [...curriculumStages]
+    .sort((a, b) => a.position - b.position)
+    .slice(0, count)
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const rename = covered.flatMap((stage, index) =>
+    own[index] && !same(own[index].name, stage.name) ? [`${own[index].name} → ${stage.name}`] : []
+  )
+  return { remove: own.slice(count).map((stage) => stage.name), rename }
+}
+
+export function StageChangeNotes({
+  current,
+  curriculumStages,
+  count,
+}: {
+  current: { name: string; position: number }[]
+  curriculumStages: CurriculumStageOption[]
+  count: number
+}) {
+  const { remove, rename } = stageChangeNotes(current, curriculumStages, count)
+  return (
+    <>
+      {remove.length > 0 && (
+        <Text size="sm" c="orange.8">
+          Saving will remove: {remove.join(', ')}
+        </Text>
+      )}
+      {rename.length > 0 && (
+        <Text size="sm" c="orange.8">
+          Saving will rename: {rename.join(', ')}
+        </Text>
+      )}
+    </>
   )
 }
