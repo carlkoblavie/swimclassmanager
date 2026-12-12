@@ -180,8 +180,9 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
   const { props } = usePage()
   const userPermissions = (props.userPermissions as string[] | undefined) ?? []
   const canGenerateLessons = userPermissions.includes('lesson.generate')
-  // Scheduling lives on the Programs page, which only program.manage can open.
-  const canSchedule = userPermissions.includes('program.manage')
+  // Scheduling lives on the Programs page, which program.manage or lesson.generate opens.
+  const canSchedule =
+    userPermissions.includes('program.manage') || userPermissions.includes('lesson.generate')
   const lockedClass = selectedClassId
     ? classes.find((swimmingClass) => swimmingClass.id === selectedClassId)
     : undefined

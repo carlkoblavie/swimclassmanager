@@ -7,7 +7,6 @@ import { SchoolFactory } from '#database/factories/school_factory'
 import { ProgramFactory } from '#database/factories/program_factory'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
-import Role from '#models/role'
 import StageInstructor from '#models/stage_instructor'
 import {
   seedRoles,
@@ -151,37 +150,98 @@ test.group('Programs page scheduling', (group) => {
     await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
   })
 
-  test('non-lead teachers see classes without Schedule lessons')
-    .with([
-      { role: ClassInstructorRole.SUPPORTING, buttons: 0 },
-      { role: ClassInstructorRole.LEAD, buttons: 2 },
-    ])
-    .run(async ({ visit, route, browserContext }, { role, buttons }) => {
+  test('a lead teacher schedules lessons on the stage they lead, not on others', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const owner = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
+    const teacher = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    await seedSwimYear(school)
+    const { levelStages } = await seedLinkedLevel(school)
+    await StageInstructor.create({
+      schoolId: school.id,
+      levelStageId: levelStages[0].id,
+      membershipId: membership.id,
+      invitationId: null,
+      role: ClassInstructorRole.LEAD,
+    })
+    await browserContext.loginAs(teacher)
+    const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
+
+    const page = await visit(route('programs.index'))
+    await page.getByRole('button', { name: /Improver/ }).click()
+    await page.assertVisible(page.getByText('Improver WTI000', { exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
+
+    await page.getByRole('button', { name: /Starter/ }).click()
+    await page.assertVisible(page.getByText('Water Confidence WTS001', { exact: true }))
+    await page.assertElementsCount(page.getByRole('button', { name: 'Schedule lessons' }), 2)
+
+    await page.getByRole('button', { name: 'Schedule lessons' }).first().click()
+    await page.getByLabel('Start date').fill(monday.toISODate()!)
+    await page.getByLabel('End date').fill(monday.plus({ days: 6 }).toISODate()!)
+    await page.getByRole('checkbox', { name: 'Mon', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Wed', exact: true }).check()
+    await page.getByLabel('Start time').fill('17:00')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+    await page.assertVisible(page.getByText('2 lessons generated.'))
+    await page.assertVisible(page.getByText(/2 lessons ·/))
+  })
+
+  test('a supporting teacher sees classes read-only: no Schedule lessons, no edit controls', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const owner = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
+    const teacher = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    await seedSwimYear(school)
+    const { program, level, levelStages } = await seedLinkedLevel(school)
+    await StageInstructor.create({
+      schoolId: school.id,
+      levelStageId: levelStages[0].id,
+      membershipId: membership.id,
+      invitationId: null,
+      role: ClassInstructorRole.SUPPORTING,
+    })
+    await browserContext.loginAs(teacher)
+
+    const page = await visit(route('programs.index'))
+    await page.getByRole('button', { name: /Starter/ }).click()
+
+    await page.assertVisible(page.getByText('Water Confidence WTS001', { exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
+    await page.assertNotExists(page.getByRole('link', { name: 'Create program' }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Edit' }))
+    await page.assertNotExists(page.getByRole('button', { name: `Remove ${program.name}` }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Manage' }))
+    await page.assertNotExists(page.getByRole('link', { name: program.name }))
+    await page.assertNotExists(page.getByRole('link', { name: level.name }))
+  })
+
+  test('a teacher cannot open a program editing page ({routeName})')
+    .with([{ routeName: 'programs.show' as const }, { routeName: 'programs.edit' as const }])
+    .run(async ({ assert, visit, route, browserContext }, { routeName }) => {
       const owner = await UserFactory.apply('completed').create()
       const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
       const teacher = await UserFactory.apply('completed').create()
-      const membership = await joinSchool(teacher, school, RoleName.TEACHER)
-      // Programs needs program.manage: a teacher reaches it only when also a head coach.
-      const headCoach = await Role.findByOrFail('name', RoleName.HEAD_COACH)
-      await membership.related('roles').attach([headCoach.id])
-      await seedSwimYear(school)
-      const { levelStages } = await seedLinkedLevel(school)
-      await StageInstructor.create({
-        schoolId: school.id,
-        levelStageId: levelStages[0].id,
-        membershipId: membership.id,
-        invitationId: null,
-        role,
-      })
+      await joinSchool(teacher, school, RoleName.TEACHER)
+      const { program } = await seedLinkedLevel(school)
       await browserContext.loginAs(teacher)
 
+      // The read-only index opens; the program's own pages stay program.manage only.
       const page = await visit(route('programs.index'))
-      await page.getByRole('button', { name: /Starter/ }).click()
-
-      await page.assertVisible(page.getByText('Water Confidence WTS001', { exact: true }))
-      await page.assertElementsCount(
-        page.getByRole('button', { name: 'Schedule lessons' }),
-        buttons
+      const response = await page.goto(
+        new URL(route(routeName, { id: program.id }), page.url()).href
       )
+
+      assert.equal(response?.status(), 403)
+      await page.assertNotExists('text=Edit program')
     })
 })

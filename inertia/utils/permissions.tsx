@@ -2,13 +2,21 @@ import { usePage } from '@inertiajs/react'
 import { type ReactNode } from 'react'
 
 /**
- * Renders its children only when the current user holds the given permission
- * key. Reads the `userPermissions` shared prop.
+ * Whether the current user holds the permission key — or any of the keys, when given a list.
+ * Reads the `userPermissions` shared prop.
  */
-export function Guard({ for: action, children }: { for: string; children: ReactNode }) {
+export function useCan(action: string | string[]): boolean {
   const { userPermissions } = usePage<{ userPermissions?: string[] }>().props
+  const held = userPermissions ?? []
+  return (Array.isArray(action) ? action : [action]).some((key) => held.includes(key))
+}
 
-  if (!(userPermissions ?? []).includes(action)) {
+/**
+ * Renders its children only when the current user holds the given permission
+ * key (or any of the keys, when given a list).
+ */
+export function Guard({ for: action, children }: { for: string | string[]; children: ReactNode }) {
+  if (!useCan(action)) {
     return null
   }
 

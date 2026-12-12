@@ -21,7 +21,7 @@ import { IconChevronDown, IconPencil, IconTrash, IconUsersGroup } from '@tabler/
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
 import type { LevelClasses, LevelClassRow } from '~/types'
-import { Guard } from '~/utils/permissions'
+import { Guard, useCan } from '~/utils/permissions'
 import StageClassRow from '~/components/stage_class_row'
 import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
 import StageInstructorsModal from '~/components/stage_instructors_modal'
@@ -212,6 +212,8 @@ function LevelCard({
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
 }) {
+  // The level page is for program managers; others see the name only.
+  const canManagePrograms = useCan('program.manage')
   // Exclusive within the level: opening a stage closes its siblings.
   const [openStageId, setOpenStageId] = useState<number | null>(null)
   // The server sends only the selected term's live (not cancelled) instances.
@@ -223,14 +225,20 @@ function LevelCard({
     <Card withBorder shadow="none" radius="md">
       <Group justify="space-between" align="flex-start" wrap="wrap">
         <Group gap="xs" wrap="wrap">
-          <Anchor
-            component={Link}
-            href={urlFor('levels.show', { id: level.id })}
-            fw={800}
-            c="aqua.8"
-          >
-            {level.name}
-          </Anchor>
+          {canManagePrograms ? (
+            <Anchor
+              component={Link}
+              href={urlFor('levels.show', { id: level.id })}
+              fw={800}
+              c="aqua.8"
+            >
+              {level.name}
+            </Anchor>
+          ) : (
+            <Text fw={800} c="aqua.8">
+              {level.name}
+            </Text>
+          )}
           <Badge variant="light" size="sm">
             {level.ageGroup}
           </Badge>
@@ -339,6 +347,8 @@ function ProgramRows({
   expanded: boolean
   onToggle: () => void
 }) {
+  // The program page is for program managers; others see the name only.
+  const canManagePrograms = useCan('program.manage')
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [confirmName, setConfirmName] = useState('')
   const levels = program.levels ?? []
@@ -376,15 +386,21 @@ function ProgramRows({
           </ActionIcon>
           <div>
             <Group gap="xs">
-              <Anchor
-                component={Link}
-                href={urlFor('programs.show', { id: program.id })}
-                fw={800}
-                fz="lg"
-                c="inherit"
-              >
-                {program.name}
-              </Anchor>
+              {canManagePrograms ? (
+                <Anchor
+                  component={Link}
+                  href={urlFor('programs.show', { id: program.id })}
+                  fw={800}
+                  fz="lg"
+                  c="inherit"
+                >
+                  {program.name}
+                </Anchor>
+              ) : (
+                <Text fw={800} fz="lg">
+                  {program.name}
+                </Text>
+              )}
               <Badge variant="light" color="gray" size="sm">
                 {program.code}
               </Badge>

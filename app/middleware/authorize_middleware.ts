@@ -10,7 +10,8 @@ import Membership from '#models/membership'
  * the required permission.
  */
 export default class AuthorizeMiddleware {
-  async handle(ctx: HttpContext, next: NextFn, ability: PermissionKey) {
+  /** `ability` may be a list: any one of the keys grants access (OR). */
+  async handle(ctx: HttpContext, next: NextFn, ability: PermissionKey | PermissionKey[]) {
     const user = ctx.auth.getUserOrFail()
 
     const membership = await Membership.query()
@@ -23,7 +24,8 @@ export default class AuthorizeMiddleware {
     }
 
     const access = await permissions.createAccessFor(membership)
-    if (!access.allows(ability)) {
+    const abilities = Array.isArray(ability) ? ability : [ability]
+    if (!abilities.some((key) => access.allows(key))) {
       throw new errors.E_AUTHORIZATION_FAILURE(AuthorizationResponse.deny('Access denied', 403))
     }
 

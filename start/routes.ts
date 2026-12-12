@@ -193,14 +193,19 @@ router
   .use(middleware.activeSchool())
   .use(middleware.authorize('enrolment.view'))
 
-// Swim programs — curriculum management plus stage staffing (Admin/Head Coach
-// only; instructors work from Classes/Lessons). Also per-level fee/availability.
+// Swim programs — curriculum management plus stage staffing (Admin/Head Coach).
+// The index also opens read-only to anyone who schedules lessons (lead
+// instructors schedule their stages there). Also per-level fee/availability.
 router
   .group(() => {
     router
       .resource('programs', controllers.Programs)
       .where('id', router.matchers.number())
-      .use('*', middleware.authorize('program.manage'))
+      .use('index', middleware.authorize(['program.manage', 'lesson.generate']))
+      .use(
+        ['create', 'store', 'show', 'edit', 'update', 'destroy'],
+        middleware.authorize('program.manage')
+      )
 
     router
       .get('levels/:id', [controllers.Levels, 'show'])

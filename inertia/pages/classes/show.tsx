@@ -386,8 +386,9 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
                 {swimmingClass.lessons.length === 1 ? 'lesson' : 'lessons'} · {plannedCount} planned
               </Text>
               {canManageLessons && (
-                // Scheduling lives on the Programs page, which needs program.manage.
-                <Guard for="program.manage">
+                // Scheduling lives on the Programs page; managers and stage leads (canManageLessons)
+                // with lesson.generate can open it.
+                <Guard for="lesson.generate">
                   <Button
                     component={Link}
                     href={urlFor(

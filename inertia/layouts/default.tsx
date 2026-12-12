@@ -210,7 +210,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                 icon={<IconLayoutDashboard size={18} stroke={1.6} />}
                 active={url === '/dashboard'}
               />
-              <Guard for="program.manage">
+              <Guard for={['program.manage', 'lesson.generate']}>
                 <SidebarLink
                   route="programs.index"
                   label="Programs"
