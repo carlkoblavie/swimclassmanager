@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
 import { LESSON_ACTIVITY_LEADER_VALUES } from '#values/lesson_activity_leader'
+import { ACTIVITY_TAG_COLORS } from '#values/activity_tag_color'
 
 export const storeSkillBankSkillValidator = vine.create({
   familyKey: vine.string().trim().minLength(1).maxLength(120),
@@ -41,6 +42,7 @@ export const storeSchoolActivityValidator = vine.create({
   progressionHarder: vine.string().trim().maxLength(2000).nullable().optional(),
   ageGroupIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
   skillBankSkillIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
+  tagIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
 })
 
 export const updateSchoolActivityValidator = vine.create({
@@ -61,6 +63,7 @@ export const updateSchoolActivityValidator = vine.create({
   progressionHarder: vine.string().trim().maxLength(2000).nullable().optional(),
   ageGroupIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
   skillBankSkillIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
+  tagIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
 })
 
 export const updateSchoolAgeGroupValidator = vine.create({
@@ -77,6 +80,26 @@ export const storeSchoolAgeGroupValidator = vine.create({
   isActive: vine.boolean().optional(),
 })
 
+export const storeSchoolActivityCategoryValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(80),
+})
+
 export const updateSchoolActivityCategoryValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(80),
+})
+
+export const storeSchoolActivityTagValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(80),
+  color: vine
+    .string()
+    .in([...ACTIVITY_TAG_COLORS])
+    .optional(),
+})
+
+export const updateSchoolActivityTagValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(80),
+  color: vine
+    .string()
+    .in([...ACTIVITY_TAG_COLORS])
+    .optional(),
 })

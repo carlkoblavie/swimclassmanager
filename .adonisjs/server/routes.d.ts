@@ -73,8 +73,12 @@ export type ScannedRoutes = {
     'activity_bank.store': { paramsTuple?: []; params?: {} }
     'activity_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_categories.store': { paramsTuple?: []; params?: {} }
     'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_categories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_tags.store': { paramsTuple?: []; params?: {} }
+    'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_tags.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_imports.create': { paramsTuple?: []; params?: {} }
     'curriculum_imports.store': { paramsTuple?: []; params?: {} }
     'curricula.index': { paramsTuple?: []; params?: {} }
@@ -230,6 +234,8 @@ export type ScannedRoutes = {
     'skill_bank.store': { paramsTuple?: []; params?: {} }
     'skill_bank_families.store': { paramsTuple?: []; params?: {} }
     'activity_bank.store': { paramsTuple?: []; params?: {} }
+    'activity_bank_categories.store': { paramsTuple?: []; params?: {} }
+    'activity_bank_tags.store': { paramsTuple?: []; params?: {} }
     'curriculum_imports.store': { paramsTuple?: []; params?: {} }
     'curricula.store': { paramsTuple?: []; params?: {} }
     'curriculum_stages.store': { paramsTuple: [ParamValue]; params: {'curriculumId': ParamValue} }
@@ -260,6 +266,7 @@ export type ScannedRoutes = {
     'skill_bank_families.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -281,6 +288,7 @@ export type ScannedRoutes = {
     'skill_bank_families.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -296,6 +304,7 @@ export type ScannedRoutes = {
     'skill_bank_families.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_categories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_tags.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stage_skills.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'stageId': ParamValue,'id': ParamValue} }

@@ -134,8 +134,14 @@ export interface ApiDefinition {
     destroy: typeof routes['activity_bank.destroy']
   }
   activityBankCategories: {
+    store: typeof routes['activity_bank_categories.store']
     update: typeof routes['activity_bank_categories.update']
     destroy: typeof routes['activity_bank_categories.destroy']
+  }
+  activityBankTags: {
+    store: typeof routes['activity_bank_tags.store']
+    update: typeof routes['activity_bank_tags.update']
+    destroy: typeof routes['activity_bank_tags.destroy']
   }
   curriculumImports: {
     create: typeof routes['curriculum_imports.create']

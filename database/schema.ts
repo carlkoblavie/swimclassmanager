@@ -791,6 +791,38 @@ export class SchoolActivitySkillBankSkillSchema extends BaseModel {
   declare skillBankSkillId: number
 }
 
+export class SchoolActivityTagLinkSchema extends BaseModel {
+  static $columns = ['id', 'schoolActivityId', 'schoolActivityTagId'] as const
+  $columns = SchoolActivityTagLinkSchema.$columns
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare schoolActivityId: number
+  @column()
+  declare schoolActivityTagId: number
+}
+
+export class SchoolActivityTagSchema extends BaseModel {
+  static $columns = ['color', 'createdAt', 'id', 'isActive', 'name', 'organisationId', 'position', 'updatedAt'] as const
+  $columns = SchoolActivityTagSchema.$columns
+  @column()
+  declare color: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare name: string
+  @column()
+  declare organisationId: number
+  @column()
+  declare position: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class SchoolAgeGroupSchema extends BaseModel {
   static $columns = ['ageGroupKey', 'createdAt', 'displayName', 'id', 'isActive', 'maxAgeYear', 'minAgeYear', 'organisationId', 'position', 'updatedAt'] as const
   $columns = SchoolAgeGroupSchema.$columns

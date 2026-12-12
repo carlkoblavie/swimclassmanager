@@ -835,6 +835,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_activities_controller').default['destroy']>>>
     }
   }
+  'activity_bank_categories.store': {
+    methods: ["POST"]
+    pattern: '/activity-bank-categories'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/bank').storeSchoolActivityCategoryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/bank').storeSchoolActivityCategoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/activity_bank_categories_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_categories_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'activity_bank_categories.update': {
     methods: ["PUT","PATCH"]
     pattern: '/activity-bank-categories/:id'
@@ -857,6 +869,42 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/activity_bank_categories_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_categories_controller').default['destroy']>>>
+    }
+  }
+  'activity_bank_tags.store': {
+    methods: ["POST"]
+    pattern: '/activity-bank-tags'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/bank').storeSchoolActivityTagValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/bank').storeSchoolActivityTagValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'activity_bank_tags.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/activity-bank-tags/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/bank').updateSchoolActivityTagValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/bank').updateSchoolActivityTagValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'activity_bank_tags.destroy': {
+    methods: ["DELETE"]
+    pattern: '/activity-bank-tags/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['destroy']>>>
     }
   }
   'curriculum_imports.create': {

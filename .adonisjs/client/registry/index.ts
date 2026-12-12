@@ -420,6 +420,12 @@ const routes = {
     tokens: [{"old":"/activity-bank/:id","type":0,"val":"activity-bank","end":""},{"old":"/activity-bank/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['activity_bank.destroy']['types'],
   },
+  'activity_bank_categories.store': {
+    methods: ["POST"],
+    pattern: '/activity-bank-categories',
+    tokens: [{"old":"/activity-bank-categories","type":0,"val":"activity-bank-categories","end":""}],
+    types: placeholder as Registry['activity_bank_categories.store']['types'],
+  },
   'activity_bank_categories.update': {
     methods: ["PUT","PATCH"],
     pattern: '/activity-bank-categories/:id',
@@ -431,6 +437,24 @@ const routes = {
     pattern: '/activity-bank-categories/:id',
     tokens: [{"old":"/activity-bank-categories/:id","type":0,"val":"activity-bank-categories","end":""},{"old":"/activity-bank-categories/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['activity_bank_categories.destroy']['types'],
+  },
+  'activity_bank_tags.store': {
+    methods: ["POST"],
+    pattern: '/activity-bank-tags',
+    tokens: [{"old":"/activity-bank-tags","type":0,"val":"activity-bank-tags","end":""}],
+    types: placeholder as Registry['activity_bank_tags.store']['types'],
+  },
+  'activity_bank_tags.update': {
+    methods: ["PUT","PATCH"],
+    pattern: '/activity-bank-tags/:id',
+    tokens: [{"old":"/activity-bank-tags/:id","type":0,"val":"activity-bank-tags","end":""},{"old":"/activity-bank-tags/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['activity_bank_tags.update']['types'],
+  },
+  'activity_bank_tags.destroy': {
+    methods: ["DELETE"],
+    pattern: '/activity-bank-tags/:id',
+    tokens: [{"old":"/activity-bank-tags/:id","type":0,"val":"activity-bank-tags","end":""},{"old":"/activity-bank-tags/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['activity_bank_tags.destroy']['types'],
   },
   'curriculum_imports.create': {
     methods: ["GET","HEAD"],
