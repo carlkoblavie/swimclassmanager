@@ -6,11 +6,14 @@ import Membership from '#models/membership'
 import Organisation from '#models/organisation'
 import Program from '#models/program'
 import SwimYear from '#models/swim_year'
+import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
 import { permissions } from '#start/permissions'
 import ProgramAuthoringService from '#services/program_authoring_service'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import StageInstructorService from '#services/stage_instructor_service'
+import CurriculumOutlineService from '#services/curriculum_outline_service'
+import type { LevelClassRow } from '#services/curriculum_outline_service'
 import InvitationTransformer from '#transformers/invitation_transformer'
 import MembershipTransformer from '#transformers/membership_transformer'
 import ProgramTransformer from '#transformers/program_transformer'
@@ -18,10 +21,12 @@ import SwimYearTransformer from '#transformers/swim_year_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { storeProgramValidator, updateProgramValidator } from '#validators/program'
 import { curriculumOptions } from '#services/curriculum_options'
+import { ClassInstructorRole } from '#values/class_instructor_role'
 import { RoleName } from '#values/role'
 
 export default class ProgramsController {
-  async index({ auth, inertia }: HttpContext) {
+  @inject()
+  async index({ auth, inertia, request }: HttpContext, outline: CurriculumOutlineService) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
 
@@ -30,6 +35,7 @@ export default class ProgramsController {
     const membership = await Membership.query()
       .where('schoolId', schoolId)
       .where('userId', user.id)
+      .preload('roles')
       .first()
     const access = membership ? await permissions.createAccessFor(membership) : undefined
     const canManage = access?.allows('program.manage') ?? false
@@ -53,11 +59,33 @@ export default class ProgramsController {
       )
       .orderBy('name')
 
+    // The term picker: terms of ongoing and upcoming swim years. Default to the
+    // term running today, else the next one to start.
+    const today = DateTime.now().toISODate()!
+    const termYears = await SwimYear.query()
+      .where('schoolId', schoolId)
+      .where('endsOn', '>=', today)
+      .preload('terms', (termsQuery) => termsQuery.orderBy('position'))
+      .orderBy('startsOn')
+    const terms = termYears
+      .flatMap((swimYear) => swimYear.terms)
+      .toSorted((a, b) => a.startsOn.toMillis() - b.startsOn.toMillis())
+    const requestedTermId = Number(request.input('termId') ?? 0)
+    const selectedTerm =
+      terms.find((term) => term.id === requestedTermId) ??
+      terms.find(
+        (term) => term.startsOn.toISODate()! <= today && term.endsOn.toISODate()! >= today
+      ) ??
+      terms.find((term) => term.startsOn.toISODate()! > today) ??
+      null
+
     const programIds = programs.map((program) => program.id)
     const classes =
-      canViewClasses && programIds.length > 0
+      canViewClasses && programIds.length > 0 && selectedTerm
         ? await SwimmingClass.query()
             .where('schoolId', schoolId)
+            .where('termId', selectedTerm.id)
+            .whereNull('cancelledAt')
             .whereHas('level', (levelQuery) => levelQuery.whereIn('programId', programIds))
             .preload('level', (levelQuery) => levelQuery.preload('program'))
             .preload('term', (termQuery) => termQuery.preload('swimYear'))
@@ -106,11 +134,36 @@ export default class ProgramsController {
       .whereNull('acceptedAt')
       .orderBy('id')
 
+    // Each Level stage lists its curriculum classes, keyed levelId → levelStageId.
+    const levelClasses: Record<number, Record<number, LevelClassRow[]>> = {}
+    for (const level of programs.flatMap((program) => program.levels)) {
+      levelClasses[level.id] = Object.fromEntries(await outline.levelClasses(level))
+    }
+
+    // Which stages this user may schedule for: instructors only their LEAD
+    // stages; everyone else gets null = no per-stage restriction.
+    const isInstructor = membership?.roles.some(
+      (role) => role.name === RoleName.TEACHER || role.name === RoleName.ASSISTANT_COACH
+    )
+    let leadStageIds: number[] | null = null
+    if (membership && isInstructor) {
+      const leadRows = await StageInstructor.query()
+        .where('schoolId', schoolId)
+        .where('membershipId', membership.id)
+        .where('role', ClassInstructorRole.LEAD)
+        .select('levelStageId')
+      leadStageIds = leadRows.map((row) => row.levelStageId)
+    }
+
     return inertia.render('programs/index', {
       programs: ProgramTransformer.transform(programs, schoolId, stageInstructors),
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
+      termOptions: SwimYearTransformer.transform(termYears),
+      selectedTermId: selectedTerm?.id ?? null,
+      levelClasses,
+      leadStageIds,
     })
   }
 

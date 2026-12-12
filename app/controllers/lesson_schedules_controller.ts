@@ -18,13 +18,12 @@ import { RoleName } from '#values/role'
 
 export default class LessonSchedulesController {
   /**
-   * Bulk-generate empty lesson dates for existing classes.
+   * List and plan scheduled lessons. Scheduling itself happens on the Programs page.
    */
   async index({ auth, inertia, request }: HttpContext) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
     const selectedClassId = Number(request.input('classId') ?? 0) || null
-    const showGenerator = request.input('generate') === '1'
     const membership = await Membership.query()
       .where('schoolId', schoolId)
       .where('userId', user.id)
@@ -114,7 +113,6 @@ export default class LessonSchedulesController {
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInstructorInvitations),
       selectedClassId,
-      showGenerator,
       leadStageIds,
     })
   }

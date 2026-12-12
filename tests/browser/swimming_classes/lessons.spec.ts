@@ -305,14 +305,16 @@ test.group('Class lessons', (group) => {
     await page.assertNotExists('text=Monday 13 Jul')
   })
 
-  test('opens lesson generation from a class context', async ({ visit, route, browserContext }) => {
+  test('the lessons page has no generate form', async ({ visit, route, browserContext }) => {
     const { user, swimmingClass } = await setupClass()
     await browserContext.loginAs(user)
 
+    // Scheduling lives on the Programs page; the old generate link opens the plain list.
     const page = await visit(`${route('lessons.index')}?classId=${swimmingClass.id}&generate=1`)
 
-    await page.assertVisible(page.getByText('Date range', { exact: true }))
-    await page.assertVisible(page.getByRole('button', { name: 'Generate lessons' }))
+    await page.assertVisible(page.getByText('Filter lessons', { exact: true }))
+    await page.assertNotExists(page.getByText('Date range', { exact: true }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Generate lessons' }))
   })
 
   test('a manager edits a lesson to add activities and notes', async ({

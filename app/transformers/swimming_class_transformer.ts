@@ -202,6 +202,7 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
         'schoolId',
         'levelId',
         'levelStageId',
+        'curriculumClassId',
         'aim',
         'assessmentGoals',
         'prerequisiteStageId',

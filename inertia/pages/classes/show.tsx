@@ -388,13 +388,15 @@ export default function ClassShow({ swimmingClass, activityBank, canManageLesson
               {canManageLessons && (
                 <Button
                   component={Link}
-                  href={urlFor('lessons.index', [], {
-                    qs: { classId: swimmingClass.id, generate: '1' },
-                  })}
+                  href={urlFor(
+                    'programs.index',
+                    {},
+                    { qs: swimmingClass.term ? { termId: swimmingClass.term.id } : {} }
+                  )}
                   variant="light"
                   leftSection={<IconCalendar size={16} />}
                 >
-                  Generate lessons
+                  Schedule lessons
                 </Button>
               )}
             </Group>

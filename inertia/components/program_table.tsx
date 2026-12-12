@@ -20,8 +20,9 @@ import {
 import { IconChevronDown, IconPencil, IconTrash, IconUsersGroup } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
+import type { LevelClasses, LevelClassRow } from '~/types'
 import { Guard } from '~/utils/permissions'
-import ClassDetails from '~/components/class_details'
+import StageClassRow from '~/components/stage_class_row'
 import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
 import StageInstructorsModal from '~/components/stage_instructors_modal'
 
@@ -35,10 +36,13 @@ const ROW_GRID = {
 
 type Stage = Data.Level['stages'][number]
 type SwimmingClass = Data.SwimmingClass
+type Term = Data.SwimYear['terms'][number]
 
-function stripStageSuffix(name: string, stageName: string): string {
-  const suffix = ` · ${stageName}`
-  return name.endsWith(suffix) ? name.slice(0, -suffix.length) : name
+/** What every row needs to schedule: the page's term and this user's lead stages. */
+type ScheduleContext = {
+  term: Term | null
+  // Stages this user may schedule for; null = no per-stage restriction (managers).
+  leadStageIds: number[] | null
 }
 
 const LEAD_ROLE = 1
@@ -60,14 +64,23 @@ function stageInstructorSummary(instructors: Stage['instructors']): string {
 
 function StageAccordion({
   stage,
-  stageClasses,
+  levelId,
+  linked,
+  rows,
+  instances,
+  schedule,
   instructorOptions,
   pendingInstructorOptions,
   open,
   onToggle,
 }: {
   stage: Stage
-  stageClasses: SwimmingClass[]
+  levelId: number
+  linked: boolean
+  rows: LevelClassRow[]
+  // The selected term's class instances in this Level, keyed by curriculum class.
+  instances: Map<number, SwimmingClass>
+  schedule: ScheduleContext
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
   open: boolean
@@ -75,10 +88,11 @@ function StageAccordion({
 }) {
   const [instructorsOpen, setInstructorsOpen] = useState(false)
 
-  const stageLessonCount = stageClasses.reduce(
-    (total, swimmingClass) => total + swimmingClass.lessons.length,
+  const stageLessonCount = rows.reduce(
+    (total, row) => total + (instances.get(row.curriculumClassId)?.lessons.length ?? 0),
     0
   )
+  const canSchedule = schedule.leadStageIds === null || schedule.leadStageIds.includes(stage.id)
 
   return (
     <Card withBorder shadow="none" padding={0} radius="md">
@@ -100,7 +114,7 @@ function StageAccordion({
             )}
           </Box>
           <Text size="xs" fw={700} c="dimmed" style={{ flexShrink: 0 }}>
-            {stageClasses.length} {stageClasses.length === 1 ? 'CLASS' : 'CLASSES'}
+            {rows.length} {rows.length === 1 ? 'CLASS' : 'CLASSES'}
             {' · '}
             {stageLessonCount} {stageLessonCount === 1 ? 'LESSON' : 'LESSONS'}
           </Text>
@@ -143,32 +157,26 @@ function StageAccordion({
               </Card>
             </Guard>
 
-            {stageClasses.length === 0 && (
+            {!linked ? (
+              <Text size="sm" c="dimmed">
+                Link a curriculum to schedule classes
+              </Text>
+            ) : rows.length === 0 ? (
               <Text size="sm" c="dimmed">
                 No classes in this stage yet.
               </Text>
+            ) : (
+              rows.map((row) => (
+                <StageClassRow
+                  key={row.curriculumClassId}
+                  row={row}
+                  levelId={levelId}
+                  swimmingClass={instances.get(row.curriculumClassId)}
+                  term={schedule.term}
+                  canSchedule={canSchedule}
+                />
+              ))
             )}
-
-            {stageClasses.map((swimmingClass) => (
-              <Stack key={swimmingClass.id} gap="sm">
-                <Card withBorder shadow="none" padding="md" radius="md" style={{ minHeight: 92 }}>
-                  <Group
-                    justify="space-between"
-                    gap="sm"
-                    wrap="nowrap"
-                    align="flex-start"
-                    style={{ position: 'relative' }}
-                  >
-                    <Box style={{ minWidth: 0, width: '100%' }}>
-                      <ClassDetails
-                        swimmingClass={swimmingClass}
-                        displayName={stripStageSuffix(swimmingClass.name, stage.name)}
-                      />
-                    </Box>
-                  </Group>
-                </Card>
-              </Stack>
-            ))}
           </Stack>
         </Box>
       )}
@@ -189,23 +197,26 @@ function StageAccordion({
 function LevelCard({
   level,
   classes,
+  stageRows,
+  schedule,
   instructorOptions,
   pendingInstructorOptions,
 }: {
   level: Data.Level
   classes: SwimmingClass[]
+  stageRows: Record<number, LevelClassRow[]>
+  schedule: ScheduleContext
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
 }) {
   // Exclusive within the level: opening a stage closes its siblings.
   const [openStageId, setOpenStageId] = useState<number | null>(null)
-  const activeClasses = classes.filter((swimmingClass) => !swimmingClass.isCancelled)
   const levelLessonCount = classes[0]?.levelLessonCount ?? 0
-  const classesByStage = new Map<number, SwimmingClass[]>()
-  for (const swimmingClass of activeClasses) {
-    const list = classesByStage.get(swimmingClass.levelStageId) ?? []
-    list.push(swimmingClass)
-    classesByStage.set(swimmingClass.levelStageId, list)
+  const instances = new Map<number, SwimmingClass>()
+  for (const swimmingClass of classes) {
+    if (!swimmingClass.isCancelled) {
+      instances.set(swimmingClass.curriculumClassId, swimmingClass)
+    }
   }
 
   return (
@@ -290,7 +301,11 @@ function LevelCard({
             <StageAccordion
               key={stage.id}
               stage={stage}
-              stageClasses={classesByStage.get(stage.id) ?? []}
+              levelId={level.id}
+              linked={level.curriculum !== null && level.curriculum !== undefined}
+              rows={stageRows[stage.id] ?? []}
+              instances={instances}
+              schedule={schedule}
               instructorOptions={instructorOptions}
               pendingInstructorOptions={pendingInstructorOptions}
               open={openStageId === stage.id}
@@ -306,6 +321,8 @@ function LevelCard({
 function ProgramRows({
   program,
   classes,
+  levelClasses,
+  schedule,
   instructorOptions,
   pendingInstructorOptions,
   expanded,
@@ -313,6 +330,8 @@ function ProgramRows({
 }: {
   program: Data.Program
   classes: SwimmingClass[]
+  levelClasses: LevelClasses
+  schedule: ScheduleContext
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
   expanded: boolean
@@ -491,6 +510,8 @@ function ProgramRows({
               <LevelCard
                 level={level}
                 classes={classes.filter((swimmingClass) => swimmingClass.levelId === level.id)}
+                stageRows={levelClasses[level.id] ?? {}}
+                schedule={schedule}
                 instructorOptions={instructorOptions}
                 pendingInstructorOptions={pendingInstructorOptions}
               />
@@ -505,14 +526,21 @@ function ProgramRows({
 export default function ProgramTable({
   programs,
   classes,
+  levelClasses,
+  term,
+  leadStageIds,
   instructorOptions,
   pendingInstructorOptions,
 }: {
   programs: Data.Program[]
   classes: SwimmingClass[]
+  levelClasses: LevelClasses
+  term: Term | null
+  leadStageIds: number[] | null
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
 }) {
+  const schedule: ScheduleContext = { term, leadStageIds }
   // Exclusive accordion: at most one program panel open, first one initially.
   const [openProgramId, setOpenProgramId] = useState<number | null>(programs[0]?.id ?? null)
 
@@ -531,6 +559,8 @@ export default function ProgramTable({
           key={program.id}
           program={program}
           classes={classes.filter((swimmingClass) => swimmingClass.level?.programId === program.id)}
+          levelClasses={levelClasses}
+          schedule={schedule}
           instructorOptions={instructorOptions}
           pendingInstructorOptions={pendingInstructorOptions}
           expanded={openProgramId === program.id}

@@ -4,32 +4,25 @@ import { Form, Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import {
   ActionIcon,
-  Badge,
   Box,
   Button,
   Card,
   Checkbox,
   Container,
   Group,
-  LoadingOverlay,
   NativeSelect,
-  Radio,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
   Tooltip,
-  UnstyledButton,
 } from '@mantine/core'
 import {
   IconAdjustments,
   IconCalendar,
-  IconClock,
   IconCopy,
   IconList,
-  IconLock,
   IconPencil,
   IconX,
 } from '@tabler/icons-react'
@@ -42,7 +35,6 @@ import { Guard } from '~/utils/permissions'
 type PageProps = InertiaProps<{
   classes: Data.SwimmingClass[]
   selectedClassId: number | null
-  showGenerator: boolean
   // Stages this user may generate for; null = no per-stage restriction (managers).
   leadStageIds: number[] | null
 }>
@@ -58,28 +50,8 @@ type LessonFilters = {
   activityStatus: ActivityFilter
 }
 
-const WEEKDAYS = [
-  { value: 1, label: 'Mon' },
-  { value: 2, label: 'Tue' },
-  { value: 3, label: 'Wed' },
-  { value: 4, label: 'Thu' },
-  { value: 5, label: 'Fri' },
-  { value: 6, label: 'Sat' },
-  { value: 7, label: 'Sun' },
-]
-
 function todayIso() {
   return new Date().toISOString().slice(0, 10)
-}
-
-function addDays(date: Date, days: number) {
-  const copy = new Date(date)
-  copy.setUTCDate(copy.getUTCDate() + days)
-  return copy
-}
-
-function isoDate(date: Date) {
-  return date.toISOString().slice(0, 10)
 }
 
 function parseIsoDate(value: string) {
@@ -88,50 +60,6 @@ function parseIsoDate(value: string) {
     return null
   }
   return new Date(Date.UTC(year, month - 1, day))
-}
-
-function countLessons(startDate: string, endDate: string, weekdays: number[]) {
-  const start = parseIsoDate(startDate)
-  const end = parseIsoDate(endDate)
-  if (!start || !end || end < start || weekdays.length === 0) {
-    return 0
-  }
-
-  const allowed = new Set(weekdays)
-  let cursor = start
-  let count = 0
-  while (cursor <= end) {
-    const day = cursor.getUTCDay() === 0 ? 7 : cursor.getUTCDay()
-    if (allowed.has(day)) {
-      count += 1
-    }
-    cursor = addDays(cursor, 1)
-  }
-  return count
-}
-
-/** The date of the Nth lesson on the selected weekdays, starting from startDate. */
-function endDateForCount(startDate: string, weekdays: number[], count: number) {
-  const start = parseIsoDate(startDate)
-  if (!start || weekdays.length === 0 || count <= 0) {
-    return ''
-  }
-
-  const allowed = new Set(weekdays)
-  let cursor = start
-  let found = 0
-  // Cap the search so a bad input can't loop forever (~10 years of days).
-  for (let i = 0; i < 3700; i += 1) {
-    const day = cursor.getUTCDay() === 0 ? 7 : cursor.getUTCDay()
-    if (allowed.has(day)) {
-      found += 1
-      if (found === count) {
-        return isoDate(cursor)
-      }
-    }
-    cursor = addDays(cursor, 1)
-  }
-  return isoDate(cursor)
 }
 
 function endTime(startTime: string, durationMinutes: number | null) {
@@ -156,14 +84,6 @@ function formatClock(value: string | null | undefined) {
   const period = hours >= 12 ? 'pm' : 'am'
   const displayHours = hours % 12 || 12
   return `${displayHours}:${String(minutes).padStart(2, '0')} ${period}`
-}
-
-function lessonSummary(swimmingClass: Data.SwimmingClass) {
-  const count = swimmingClass.lessons.length
-  const label = count === 1 ? 'lesson' : 'lessons'
-  return swimmingClass.maxLessons
-    ? `${count} / ${swimmingClass.maxLessons} ${label}`
-    : `${count} ${label}`
 }
 
 function classLabel(swimmingClass: Data.SwimmingClass) {
@@ -256,12 +176,7 @@ function stageOptionsFor(classes: Data.SwimmingClass[], levelId: string) {
     .toSorted((a, b) => a.label.localeCompare(b.label))
 }
 
-export default function LessonsIndex({
-  classes,
-  selectedClassId,
-  showGenerator: initialShowGenerator,
-  leadStageIds,
-}: PageProps) {
+export default function LessonsIndex({ classes, selectedClassId, leadStageIds }: PageProps) {
   const { props } = usePage()
   const userPermissions = (props.userPermissions as string[] | undefined) ?? []
   const canGenerateLessons = userPermissions.includes('lesson.generate')
@@ -287,9 +202,6 @@ export default function LessonsIndex({
     endDate: '',
     activityStatus: 'all',
   })
-  const [startDate, setStartDate] = useState(todayIso())
-  const [startTime, setStartTime] = useState('17:00')
-  const [weekdays, setWeekdays] = useState<number[]>([4])
   const [copySourceLessonId, setCopySourceLessonId] = useState<number | null>(null)
   const [copyTargetLessonIds, setCopyTargetLessonIds] = useState<number[]>([])
   const [editingLessonId, setEditingLessonId] = useState<number | null>(null)
@@ -322,17 +234,6 @@ export default function LessonsIndex({
           : []
       )
     : []
-  const generationClass =
-    lockedClass ??
-    classes.find((swimmingClass) => String(swimmingClass.id) === classId) ??
-    selectedClass
-  // Only the lead instructor of a stage may generate its lessons. Managers have
-  // leadStageIds === null (no restriction).
-  const canGenerateForClass =
-    canGenerateLessons &&
-    (leadStageIds === null ||
-      (generationClass ? leadStageIds.includes(generationClass.levelStageId) : false))
-  const [showGenerator, setShowGenerator] = useState(() => initialShowGenerator)
 
   useEffect(() => {
     if (lockedClass) {
@@ -369,10 +270,6 @@ export default function LessonsIndex({
     }
   }, [classId, lockedClass, visibleClasses])
 
-  useEffect(() => {
-    setShowGenerator(initialShowGenerator)
-  }, [initialShowGenerator])
-
   const filteredLessons = useMemo(() => {
     if (!selectedClass) {
       return []
@@ -404,7 +301,6 @@ export default function LessonsIndex({
       endDate: filterEndDate,
       activityStatus: filterActivityStatus,
     })
-    setShowGenerator(false)
   }
 
   const clearFilters = () => {
@@ -442,36 +338,9 @@ export default function LessonsIndex({
     )
   }
 
-  const classLessonCount = generationClass?.lessons.length ?? 0
-  const classMaxLessons = generationClass?.maxLessons ?? null
-  const classLessonsRemaining =
-    typeof classMaxLessons === 'number'
-      ? Math.max(classMaxLessons - classLessonCount, 0)
-      : null
-  // We generate exactly the remaining lessons; the end date is derived so the
-  // last selected weekday lands on lesson number `classLessonsRemaining`.
-  const targetCount = classLessonsRemaining ?? 0
-  const endDate = useMemo(
-    () => endDateForCount(startDate, weekdays, targetCount),
-    [startDate, weekdays, targetCount]
-  )
-  const lessonCount = useMemo(
-    () => countLessons(startDate, endDate, weekdays),
-    [startDate, endDate, weekdays]
-  )
-  const exceedsClassAllowance =
-    classLessonsRemaining !== null && lessonCount > classLessonsRemaining
-  const endsAt = endTime(startTime, generationClass?.durationMinutes ?? null)
-  const scheduledStart = selectedClass?.startTime?.raw ?? startTime
+  const scheduledStart = selectedClass?.startTime?.raw ?? '17:00'
   const editingLesson =
     selectedClass?.lessons.find((lesson) => lesson.id === editingLessonId) ?? null
-
-  const toggleWeekday = (weekday: number) =>
-    setWeekdays((current) =>
-      current.includes(weekday)
-        ? current.filter((candidate) => candidate !== weekday)
-        : [...current, weekday].toSorted()
-    )
 
   return (
     <Container size="lg" py="xl">
@@ -488,250 +357,20 @@ export default function LessonsIndex({
           </div>
         </Group>
 
-        {classes.length === 0 ? (
+        {classes.length === 0 && (
           <Card withBorder shadow="none" radius="md">
             <Text fw={700}>
               {canGenerateLessons ? 'No classes available' : 'No lessons assigned to you yet'}
             </Text>
             <Text c="dimmed" size="sm">
               {canGenerateLessons
-                ? 'Create a class before generating lessons.'
+                ? 'Schedule lessons from a stage on the Programs page.'
                 : 'Lessons assigned to you will appear here.'}
             </Text>
           </Card>
-        ) : showGenerator ? (
-          <Guard for="lesson.generate">
-            <Form route="lessons.store">
-              {({ processing }) => (
-                <Card withBorder shadow="sm" padding={0} radius="md" pos="relative">
-                  <LoadingOverlay
-                    visible={processing}
-                    zIndex={10}
-                    overlayProps={{ radius: 'md', blur: 2 }}
-                    loaderProps={{ children: 'Generating lessons...' }}
-                  />
-                  <input type="hidden" name="classId" value={generationClass?.id ?? ''} />
-                  <input type="hidden" name="startDate" value={startDate} />
-                  <input type="hidden" name="endDate" value={endDate} />
-                  <input type="hidden" name="startTime" value={startTime} />
-                  {weekdays.map((weekday, index) => (
-                    <input
-                      key={weekday}
-                      type="hidden"
-                      name={`weekdays[${index}]`}
-                      value={weekday}
-                    />
-                  ))}
+        )}
 
-                  <Stack gap={0}>
-                    <Box p="lg">
-                      <Text fw={800} mb="sm">
-                        Class
-                      </Text>
-                      {lockedClass ? (
-                        <Card withBorder radius="md" padding="md">
-                          <Group gap="sm" wrap="nowrap">
-                            <ThemeIcon variant="light" radius="xl">
-                              <IconLock size={16} />
-                            </ThemeIcon>
-                            <Box style={{ minWidth: 0, flex: 1 }}>
-                              <Text fw={800}>{lockedClass.name}</Text>
-                              <Text size="sm" c="dimmed">
-                                {classLabel(lockedClass)} · {lockedClass.skills.length}{' '}
-                                {lockedClass.skills.length === 1 ? 'skill' : 'skills'} ·{' '}
-                                {lockedClass.durationMinutes} min
-                              </Text>
-                            </Box>
-                            <Text size="sm" c="dimmed" style={{ flexShrink: 0 }}>
-                              {lessonSummary(lockedClass)}
-                            </Text>
-                          </Group>
-                        </Card>
-                      ) : (
-                        <Radio.Group value={classId} onChange={setClassId} name="visibleClassId">
-                          <Stack gap="xs">
-                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                              <NativeSelect
-                                label="Filter by level"
-                                value={levelFilter}
-                                onChange={(event) => {
-                                  const nextLevelId = event.currentTarget.value
-                                  setLevelFilter(nextLevelId)
-                                  setStageFilter(
-                                    stageOptionsFor(classes, nextLevelId)[0]?.value ?? ''
-                                  )
-                                }}
-                                data={levelOptions}
-                              />
-                              <NativeSelect
-                                label="Filter by stage"
-                                value={stageFilter}
-                                onChange={(event) => setStageFilter(event.currentTarget.value)}
-                                data={stageOptions}
-                              />
-                            </SimpleGrid>
-
-                            {visibleClasses.length === 0 ? (
-                              <Text size="sm" c="dimmed">
-                                No classes match the selected filters.
-                              </Text>
-                            ) : (
-                              visibleClasses.map((swimmingClass) => (
-                                <UnstyledButton
-                                  key={swimmingClass.id}
-                                  type="button"
-                                  onClick={() => setClassId(String(swimmingClass.id))}
-                                >
-                                  <Card
-                                    withBorder
-                                    radius="md"
-                                    padding="md"
-                                    style={{
-                                      borderColor:
-                                        String(swimmingClass.id) === classId
-                                          ? 'var(--mantine-color-blue-5)'
-                                          : undefined,
-                                    }}
-                                  >
-                                    <Group gap="sm" wrap="nowrap">
-                                      <Radio
-                                        value={String(swimmingClass.id)}
-                                        aria-label={swimmingClass.name}
-                                      />
-                                      <Badge variant="dot" color="aqua">
-                                        {swimmingClass.stage?.name ?? 'Class'}
-                                      </Badge>
-                                      <Box style={{ minWidth: 0, flex: 1 }}>
-                                        <Text fw={800}>{swimmingClass.name}</Text>
-                                      </Box>
-                                      <Text size="sm" c="dimmed" style={{ flexShrink: 0 }}>
-                                        {swimmingClass.skills.length}{' '}
-                                        {swimmingClass.skills.length === 1 ? 'skill' : 'skills'} ·{' '}
-                                        {swimmingClass.durationMinutes} min
-                                      </Text>
-                                    </Group>
-                                  </Card>
-                                </UnstyledButton>
-                              ))
-                            )}
-                          </Stack>
-                        </Radio.Group>
-                      )}
-                    </Box>
-
-                    <Box p="lg" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
-                      <Text fw={800}>Date range</Text>
-                      <Text c="dimmed" size="sm" mb="md">
-                        Pick a start date — lessons repeat on the selected weekday until all{' '}
-                        {targetCount} {targetCount === 1 ? 'lesson is' : 'lessons are'} scheduled.
-                      </Text>
-                      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-                        <TextInput
-                          type="date"
-                          label="Start date"
-                          value={startDate}
-                          onChange={(event) => setStartDate(event.currentTarget.value)}
-                          leftSection={<IconCalendar size={16} />}
-                        />
-                        <Box>
-                          <TextInput
-                            type="date"
-                            label="End date"
-                            value={endDate}
-                            readOnly
-                            disabled
-                            leftSection={<IconCalendar size={16} />}
-                          />
-                          <Text size="sm" c="dimmed" mt={6}>
-                            Auto-set from start date
-                          </Text>
-                        </Box>
-                        <Box>
-                          <TextInput
-                            type="time"
-                            label="Start time"
-                            value={startTime}
-                            onChange={(event) => setStartTime(event.currentTarget.value)}
-                            leftSection={<IconClock size={16} />}
-                          />
-                          {endsAt && (
-                            <Text size="sm" c="dimmed" mt={6}>
-                              Ends {formatClock(endsAt)}
-                            </Text>
-                          )}
-                        </Box>
-                      </SimpleGrid>
-
-                      <Text fw={700} size="sm" mt="lg" mb="xs">
-                        Repeats on
-                      </Text>
-                      <SimpleGrid cols={{ base: 2, sm: 7 }} spacing="xs">
-                        {WEEKDAYS.map((weekday) => {
-                          const selected = weekdays.includes(weekday.value)
-                          return (
-                            <Button
-                              key={weekday.value}
-                              type="button"
-                              variant={selected ? 'filled' : 'default'}
-                              onClick={() => toggleWeekday(weekday.value)}
-                            >
-                              {weekday.label}
-                            </Button>
-                          )
-                        })}
-                      </SimpleGrid>
-                    </Box>
-
-                    <Group
-                      justify="space-between"
-                      p="lg"
-                      style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}
-                    >
-                      <Box>
-                        <Text fw={800}>
-                          {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'} will be created
-                        </Text>
-                        {generationClass && (
-                          <Text size="sm" c="dimmed">
-                            {generationClass.name} · {weekdays.length}{' '}
-                            {weekdays.length === 1 ? 'weekday' : 'weekdays'} ·{' '}
-                            {generationClass.durationMinutes} min each
-                          </Text>
-                        )}
-                        {classLessonsRemaining !== null && (
-                          <Text size="sm" c={exceedsClassAllowance ? 'red' : 'dimmed'} mt={4}>
-                            Class total: {classLessonCount} of {classMaxLessons} lessons ·{' '}
-                            {classLessonsRemaining} remaining
-                            {exceedsClassAllowance && ' — reduce the date range or weekdays'}
-                          </Text>
-                        )}
-                        {generationClass && !canGenerateForClass && (
-                          <Text size="sm" c="red" mt={4}>
-                            Only the lead instructor for this stage can generate its lessons.
-                          </Text>
-                        )}
-                      </Box>
-                      <Button
-                        type="submit"
-                        loading={processing}
-                        disabled={
-                          !generationClass ||
-                          lessonCount === 0 ||
-                          exceedsClassAllowance ||
-                          !canGenerateForClass
-                        }
-                      >
-                        Generate lessons
-                      </Button>
-                    </Group>
-                  </Stack>
-                </Card>
-              )}
-            </Form>
-          </Guard>
-        ) : null}
-
-        {classes.length > 0 && !showGenerator && (
+        {classes.length > 0 && (
           <Card withBorder shadow="none" radius="md" padding="md">
             <Stack gap="md">
               <Group justify="space-between" align="flex-end">
@@ -908,7 +547,10 @@ export default function LessonsIndex({
                           </Button>
                           {isPastOrToday && (
                             <Guard for="lesson.activities.manage">
-                              <Button variant="light" onClick={() => setAttendanceLessonId(lesson.id)}>
+                              <Button
+                                variant="light"
+                                onClick={() => setAttendanceLessonId(lesson.id)}
+                              >
                                 Take attendance
                               </Button>
                             </Guard>
@@ -946,21 +588,21 @@ export default function LessonsIndex({
                             )}
                             {!isPastOrToday && canManageSelectedClass && (
                               <Guard for="class.manage">
-                              <Form route="class_lessons.destroy" routeParams={{ id: lesson.id }}>
-                                {({ processing }) => (
-                                  <Tooltip label="Remove lesson">
-                                    <ActionIcon
-                                      type="submit"
-                                      variant="subtle"
-                                      color="gray"
-                                      loading={processing}
-                                      aria-label={`Remove lesson ${lesson.date.formatted}`}
-                                    >
-                                      <IconX size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                )}
-                              </Form>
+                                <Form route="class_lessons.destroy" routeParams={{ id: lesson.id }}>
+                                  {({ processing }) => (
+                                    <Tooltip label="Remove lesson">
+                                      <ActionIcon
+                                        type="submit"
+                                        variant="subtle"
+                                        color="gray"
+                                        loading={processing}
+                                        aria-label={`Remove lesson ${lesson.date.formatted}`}
+                                      >
+                                        <IconX size={16} />
+                                      </ActionIcon>
+                                    </Tooltip>
+                                  )}
+                                </Form>
                               </Guard>
                             )}
                           </Group>
@@ -1100,7 +742,7 @@ export default function LessonsIndex({
           </Stack>
         )}
 
-        {selectedClass && filteredLessons.length === 0 && !showGenerator && (
+        {selectedClass && filteredLessons.length === 0 && (
           <Card withBorder shadow="none" radius="md">
             <Text fw={700}>
               {selectedClass.lessons.length === 0
@@ -1109,7 +751,7 @@ export default function LessonsIndex({
             </Text>
             <Text c="dimmed" size="sm">
               {selectedClass.lessons.length === 0
-                ? 'Generate lessons from the class page to build this schedule.'
+                ? 'Schedule lessons from its stage on the Programs page.'
                 : 'Adjust the date range or activity status, then apply the filters again.'}
             </Text>
           </Card>

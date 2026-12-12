@@ -2,6 +2,8 @@ import Curriculum from '#models/curriculum'
 import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
+import type Level from '#models/level'
+import LevelStage from '#models/level_stage'
 import { byName } from '#services/natural_sort'
 
 export type CurriculumTreeNode = {
@@ -25,6 +27,14 @@ export type CurriculumOutline = {
     name: string
     placements: { id: number; code: string; classId: number; name: string }[]
   }[]
+}
+
+/** One curriculum class as a Level stage row lists it. */
+export type LevelClassRow = {
+  curriculumClassId: number
+  name: string
+  durationMinutes: number
+  position: number
 }
 
 export type ClassUsage = {
@@ -184,6 +194,45 @@ export default class CurriculumOutlineService {
         skillCount: Number(placement.curriculumClass.$extras.skills_count ?? 0),
       })),
     }))
+  }
+
+  /**
+   * A Level's curriculum classes in curriculum order, keyed by the Level stage at the same
+   * position as the curriculum stage that holds them. Empty when the Level has no curriculum.
+   */
+  async levelClasses(level: Level): Promise<Map<number, LevelClassRow[]>> {
+    const byStage = new Map<number, LevelClassRow[]>()
+    if (level.curriculumId === null) {
+      return byStage
+    }
+
+    const levelStages = await LevelStage.query().where('levelId', level.id)
+    const stageIdByPosition = new Map(levelStages.map((stage) => [stage.position, stage.id]))
+
+    const stages = await CurriculumStage.query()
+      .where('curriculumId', level.curriculumId)
+      .if(level.stageCount !== null, (query) => query.where('position', '<=', level.stageCount!))
+      .orderBy('position')
+      .preload('placements', (placements) =>
+        placements.preload('curriculumClass').orderBy('position')
+      )
+
+    for (const stage of stages) {
+      const levelStageId = stageIdByPosition.get(stage.position)
+      if (levelStageId === undefined) {
+        continue
+      }
+      byStage.set(
+        levelStageId,
+        stage.placements.map((placement) => ({
+          curriculumClassId: placement.curriculumClassId,
+          name: placement.curriculumClass.name,
+          durationMinutes: placement.curriculumClass.durationMinutes,
+          position: placement.position,
+        }))
+      )
+    }
+    return byStage
   }
 
   /** The side tree shown beside every curriculum page. */

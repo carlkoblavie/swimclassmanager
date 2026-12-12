@@ -7,13 +7,10 @@ import Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import LevelStageSkill from '#models/level_stage_skill'
 import SwimmingClass from '#models/swimming_class'
-import CurriculumClass from '#models/curriculum_class'
 import ClassSkill from '#models/class_skill'
-import SkillBankSkill from '#models/skill_bank_skill'
-import { seedRoles, joinSchool, seedSwimYear } from '#tests/helpers'
+import { seedRoles, joinSchool, seedSwimYear, seedLinkedLevel, seedBankSkill } from '#tests/helpers'
 import { RoleName } from '#values/role'
 import SchoolLevelSetting from '#models/school_level_setting'
-import { SkillBankFamilyKey } from '#values/skill_bank_family'
 
 test.group('Programs index', (group) => {
   group.each.setup(async () => {
@@ -149,7 +146,7 @@ test.group('Programs index', (group) => {
 
     const page = await visit(route('programs.index'))
     await page.getByRole('button', { name: /Water Discovery/ }).click()
-    await page.assertVisible('text=No classes in this stage yet.')
+    await page.assertVisible('text=Link a curriculum to schedule classes')
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
   })
 
@@ -181,57 +178,23 @@ test.group('Programs index', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const program = await ProgramFactory.merge({
-      name: 'Learn to Swim',
-      organisationId: school.organisationId,
-    }).create()
-    const level = await Level.create({
-      code: 'P90L907',
-      programId: program.id,
-      name: 'Beginners',
-      ageGroup: '4-7',
-      description: 'Intro level.',
-      defaultFee: 5000,
-      classesCount: 10,
-      capacity: 8,
-    })
-    const stage = await LevelStage.create({
-      code: 'L90ST907',
-      levelId: level.id,
-      name: 'Water Discovery',
-      position: 1,
-      classesCount: 10,
-      description: 'Intro stage.',
+    const { term } = await seedSwimYear(school)
+    const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school, {
+      classNamesByStage: [['Evening squad'], []],
     })
     const skill = await LevelStageSkill.create({
-      levelStageId: stage.id,
+      levelStageId: levelStages[0].id,
       name: 'Front float',
       passCriteria: 'Independent float and recovery',
       description: null,
     })
-    const bankSkill = await SkillBankSkill.create({
-      organisationId: school.organisationId,
-      sourceType: 'legacy',
-      sourceKey: `level_stage_skill:${skill.id}`,
-      sourceVersion: null,
-      family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
-      name: skill.name,
-      description: skill.description,
-      passCriteria: skill.passCriteria,
-      position: 1,
-      isActive: true,
-      createdByUserId: null,
-    })
-    const eveningSquad = await CurriculumClass.create({
-      organisationId: school.organisationId,
-      name: 'Evening squad',
-      durationMinutes: 45,
-    })
+    const bankSkill = await seedBankSkill(school.organisationId, skill)
     const swimmingClass = await SwimmingClass.create({
       schoolId: school.id,
       levelId: level.id,
-      levelStageId: stage.id,
-      curriculumClassId: eveningSquad.id,
+      levelStageId: levelStages[0].id,
+      termId: term.id,
+      curriculumClassId: curriculumClasses[0][0].id,
       code: 'ST90CL01',
       name: 'Evening squad',
       durationMinutes: 45,
@@ -245,7 +208,7 @@ test.group('Programs index', (group) => {
     await browserContext.loginAs(manager)
 
     const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Water Discovery/ }).click()
+    await page.getByRole('button', { name: /Starter/ }).click()
 
     await page.assertVisible('text=Evening squad')
     await page.assertNotExists('text=ST90CL01')
@@ -265,72 +228,24 @@ test.group('Programs index', (group) => {
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     const { term } = await seedSwimYear(school)
-    const program = await ProgramFactory.merge({
-      name: 'Learn to Swim',
-      organisationId: school.organisationId,
-    }).create()
-    const sourceLevel = await Level.create({
-      code: 'P90L908',
-      programId: program.id,
-      name: 'Beginners',
-      ageGroup: '4-7',
-      description: 'Intro level.',
-      defaultFee: 5000,
-      classesCount: 10,
-      capacity: 8,
+    const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school, {
+      classNamesByStage: [['Evening squad'], []],
     })
-    const sourceStage = await LevelStage.create({
-      code: 'L90ST908',
-      levelId: sourceLevel.id,
-      name: 'Water Discovery',
-      position: 1,
-      classesCount: 10,
-      description: 'Intro stage.',
-    })
-    const skill = await LevelStageSkill.create({
-      levelStageId: sourceStage.id,
-      name: 'Front float',
-      passCriteria: 'Independent float and recovery',
-      description: null,
-    })
-    const bankSkill = await SkillBankSkill.create({
-      organisationId: school.organisationId,
-      sourceType: 'legacy',
-      sourceKey: `level_stage_skill:${skill.id}`,
-      sourceVersion: null,
-      family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
-      name: skill.name,
-      description: skill.description,
-      passCriteria: skill.passCriteria,
-      position: 1,
-      isActive: true,
-      createdByUserId: null,
-    })
-    const eveningSquad = await CurriculumClass.create({
-      organisationId: school.organisationId,
-      name: 'Evening squad',
-      durationMinutes: 45,
-    })
-    const swimmingClass = await SwimmingClass.create({
+    await SwimmingClass.create({
       schoolId: school.id,
-      levelId: sourceLevel.id,
-      levelStageId: sourceStage.id,
+      levelId: level.id,
+      levelStageId: levelStages[0].id,
       termId: term.id,
-      curriculumClassId: eveningSquad.id,
+      curriculumClassId: curriculumClasses[0][0].id,
       code: 'ST90CL02',
       name: 'Evening squad',
       durationMinutes: 45,
       location: null,
     })
-    await ClassSkill.create({
-      swimmingClassId: swimmingClass.id,
-      skillBankSkillId: bankSkill.id,
-      levelStageSkillId: skill.id,
-    })
     await browserContext.loginAs(manager)
 
     const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Water Discovery/ }).click()
+    await page.getByRole('button', { name: /Starter/ }).click()
     await page.assertVisible('text=Evening squad')
     await page.assertNotExists(page.getByRole('button', { name: 'Duplicate Evening squad' }))
   })

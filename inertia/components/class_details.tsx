@@ -16,7 +16,6 @@ import { IconArrowRight, IconChevronDown } from '@tabler/icons-react'
 import { Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
-import { Guard } from '~/utils/permissions'
 
 function MetaCell({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
@@ -106,10 +105,13 @@ export default function ClassDetails({
   swimmingClass,
   rightAction,
   displayName,
+  href,
 }: {
   swimmingClass: Data.SwimmingClass
   rightAction?: ReactNode
   displayName?: string
+  // When set, the class name links here (the class page).
+  href?: string
 }) {
   const [open, setOpen] = useState(false)
   const prerequisite = swimmingClass.prerequisiteStage
@@ -124,9 +126,15 @@ export default function ClassDetails({
     <Box mt="sm">
       <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap">
         <Group gap="xs" wrap="wrap">
-          <Text fw={800} fz="lg">
-            {displayName ?? swimmingClass.name}
-          </Text>
+          {href ? (
+            <Anchor component={Link} href={href} fw={800} fz="lg" c="inherit">
+              {displayName ?? swimmingClass.name}
+            </Anchor>
+          ) : (
+            <Text fw={800} fz="lg">
+              {displayName ?? swimmingClass.name}
+            </Text>
+          )}
           {swimmingClass.isCancelled && (
             <Badge variant="light" color="red" size="sm">
               Cancelled
@@ -328,7 +336,7 @@ export default function ClassDetails({
               </Box>
             </Group>
             <Group justify="flex-end" mt="md">
-              {swimmingClass.lessons.length > 0 ? (
+              {swimmingClass.lessons.length > 0 && (
                 <Anchor
                   component={Link}
                   href={urlFor('lessons.index', [], { qs: { classId: swimmingClass.id } })}
@@ -336,19 +344,6 @@ export default function ClassDetails({
                 >
                   View lessons <IconArrowRight size={15} style={{ verticalAlign: 'middle' }} />
                 </Anchor>
-              ) : (
-                <Guard for="lesson.generate">
-                  <Anchor
-                    component={Link}
-                    href={urlFor('lessons.index', [], {
-                      qs: { classId: swimmingClass.id, generate: '1' },
-                    })}
-                    fw={700}
-                  >
-                    Generate lessons{' '}
-                    <IconArrowRight size={15} style={{ verticalAlign: 'middle' }} />
-                  </Anchor>
-                </Guard>
               )}
             </Group>
           </Box>
