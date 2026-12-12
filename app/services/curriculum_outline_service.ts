@@ -2,6 +2,7 @@ import Curriculum from '#models/curriculum'
 import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
+import SwimmingClass from '#models/swimming_class'
 import type Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import { byName } from '#services/natural_sort'
@@ -135,10 +136,40 @@ export default class CurriculumOutlineService {
   }
 
   /**
+   * Why a class can't leave a curriculum (or be deleted) while scheduled classes run it, or null.
+   * Names each Level and school, distinct; a cancelled instance still counts. With no curriculum,
+   * any Level counts.
+   */
+  async scheduledUseRefusal(
+    curriculumId: number | null,
+    curriculumClassId: number
+  ): Promise<string | null> {
+    const instances = await SwimmingClass.query()
+      .where('curriculumClassId', curriculumClassId)
+      .if(curriculumId !== null, (query) =>
+        query.whereHas('level', (levels) => levels.where('curriculumId', curriculumId!))
+      )
+      .preload('level')
+      .preload('school')
+    if (instances.length === 0) {
+      return null
+    }
+    const uses = [
+      ...new Set(instances.map((item) => `${item.level.name} at ${item.school.name}`)),
+    ].sort(byName)
+    return `Scheduled in ${uses.join(', ')} \u2014 it can't be removed from this stage.`
+  }
+
+  /**
    * Why a library class can't be deleted, or null when it can: it must be unplaced and nobody's
    * prerequisite.
    */
   async deletionBlock(classId: number): Promise<string | null> {
+    const scheduled = await this.scheduledUseRefusal(null, classId)
+    if (scheduled) {
+      return scheduled
+    }
+
     const placements = await CurriculumStageClass.query()
       .where('curriculumClassId', classId)
       .distinct('curriculum_id')

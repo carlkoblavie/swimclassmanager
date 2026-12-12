@@ -148,9 +148,24 @@ export default class CurriculumPlacementsController {
   }
 
   @inject()
-  async destroy({ auth, params, response, session }: HttpContext, positions: PositionService) {
+  async destroy(
+    { auth, params, response, session }: HttpContext,
+    positions: PositionService,
+    outline: CurriculumOutlineService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const placement = await ownedPlacement(params.id, organisationId)
+
+    const refusal = await outline.scheduledUseRefusal(
+      placement.curriculumId,
+      placement.curriculumClassId
+    )
+    if (refusal) {
+      session.flash('error', refusal)
+      return response
+        .redirect()
+        .toRoute('curriculum_stages.show', { id: placement.curriculumStageId })
+    }
 
     await db.transaction(async (trx) => {
       await trx.from(CurriculumStageClass.table).where('id', placement.id).delete()
