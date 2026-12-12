@@ -77,11 +77,12 @@ export const updateLessonActivitiesValidator = vine.create({
   activityIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
 })
 
+// Schedule a curriculum class's lessons in a Level for a term. The class
+// instance is found or created from (term, Level, curriculum class).
 export const generateClassLessonsValidator = vine.create({
-  classId: vine.number().withoutDecimals().positive().exists({
-    table: 'swimming_classes',
-    column: 'id',
-  }),
+  termId: vine.number().withoutDecimals().positive(),
+  levelId: vine.number().withoutDecimals().positive(),
+  curriculumClassId: vine.number().withoutDecimals().positive(),
   startDate: vine.date({ formats: ['YYYY-MM-DD'] }),
   endDate: vine.date({ formats: ['YYYY-MM-DD'] }).afterOrSameAs('startDate'),
   startTime: vine
@@ -93,6 +94,7 @@ export const generateClassLessonsValidator = vine.create({
     .minLength(1)
     .maxLength(7)
     .distinct(),
+  location: vine.string().trim().maxLength(255).nullable().optional(),
 })
 
 export const copyLessonActivitiesValidator = vine.create({
@@ -120,7 +122,7 @@ export type StoreClassLessonInput = Awaited<ReturnType<typeof storeClassLessonVa
 export type UpdateLessonActivitiesInput = Awaited<
   ReturnType<typeof updateLessonActivitiesValidator.validate>
 >
-export type GenerateClassLessonsInput = Awaited<
+export type ScheduleClassLessonsInput = Awaited<
   ReturnType<typeof generateClassLessonsValidator.validate>
 >
 export type UpdateLessonPlanInput = Awaited<ReturnType<typeof updateLessonPlanValidator.validate>>

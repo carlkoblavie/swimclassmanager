@@ -16,7 +16,7 @@ import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
 import {
   type StoreClassLessonInput,
-  type GenerateClassLessonsInput,
+  type ScheduleClassLessonsInput,
   type UpdateLessonActivitiesInput,
 } from '#validators/swimming_class'
 
@@ -148,9 +148,10 @@ export default class ClassSeriesAuthoringService {
    */
   async generateLessons(
     swimmingClass: SwimmingClass,
-    data: GenerateClassLessonsInput
+    data: Pick<ScheduleClassLessonsInput, 'startDate' | 'endDate' | 'startTime' | 'weekdays'>,
+    outerTrx?: TransactionClientContract
   ): Promise<ClassLesson[]> {
-    return db.transaction(async (trx) => {
+    const generate = async (trx: TransactionClientContract) => {
       const level = await Level.findOrFail(swimmingClass.levelId, { client: trx })
       const existingLessons = await ClassLesson.query({ client: trx })
         .where('swimmingClassId', swimmingClass.id)
@@ -209,7 +210,9 @@ export default class ClassSeriesAuthoringService {
       }
 
       return lessons
-    })
+    }
+
+    return outerTrx ? generate(outerTrx) : db.transaction(generate)
   }
 
   protected lessonDatesInWindow(

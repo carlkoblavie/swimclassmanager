@@ -142,7 +142,6 @@ test.group('Class series authoring service', (group) => {
     })
 
     const lessons = await new ClassSeriesAuthoringService().generateLessons(created, {
-      classId: created.id,
       startDate: DateTime.fromISO('2026-09-14'),
       endDate: DateTime.fromISO('2026-09-21'),
       startTime: '17:00',

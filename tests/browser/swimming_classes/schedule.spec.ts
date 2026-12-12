@@ -1,0 +1,307 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import { DateTime } from 'luxon'
+import type { Page } from 'playwright'
+import { UserFactory } from '#database/factories/user_factory'
+import { SchoolFactory } from '#database/factories/school_factory'
+import ClassLesson from '#models/class_lesson'
+import StageInstructor from '#models/stage_instructor'
+import SwimmingClass from '#models/swimming_class'
+import {
+  seedRoles,
+  joinSchool,
+  seedLinkedLevel,
+  seedSwimYear,
+  sendPageRequest,
+} from '#tests/helpers'
+import { ClassInstructorRole } from '#values/class_instructor_role'
+import { RoleName } from '#values/role'
+
+async function administrator() {
+  const user = await UserFactory.apply('completed').create()
+  const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+  await joinSchool(user, school, RoleName.ADMINISTRATOR)
+  const { term } = await seedSwimYear(school)
+  return { user, school, term }
+}
+
+// Next week, Monday to Sunday: always inside the seeded term.
+function nextWeek() {
+  const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
+  return { startDate: monday.toISODate()!, endDate: monday.plus({ days: 6 }).toISODate()! }
+}
+
+function schedule(page: Page, body: Record<string, unknown>) {
+  return sendPageRequest(page, 'POST', urlFor('lessons.store'), {
+    ...nextWeek(),
+    weekdays: [1, 3],
+    startTime: '17:00',
+    ...body,
+  })
+}
+
+test.group('Scheduling curriculum class lessons', (group) => {
+  group.each.setup(async () => {
+    const truncate = await testUtils.db().truncate()
+    await seedRoles()
+    return truncate
+  })
+
+  test('scheduling creates the class instance and its lessons', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { level, curriculumClasses, levelStages } = await seedLinkedLevel(school, {
+      classesCount: 30,
+    })
+    const curriculumClass = curriculumClasses[0][0]
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClass.id,
+      location: 'Main pool',
+    })
+
+    const classes = await SwimmingClass.all()
+    assert.lengthOf(classes, 1)
+    const [instance] = classes
+    assert.equal(instance.schoolId, school.id)
+    assert.equal(instance.curriculumClassId, curriculumClass.id)
+    assert.equal(instance.termId, term.id)
+    assert.equal(instance.levelId, level.id)
+    assert.equal(instance.levelStageId, levelStages[0].id)
+    assert.equal(instance.name, curriculumClass.name)
+    assert.equal(instance.durationMinutes, curriculumClass.durationMinutes)
+    assert.equal(instance.maxLessons, 30)
+    assert.equal(instance.location, 'Main pool')
+    assert.equal(instance.startTime, '17:00')
+    assert.lengthOf(await ClassLesson.query().where('swimmingClassId', instance.id), 2)
+  })
+
+  test('scheduling again reuses the instance and skips existing dates', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { level, curriculumClasses } = await seedLinkedLevel(school)
+    const body = {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+    }
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, body)
+    // Monday again plus Friday: only Friday is new.
+    await schedule(page, { ...body, weekdays: [1, 5] })
+
+    const classes = await SwimmingClass.all()
+    assert.lengthOf(classes, 1)
+    const lessons = await ClassLesson.query()
+      .where('swimmingClassId', classes[0].id)
+      .orderBy('date')
+    assert.deepEqual(
+      lessons.map((lesson) => lesson.date.weekday),
+      [1, 3, 5]
+    )
+  })
+
+  test('the same curriculum class in two Levels gets two instances', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const full = await seedLinkedLevel(school)
+    const half = await seedLinkedLevel(school)
+    const curriculumClass = full.curriculumClasses[0][0]
+    assert.equal(half.curriculumClasses[0][0].id, curriculumClass.id)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, {
+      termId: term.id,
+      levelId: full.level.id,
+      curriculumClassId: curriculumClass.id,
+    })
+    await schedule(page, {
+      termId: term.id,
+      levelId: half.level.id,
+      curriculumClassId: curriculumClass.id,
+      weekdays: [2],
+    })
+
+    const classes = await SwimmingClass.query().orderBy('id')
+    assert.deepEqual(
+      classes.map((swimmingClass) => [swimmingClass.levelId, swimmingClass.levelStageId]),
+      [
+        [full.level.id, full.levelStages[0].id],
+        [half.level.id, half.levelStages[0].id],
+      ]
+    )
+    assert.notEqual(classes[0].code, classes[1].code)
+    assert.lengthOf(await ClassLesson.query().where('swimmingClassId', classes[0].id), 2)
+    assert.lengthOf(await ClassLesson.query().where('swimmingClassId', classes[1].id), 1)
+  })
+
+  test('dates outside the term are refused and nothing is created', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { level, curriculumClasses } = await seedLinkedLevel(school)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    const after = term.endsOn.plus({ weeks: 1 })
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+      startDate: after.toISODate(),
+      endDate: after.plus({ days: 6 }).toISODate(),
+    })
+
+    assert.lengthOf(await SwimmingClass.all(), 0)
+    assert.lengthOf(await ClassLesson.all(), 0)
+
+    // The same request inside the term goes through.
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+    })
+    assert.lengthOf(await SwimmingClass.all(), 1)
+  })
+
+  test("a curriculum class outside the Level's covered stages is refused", async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    // The Level covers stage 1 only; the class sits in stage 2.
+    const { level, curriculumClasses } = await seedLinkedLevel(school, { stageCount: 1 })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[1][0].id,
+    })
+
+    assert.lengthOf(await SwimmingClass.all(), 0)
+    assert.lengthOf(await ClassLesson.all(), 0)
+
+    // A stage 1 class goes through.
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+    })
+    assert.lengthOf(await SwimmingClass.all(), 1)
+  })
+
+  test('an instructor who is not the stage lead cannot schedule', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { school, term } = await administrator()
+    const { level, curriculumClasses, levelStages } = await seedLinkedLevel(school)
+    const teacher = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    await StageInstructor.create({
+      schoolId: school.id,
+      levelStageId: levelStages[0].id,
+      membershipId: membership.id,
+      invitationId: null,
+      role: ClassInstructorRole.SUPPORTING,
+    })
+    await browserContext.loginAs(teacher)
+
+    const page = await visit(route('lessons.index'))
+    // Don't follow the redirect, so the flash survives for the next page.
+    const redirected = await page.evaluate(
+      async (request) => {
+        const { document } = globalThis as unknown as { document: { cookie: string } }
+        const xsrf = document.cookie
+          .split('; ')
+          .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+          ?.slice('XSRF-TOKEN='.length)
+        const response = await fetch(request.url, {
+          method: 'POST',
+          redirect: 'manual',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'text/html',
+            'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? ''),
+          },
+          body: JSON.stringify(request.body),
+        })
+        return response.type === 'opaqueredirect'
+      },
+      {
+        url: urlFor('lessons.store'),
+        body: {
+          ...nextWeek(),
+          weekdays: [1, 3],
+          startTime: '17:00',
+          termId: term.id,
+          levelId: level.id,
+          curriculumClassId: curriculumClasses[0][0].id,
+        },
+      }
+    )
+    assert.isTrue(redirected)
+
+    await page.goto(route('lessons.index'))
+    await page.assertTextContains(
+      page.locator('[data-sonner-toast]'),
+      'Only the lead instructor for this stage can generate its lessons.'
+    )
+    assert.lengthOf(await SwimmingClass.all(), 0)
+    assert.lengthOf(await ClassLesson.all(), 0)
+  })
+
+  test('the Level lesson cap still applies', async ({ assert, visit, route, browserContext }) => {
+    const { user, school, term } = await administrator()
+    const { level, curriculumClasses } = await seedLinkedLevel(school, { classesCount: 1 })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('lessons.index'))
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+    })
+
+    assert.lengthOf(await SwimmingClass.all(), 0)
+    assert.lengthOf(await ClassLesson.all(), 0)
+
+    // One date fits the cap.
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+      weekdays: [1],
+    })
+    assert.lengthOf(await ClassLesson.all(), 1)
+  })
+})

@@ -7,7 +7,8 @@ import Invitation from '#models/invitation'
 import Membership from '#models/membership'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
-import ClassSeriesAuthoringService from '#services/class_series_authoring_service'
+import ClassScheduleService from '#services/class_schedule_service'
+import School from '#models/school'
 import InvitationTransformer from '#transformers/invitation_transformer'
 import MembershipTransformer from '#transformers/membership_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
@@ -119,19 +120,17 @@ export default class LessonSchedulesController {
   }
 
   /**
-   * Create empty lessons for every selected weekday in a date window.
+   * Schedule a curriculum class's lessons in a Level for a term: finds or
+   * creates the class instance and adds every selected weekday in the window.
    */
   @inject()
-  async store(
-    { auth, request, response, session }: HttpContext,
-    authoring: ClassSeriesAuthoringService
-  ) {
+  async store({ auth, request, response, session }: HttpContext, scheduling: ClassScheduleService) {
     const user = auth.getUserOrFail()
-    const schoolId = user.activeSchoolId!
+    const school = await School.findOrFail(user.activeSchoolId!)
     const payload = await request.validateUsing(generateClassLessonsValidator)
 
     const membership = await Membership.query()
-      .where('schoolId', schoolId)
+      .where('schoolId', school.id)
       .where('userId', user.id)
       .preload('roles')
       .first()
@@ -139,31 +138,30 @@ export default class LessonSchedulesController {
       (role) => role.name === RoleName.TEACHER || role.name === RoleName.ASSISTANT_COACH
     )
 
-    const swimmingClass = await SwimmingClass.query()
-      .where('id', payload.classId)
-      .where('schoolId', schoolId)
-      .whereNull('cancelledAt')
-      .firstOrFail()
-
-    // Only the LEAD instructor of a stage may generate its lessons.
-    if (isInstructor && membership) {
-      const isLead = await StageInstructor.query()
-        .where('schoolId', schoolId)
-        .where('levelStageId', swimmingClass.levelStageId)
-        .where('membershipId', membership.id)
-        .where('role', ClassInstructorRole.LEAD)
-        .first()
-      if (!isLead) {
-        session.flash(
-          'error',
-          'Only the lead instructor for this stage can generate its lessons.'
-        )
-        return response.redirect().back()
-      }
-    }
-
     try {
-      const lessons = await authoring.generateLessons(swimmingClass, payload)
+      // Only the LEAD instructor of the Level stage may schedule its lessons.
+      if (isInstructor && membership) {
+        const levelStage = await scheduling.levelStageFor(
+          school,
+          payload.levelId,
+          payload.curriculumClassId
+        )
+        const isLead = await StageInstructor.query()
+          .where('schoolId', school.id)
+          .where('levelStageId', levelStage.id)
+          .where('membershipId', membership.id)
+          .where('role', ClassInstructorRole.LEAD)
+          .first()
+        if (!isLead) {
+          session.flash(
+            'error',
+            'Only the lead instructor for this stage can generate its lessons.'
+          )
+          return response.redirect().back()
+        }
+      }
+
+      const { lessons } = await scheduling.schedule(school, payload)
       session.flash(
         'success',
         `${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} generated.`
@@ -176,6 +174,6 @@ export default class LessonSchedulesController {
       throw error
     }
 
-    return response.redirect().toPath(`/lessons?classId=${swimmingClass.id}`)
+    return response.redirect().back()
   }
 }
