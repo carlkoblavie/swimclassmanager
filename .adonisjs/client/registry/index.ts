@@ -648,18 +648,6 @@ const routes = {
     tokens: [{"old":"/classes/:id","type":0,"val":"classes","end":""},{"old":"/classes/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['swimming_classes.show']['types'],
   },
-  'swimming_classes.edit': {
-    methods: ["GET","HEAD"],
-    pattern: '/classes/:id/edit',
-    tokens: [{"old":"/classes/:id/edit","type":0,"val":"classes","end":""},{"old":"/classes/:id/edit","type":1,"val":"id","end":""},{"old":"/classes/:id/edit","type":0,"val":"edit","end":""}],
-    types: placeholder as Registry['swimming_classes.edit']['types'],
-  },
-  'swimming_classes.update': {
-    methods: ["PUT","PATCH"],
-    pattern: '/classes/:id',
-    tokens: [{"old":"/classes/:id","type":0,"val":"classes","end":""},{"old":"/classes/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['swimming_classes.update']['types'],
-  },
   'swimming_classes.duplicate': {
     methods: ["POST"],
     pattern: '/classes/:id/duplicate',

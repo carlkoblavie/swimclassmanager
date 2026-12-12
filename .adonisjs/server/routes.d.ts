@@ -111,8 +111,6 @@ export type ScannedRoutes = {
     'swimming_classes.index': { paramsTuple?: []; params?: {} }
     'swimming_classes.store': { paramsTuple?: []; params?: {} }
     'swimming_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swimming_classes.duplicate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.index': { paramsTuple?: []; params?: {} }
@@ -165,7 +163,6 @@ export type ScannedRoutes = {
     'curriculum_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swimming_classes.index': { paramsTuple?: []; params?: {} }
     'swimming_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.index': { paramsTuple?: []; params?: {} }
     'attendance.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -208,7 +205,6 @@ export type ScannedRoutes = {
     'curriculum_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swimming_classes.index': { paramsTuple?: []; params?: {} }
     'swimming_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.index': { paramsTuple?: []; params?: {} }
     'attendance.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -272,7 +268,6 @@ export type ScannedRoutes = {
     'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_class_goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.activities_update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.update_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -294,7 +289,6 @@ export type ScannedRoutes = {
     'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_class_goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swimming_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'programs.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

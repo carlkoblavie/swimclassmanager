@@ -393,11 +393,11 @@ router
   .group(() => {
     router
       .resource('classes', controllers.SwimmingClasses)
-      .except(['destroy', 'create'])
+      .except(['destroy', 'create', 'edit', 'update'])
       .as('swimming_classes')
       .where('id', router.matchers.number())
       .use(['index', 'show'], middleware.authorize('class.view'))
-      .use(['store', 'edit', 'update'], middleware.authorize('class.manage'))
+      .use(['store'], middleware.authorize('class.manage'))
 
     router
       .post('classes/:id/duplicate', [controllers.SwimmingClasses, 'duplicate'])

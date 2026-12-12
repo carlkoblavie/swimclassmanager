@@ -19,7 +19,6 @@ declare module '@adonisjs/inertia/types' {
     'banks/activities': ExtractProps<(typeof import('../../inertia/pages/banks/activities.tsx'))['default']>
     'banks/packs': ExtractProps<(typeof import('../../inertia/pages/banks/packs.tsx'))['default']>
     'banks/skills': ExtractProps<(typeof import('../../inertia/pages/banks/skills.tsx'))['default']>
-    'classes/edit': ExtractProps<(typeof import('../../inertia/pages/classes/edit.tsx'))['default']>
     'classes/index': ExtractProps<(typeof import('../../inertia/pages/classes/index.tsx'))['default']>
     'classes/show': ExtractProps<(typeof import('../../inertia/pages/classes/show.tsx'))['default']>
     'curriculum/class': ExtractProps<(typeof import('../../inertia/pages/curriculum/class.tsx'))['default']>
