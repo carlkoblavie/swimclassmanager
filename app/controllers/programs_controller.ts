@@ -21,7 +21,6 @@ import SwimYearTransformer from '#transformers/swim_year_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { storeProgramValidator, updateProgramValidator } from '#validators/program'
 import { curriculumOptions } from '#services/curriculum_options'
-import CurriculumOutlineService from '#services/curriculum_outline_service'
 import { RoleName } from '#values/role'
 
 async function classSkillOptions(
@@ -149,24 +148,7 @@ export default class ProgramsController {
       .whereNull('acceptedAt')
       .orderBy('id')
 
-    // Curriculum classes per linked level, one lookup per distinct curriculum + stage count.
-    const outline = new CurriculumOutlineService()
-    const stagesByPair = new Map<string, Awaited<ReturnType<typeof outline.firstStages>>>()
-    const curriculumStagesByLevel: Record<
-      number,
-      Awaited<ReturnType<typeof outline.firstStages>>
-    > = {}
-    for (const level of programs.flatMap((program) => program.levels)) {
-      if (!level.curriculumId || !level.stageCount) continue
-      const key = `${level.curriculumId}:${level.stageCount}`
-      if (!stagesByPair.has(key)) {
-        stagesByPair.set(key, await outline.firstStages(level.curriculumId, level.stageCount))
-      }
-      curriculumStagesByLevel[level.id] = stagesByPair.get(key)!
-    }
-
     return inertia.render('programs/index', {
-      curriculumStagesByLevel,
       programs: ProgramTransformer.transform(programs, schoolId, stageInstructors),
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
       termOptions: SwimYearTransformer.transform(termYears),

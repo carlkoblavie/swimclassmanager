@@ -27,7 +27,6 @@ import ClassForm from '~/components/class_form'
 import type { ClassSkillOption } from '~/components/class_form'
 import ClassDetails from '~/components/class_details'
 import MetaStrip from '~/components/meta_strip'
-import CurriculumStageClasses from '~/components/curriculum_stage_classes'
 import LevelCurriculumPanel from '~/components/level_curriculum_panel'
 import type {
   LevelCurriculumLink,
@@ -247,15 +246,6 @@ export default function LevelsShow({
                   <Collapse expanded={isOpen}>
                     <Divider />
                     <Stack gap="sm" p="md">
-                      {curriculumLink.curriculumId && (
-                        <CurriculumStageClasses
-                          curriculumName={curriculumLink.curriculumName}
-                          classes={
-                            curriculumLink.stages.find((entry) => entry.num === stage.position)
-                              ?.classes ?? []
-                          }
-                        />
-                      )}
                       {stageClasses.length === 0 && addStageId !== stage.id && (
                         <Text size="sm" c="dimmed">
                           No classes in this stage yet.

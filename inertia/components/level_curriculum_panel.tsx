@@ -122,6 +122,31 @@ export default function LevelCurriculumPanel({ levelId, link, options, currentSt
               </Anchor>
             </Guard>
           </Group>
+          {link.stages.map((stage) => (
+            <Card key={stage.num} withBorder shadow="none" padding="md">
+              <Text fw={700}>
+                {stage.num}. {stage.name}
+              </Text>
+              {stage.classes.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  No classes in this stage yet.
+                </Text>
+              ) : (
+                <Stack gap={4} mt="xs">
+                  {stage.classes.map((entry) => (
+                    <Group key={entry.code} justify="space-between" wrap="nowrap">
+                      <Text size="sm">
+                        {entry.code} {entry.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {entry.skillCount} {entry.skillCount === 1 ? 'skill' : 'skills'}
+                      </Text>
+                    </Group>
+                  ))}
+                </Stack>
+              )}
+            </Card>
+          ))}
         </Stack>
       )}
     </Stack>
