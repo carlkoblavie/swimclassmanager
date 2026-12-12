@@ -19,6 +19,13 @@ import type { Data } from '@generated/data'
 
 type Lesson = Data.SwimmingClass['lessons'][number]
 
+function savedObjectives(lesson: Lesson | null): string[] {
+  return (lesson?.objectives ?? '')
+    .split('\n')
+    .map((goal) => goal.trim())
+    .filter(Boolean)
+}
+
 /**
  * Edit a single lesson's plan: its objectives (from the class goals) and the
  * skills it covers. Date, start time, and duration are shown read-only —
@@ -47,6 +54,11 @@ export default function EditLessonInstructorsDrawer({
 }) {
   const [objectives, setObjectives] = useState<string[]>([])
   const [skillIds, setSkillIds] = useState<number[]>([])
+  // The class's current goals, then any goal this lesson saved that the curriculum dropped.
+  const goalOptions = [
+    ...classAssessmentGoals,
+    ...savedObjectives(lesson).filter((goal) => !classAssessmentGoals.includes(goal)),
+  ]
 
   useEffect(() => {
     if (!lesson) {
@@ -55,11 +67,8 @@ export default function EditLessonInstructorsDrawer({
       return
     }
 
-    const savedGoals = (lesson.objectives ?? '')
-      .split('\n')
-      .map((goal) => goal.trim())
-      .filter(Boolean)
-    setObjectives(savedGoals.filter((goal) => classAssessmentGoals.includes(goal)))
+    // Saved objectives stay ticked even when the curriculum no longer lists them (history).
+    setObjectives(savedObjectives(lesson))
 
     const savedSkillIds = lesson.skillIds ?? []
     setSkillIds(savedSkillIds.length > 0 ? savedSkillIds : classSkills.map((skill) => skill.id))
@@ -145,12 +154,12 @@ export default function EditLessonInstructorsDrawer({
                     Choose the class goals this lesson works toward.
                   </Text>
                   <Stack gap="xs" mt="xs">
-                    {classAssessmentGoals.length === 0 ? (
+                    {goalOptions.length === 0 ? (
                       <Text size="sm" c="dimmed">
                         This class has no assessment goals yet.
                       </Text>
                     ) : (
-                      classAssessmentGoals.map((goal) => {
+                      goalOptions.map((goal) => {
                         const checked = objectives.includes(goal)
                         return (
                           <Box

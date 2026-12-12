@@ -879,7 +879,6 @@ export default function ClassShow({
                     skills={skillsForLessons}
                     activityBank={activityBank}
                     durationMinutes={lesson.durationMinutes}
-                    assessmentGoals={swimmingClass.assessmentGoals}
                     onCancel={() => setEditingLessonId(null)}
                   />
                 )}

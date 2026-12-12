@@ -30,14 +30,12 @@ export default function EditLessonForm({
   skills,
   activityBank,
   durationMinutes,
-  assessmentGoals,
   onCancel,
 }: {
   lesson: Lesson
   skills: Data.SwimmingClass['skills']
   activityBank: Data.SchoolActivityCategory[]
   durationMinutes: number
-  assessmentGoals: string[]
   onCancel: () => void
 }) {
   const canConclude = isPastLesson(lesson.date.raw)
@@ -48,7 +46,6 @@ export default function EditLessonForm({
     .split('\n')
     .map((goal) => goal.trim())
     .filter(Boolean)
-    .filter((goal) => assessmentGoals.includes(goal))
 
   const addEquipment = () => {
     const nextItem = equipmentDraft.trim()
