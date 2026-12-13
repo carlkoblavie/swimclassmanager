@@ -26,6 +26,8 @@ type ClassRow = {
   cancelled_at: string | null
   level_name: string
   curriculum_id: number | null
+  level_stage_position: number | null
+  level_stage_name: string | null
 }
 
 type PlacementRow = {
@@ -33,6 +35,8 @@ type PlacementRow = {
   curriculum_class_id: number
   name: string
   main_objective: string | null
+  stage_position: number
+  stage_name: string
 }
 
 /** Lowercase, collapse whitespace, trim. */
@@ -70,7 +74,8 @@ function sameSet(a: number[], b: number[]) {
  * curriculum, any stage. Deletes the one known orphan when it is unused.
  *
  * Checks everything before writing: throws one Error naming every class that
- * matches nothing, and every pair of non-cancelled classes that would share a
+ * matches nothing, every class whose Level stage is not at its curriculum
+ * class's stage position, and every pair of non-cancelled classes that would share a
  * (school, term, Level, curriculum class) instance. Uses raw queries so it runs
  * from the migration that adds `curriculum_class_id`, whatever the models say.
  */
@@ -80,6 +85,7 @@ export async function linkClassesToCurriculum(
   const classes: ClassRow[] = await trx
     .from('swimming_classes as sc')
     .join('levels as l', 'l.id', 'sc.level_id')
+    .leftJoin('level_stages as ls', 'ls.id', 'sc.level_stage_id')
     .select(
       'sc.id',
       'sc.school_id',
@@ -90,14 +96,24 @@ export async function linkClassesToCurriculum(
       'sc.assessment_goals',
       'sc.cancelled_at',
       'l.name as level_name',
-      'l.curriculum_id'
+      'l.curriculum_id',
+      'ls.position as level_stage_position',
+      'ls.name as level_stage_name'
     )
     .orderBy('sc.id')
 
   const placements: PlacementRow[] = await trx
     .from('curriculum_stage_classes as csc')
     .join('curriculum_classes as cc', 'cc.id', 'csc.curriculum_class_id')
-    .select('csc.curriculum_id', 'csc.curriculum_class_id', 'cc.name', 'cc.main_objective')
+    .join('curriculum_stages as cs', 'cs.id', 'csc.curriculum_stage_id')
+    .select(
+      'csc.curriculum_id',
+      'csc.curriculum_class_id',
+      'cc.name',
+      'cc.main_objective',
+      'cs.position as stage_position',
+      'cs.name as stage_name'
+    )
 
   const byCurriculum = new Map<number, Map<string, PlacementRow>>()
   for (const placement of placements) {
@@ -134,6 +150,14 @@ export async function linkClassesToCurriculum(
           ? 'its Level has no curriculum'
           : "no class with this name in its Level's curriculum"
       problems.push(`"${row.name}" (class ${row.id}, ${row.level_name}): ${why}`)
+      continue
+    }
+    // Level stages mirror curriculum stages by position, so the class must sit on the Level
+    // stage at its curriculum class's stage position.
+    if (row.level_stage_position !== target.stage_position) {
+      problems.push(
+        `"${row.name}" (class ${row.id}, ${row.level_name}): its Level stage ${row.level_stage_position ?? '?'} (${row.level_stage_name ?? 'none'}) is not curriculum stage ${target.stage_position} (${target.stage_name})`
+      )
       continue
     }
     matches.push({ row, target })

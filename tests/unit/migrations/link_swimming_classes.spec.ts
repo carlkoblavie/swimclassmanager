@@ -147,6 +147,22 @@ test.group('linkClassesToCurriculum', (group) => {
     await assert.rejects(() => link(), /both run curriculum class "Water Confidence WTS001"/)
   })
 
+  test("throws when a class's Level stage is not at its curriculum class's stage position", async ({
+    assert,
+  }) => {
+    const seeded = await setup()
+    const matching = await legacyClass(seeded, 'Water Confidence WTS001')
+    const placeholder = matching.curriculumClassId
+    // Improver WTI000 sits in curriculum stage 2; this class is on Level stage 1.
+    await legacyClass(seeded, 'Improver WTI000', { stage: 1 })
+
+    await assert.rejects(
+      () => link(),
+      /"Improver WTI000" \(class \d+, .+\): its Level stage 1 \(Starter\) is not curriculum stage 2 \(Improver\)/
+    )
+    assert.equal(await curriculumClassOf(matching), placeholder)
+  })
+
   test('reports differences', async ({ assert }) => {
     const seeded = await setup()
     await legacyClass(seeded, 'Water Confidence WTS001', { aim: 'Something else entirely' })
