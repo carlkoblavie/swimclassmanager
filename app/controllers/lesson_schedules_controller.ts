@@ -3,14 +3,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import ClassAuthoringException from '#exceptions/class_authoring_exception'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import StageInstructorService from '#services/stage_instructor_service'
-import Invitation from '#models/invitation'
 import Membership from '#models/membership'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
 import ClassScheduleService from '#services/class_schedule_service'
 import School from '#models/school'
-import InvitationTransformer from '#transformers/invitation_transformer'
-import MembershipTransformer from '#transformers/membership_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { generateClassLessonsValidator } from '#validators/swimming_class'
 import { ClassInstructorRole } from '#values/class_instructor_role'
@@ -72,27 +69,6 @@ export default class LessonSchedulesController {
       classes.map((swimmingClass) => swimmingClass.levelStageId)
     )
 
-    const [instructorMemberships, pendingInstructorInvitations] = await Promise.all([
-      Membership.query()
-        .where('schoolId', schoolId)
-        .whereHas('roles', (rolesQuery) =>
-          rolesQuery.whereIn('name', [
-            RoleName.TEACHER,
-            RoleName.ASSISTANT_COACH,
-            RoleName.HEAD_COACH,
-          ])
-        )
-        .preload('user')
-        .orderBy('id'),
-      Invitation.query()
-        .where('schoolId', schoolId)
-        .whereHas('role', (roleQuery) =>
-          roleQuery.whereIn('name', [RoleName.TEACHER, RoleName.ASSISTANT_COACH])
-        )
-        .whereNull('acceptedAt')
-        .orderBy('id'),
-    ])
-
     // Which stages this user may generate for: instructors only their LEAD
     // stages; managers (non-instructors) get null = no per-stage restriction.
     let leadStageIds: number[] | null = null
@@ -107,8 +83,6 @@ export default class LessonSchedulesController {
 
     return inertia.render('lessons/index', {
       classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
-      instructorOptions: MembershipTransformer.transform(instructorMemberships),
-      pendingInstructorOptions: InvitationTransformer.transform(pendingInstructorInvitations),
       selectedClassId,
       leadStageIds,
     })

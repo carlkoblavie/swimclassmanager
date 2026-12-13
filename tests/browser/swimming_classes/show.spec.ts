@@ -3,6 +3,8 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
+import { InvitationFactory } from '#database/factories/invitation_factory'
+import Role from '#models/role'
 import { DateTime } from 'luxon'
 import ClassLesson from '#models/class_lesson'
 import ClassSkill from '#models/class_skill'
@@ -66,6 +68,46 @@ test.group('Swimming classes show', (group) => {
     await page.assertVisible('text=Pass')
     await page.assertVisible('text=Smooth circles both directions')
     await page.assertVisible('text=Standing twists')
+  })
+
+  test("class and lessons pages do not send colleagues' contact details", async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const teacher = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: teacher.id }).create()
+    await joinSchool(teacher, school, RoleName.TEACHER)
+    const colleague = await UserFactory.apply('completed')
+      .merge({ email: 'colleague.teacher@example.com' })
+      .create()
+    await joinSchool(colleague, school, RoleName.TEACHER)
+    const teacherRole = await Role.findByOrFail('name', RoleName.TEACHER)
+    await InvitationFactory.merge({
+      schoolId: school.id,
+      roleId: teacherRole.id,
+      email: 'invited.teacher@example.com',
+    }).create()
+    const { level, stage } = await seedCurriculum({ organisationId: school.organisationId })
+    const swimmingClass = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      levelId: level.id,
+      levelStageId: stage.id,
+      name: 'Monday Splash',
+    }).create()
+    await browserContext.loginAs(teacher)
+
+    for (const url of [
+      route('swimming_classes.show', { id: swimmingClass.id }),
+      `${route('lessons.index')}?classId=${swimmingClass.id}`,
+    ]) {
+      const page = await visit(url)
+      await page.waitForLoadState('networkidle')
+      const html = await page.content()
+      assert.notInclude(html, 'colleague.teacher@example.com', url)
+      assert.notInclude(html, 'invited.teacher@example.com', url)
+    }
   })
 
   test('members cannot view another school class', async ({ visit, route, browserContext }) => {

@@ -1,6 +1,5 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import Invitation from '#models/invitation'
 import Membership from '#models/membership'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
@@ -9,8 +8,6 @@ import StageInstructorService from '#services/stage_instructor_service'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStatus } from '#values/enrollment_status'
-import InvitationTransformer from '#transformers/invitation_transformer'
-import MembershipTransformer from '#transformers/membership_transformer'
 import SchoolActivityCategoryTransformer from '#transformers/school_activity_category_transformer'
 import SwimmingClassTransformer, { parseSkillIds } from '#transformers/swimming_class_transformer'
 import { skillContent } from '#services/curriculum_class_content'
@@ -159,27 +156,6 @@ export default class SwimmingClassesController {
       activityBank.scopeFromSkills(swimmingClass.curriculumClass.skills.map((skill) => skill.id))
     )
 
-    const [instructorMemberships, pendingInstructorInvitations] = await Promise.all([
-      Membership.query()
-        .where('schoolId', schoolId)
-        .whereHas('roles', (rolesQuery) =>
-          rolesQuery.whereIn('name', [
-            RoleName.TEACHER,
-            RoleName.ASSISTANT_COACH,
-            RoleName.HEAD_COACH,
-          ])
-        )
-        .preload('user')
-        .orderBy('id'),
-      Invitation.query()
-        .where('schoolId', schoolId)
-        .whereHas('role', (roleQuery) =>
-          roleQuery.whereIn('name', [RoleName.TEACHER, RoleName.ASSISTANT_COACH])
-        )
-        .whereNull('acceptedAt')
-        .orderBy('id'),
-    ])
-
     return inertia.render('classes/show', {
       swimmingClass: SwimmingClassTransformer.transform(
         swimmingClass,
@@ -187,8 +163,6 @@ export default class SwimmingClassesController {
         stageInstructors
       ),
       activityBank: SchoolActivityCategoryTransformer.transform(bank),
-      instructorOptions: MembershipTransformer.transform(instructorMemberships),
-      pendingInstructorOptions: InvitationTransformer.transform(pendingInstructorInvitations),
       lessonSkillBank: lessonSkillBank.map(skillContent),
       canManageLessons,
     })
