@@ -60,6 +60,10 @@ function describe(warning: CurriculumWarning) {
 export default class ImportCurricula extends BaseCommand {
   static commandName = 'curriculum:import'
   static description = "Create curricula from an organisation's Program Levels"
+  static help = [
+    'A Level whose curriculum already exists is skipped. Existing curricula are matched to Levels by curriculum name, as levels:link-curricula links them, so --publish also publishes an existing draft of that name: check a --dry-run first.',
+    'With --publish, the exit code is 1 when any curriculum is left as a draft.',
+  ]
   static options: CommandOptions = { startApp: true }
 
   @flags.number({ description: 'Organisation whose Programs to import', required: true })
@@ -83,9 +87,6 @@ export default class ImportCurricula extends BaseCommand {
   declare dryRun: boolean
 
   async run() {
-    if (!this.organisation) {
-      return this.fail('Pass --organisation=<id>.')
-    }
     const organisation = await Organisation.find(this.organisation)
     if (!organisation) {
       return this.fail(`No organisation with id ${this.organisation}.`)
@@ -147,7 +148,12 @@ export default class ImportCurricula extends BaseCommand {
             !handled.has(already.id)
           ) {
             handled.add(already.id)
-            await this.publishExisting(already, prerequisites)
+            try {
+              await this.publishExisting(already, prerequisites)
+            } catch (error) {
+              this.logger.error(`  Failed ${already.name}: ${(error as Error).message}`)
+              this.exitCode = 1
+            }
           }
           continue
         }
@@ -172,7 +178,18 @@ export default class ImportCurricula extends BaseCommand {
         }
       }
     }
+
+    if (this.leftAsDraft.length > 0) {
+      const count = this.leftAsDraft.length
+      this.logger.error(
+        `${count} ${count === 1 ? 'curriculum' : 'curricula'} ${this.dryRun ? 'would be ' : ''}left as draft: ${this.leftAsDraft.join(', ')}`
+      )
+      this.exitCode = 1
+    }
   }
+
+  /** Curricula --publish left (or, in a dry run, would leave) as drafts. */
+  private leftAsDraft: string[] = []
 
   private async importLevel(
     organisationId: number,
@@ -195,7 +212,7 @@ export default class ImportCurricula extends BaseCommand {
       )
     }
     if (this.publish) {
-      await this.publishCurriculum(curriculum, prerequisites, 'Published')
+      await this.publishCurriculum(curriculum, prerequisites)
     }
   }
 
@@ -205,18 +222,21 @@ export default class ImportCurricula extends BaseCommand {
     prerequisites: CurriculumPrerequisiteService
   ) {
     if (!this.dryRun) {
-      return this.publishCurriculum(curriculum, prerequisites, 'Published existing draft')
+      return this.publishCurriculum(curriculum, prerequisites, true)
     }
     // Checking an existing curriculum writes nothing, so a dry run can say what would happen.
     const warnings = await prerequisites.warningsFor(curriculum.id)
     if (warnings.length === 0) {
-      this.logger.log(`  Would publish existing draft ${curriculum.name}`)
+      this.logger.log(`  Would publish existing draft ${curriculum.name} (matched by name)`)
     } else if (this.force) {
       this.logger.log(
-        `  Would publish existing draft ${curriculum.name} despite ${summary(warnings)}`
+        `  Would publish existing draft ${curriculum.name} (matched by name) despite ${summary(warnings)}`
       )
     } else {
-      this.logger.log(`  Would leave ${curriculum.name} as draft: ${summary(warnings)}`)
+      this.leftAsDraft.push(curriculum.name)
+      this.logger.log(
+        `  Would leave ${curriculum.name} as draft (existing draft matched by name): ${summary(warnings)}`
+      )
     }
   }
 
@@ -227,22 +247,27 @@ export default class ImportCurricula extends BaseCommand {
   private async publishCurriculum(
     curriculum: Curriculum,
     prerequisites: CurriculumPrerequisiteService,
-    verb: string
+    existing = false
   ) {
     const warnings = await prerequisites.warningsFor(curriculum.id)
+    const matched = existing ? ' (existing draft matched by name)' : ''
     if (warnings.length > 0 && !this.force) {
+      this.leftAsDraft.push(curriculum.name)
       this.logger.log(
-        `  Left ${curriculum.name} as draft: ${summary(warnings)} — publish in the app or re-run with --publish --force`
+        `  Left ${curriculum.name} as draft${matched}: ${summary(warnings)} — publish in the app or re-run with --publish --force`
       )
       return
     }
+    const verb = existing ? 'Published existing draft' : 'Published'
     curriculum.status = 'published'
     await curriculum.save()
     if (warnings.length === 0) {
-      this.logger.log(`  ${verb} ${curriculum.name}`)
+      this.logger.log(`  ${verb} ${curriculum.name}${existing ? ' (matched by name)' : ''}`)
       return
     }
-    this.logger.log(`  ${verb} ${curriculum.name} despite ${summary(warnings)} (--force):`)
+    this.logger.log(
+      `  ${verb} ${curriculum.name}${existing ? ' (matched by name)' : ''} despite ${summary(warnings)} (--force):`
+    )
     for (const warning of warnings) {
       this.logger.log(`    ${describe(warning)}`)
     }

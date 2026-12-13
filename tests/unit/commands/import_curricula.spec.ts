@@ -10,6 +10,12 @@ import ClassSkill from '#models/class_skill'
 import LevelStageSkill from '#models/level_stage_skill'
 import SwimmingClass from '#models/swimming_class'
 import { SchoolFactory } from '#database/factories/school_factory'
+import app from '@adonisjs/core/services/app'
+import { LevelFactory } from '#database/factories/level_factory'
+import { ProgramFactory } from '#database/factories/program_factory'
+import LevelStage from '#models/level_stage'
+import CurriculumOutlineService from '#services/curriculum_outline_service'
+import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
 import { seedBankSkill, seedProgramLevel } from '#tests/helpers'
 
 async function runCommand(args: string[]) {
@@ -107,14 +113,68 @@ test.group('curriculum:import command', (group) => {
     await seedProgramLevel(undefined, org.id)
 
     const command = await runCommand(['--organisation', String(org.id), '--publish'])
-    command.assertSucceeded()
+    // A draft left behind fails the run, so `import --publish && link-curricula` stops.
+    command.assertFailed()
 
     const curriculum = await Curriculum.query().where('organisationId', org.id).firstOrFail()
     assert.equal(curriculum.status, 'draft')
     // Its three new classes have no skills yet.
+    const text = output(command)
     assert.include(
-      output(command),
+      text,
       'Left Aquatic therapy as draft: 3 classes without skills — publish in the app or re-run with --publish --force'
+    )
+    assert.include(text, '1 curriculum left as draft: Aquatic therapy')
+  })
+
+  test('one failure does not stop the others', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    await seedProgramLevel(undefined, org.id)
+    const program = await ProgramFactory.merge({
+      organisationId: org.id,
+      name: 'Zeta Program',
+    }).create()
+    const level = await LevelFactory.merge({ programId: program.id, name: 'Water polo' }).create()
+    await LevelStage.create({
+      levelId: level.id,
+      code: 'ZZST01',
+      name: 'Passing',
+      position: 1,
+      classesCount: 1,
+      description: null,
+    })
+
+    // The first curriculum's publish check fails; the second is still imported and published.
+    const real = await app.container.make(CurriculumPrerequisiteService)
+    let calls = 0
+    class FailingOnce extends CurriculumPrerequisiteService {
+      async warningsFor(curriculumId: number) {
+        calls++
+        if (calls === 1) throw new Error('database is locked')
+        return real.warningsFor(curriculumId)
+      }
+    }
+    app.container.swap(
+      CurriculumPrerequisiteService,
+      () => new FailingOnce(new CurriculumOutlineService())
+    )
+    try {
+      const command = await runCommand(['--organisation', String(org.id), '--publish', '--force'])
+      command.assertFailed()
+      const text = output(command)
+      assert.include(text, 'Failed Aquatic therapy: database is locked')
+      assert.include(text, 'Published Water polo despite 1 class without skills (--force):')
+    } finally {
+      app.container.restore(CurriculumPrerequisiteService)
+    }
+
+    const curricula = await Curriculum.query().where('organisationId', org.id).orderBy('name')
+    assert.deepEqual(
+      curricula.map((curriculum) => [curriculum.name, curriculum.status]),
+      [
+        ['Aquatic therapy', 'draft'],
+        ['Water polo', 'published'],
+      ]
     )
   })
 
@@ -160,12 +220,29 @@ test.group('curriculum:import command', (group) => {
     dryRun.assertSucceeded()
     assert.include(
       output(dryRun),
-      'Would publish existing draft Aquatic therapy despite 3 classes without skills'
+      'Would publish existing draft Aquatic therapy (matched by name) despite 3 classes without skills'
     )
 
+    const gatedDryRun = await runCommand([
+      '--organisation',
+      String(org.id),
+      '--publish',
+      '--dry-run',
+    ])
+    gatedDryRun.assertFailed()
+    assert.include(
+      output(gatedDryRun),
+      'Would leave Aquatic therapy as draft (existing draft matched by name): 3 classes without skills'
+    )
+    assert.include(output(gatedDryRun), '1 curriculum would be left as draft: Aquatic therapy')
+
     const gated = await runCommand(['--organisation', String(org.id), '--publish'])
-    gated.assertSucceeded()
-    assert.include(output(gated), 'Left Aquatic therapy as draft: 3 classes without skills')
+    gated.assertFailed()
+    assert.include(
+      output(gated),
+      'Left Aquatic therapy as draft (existing draft matched by name): 3 classes without skills'
+    )
+    assert.include(output(gated), '1 curriculum left as draft: Aquatic therapy')
 
     const forced = await runCommand(['--organisation', String(org.id), '--publish', '--force'])
     forced.assertSucceeded()
@@ -173,8 +250,9 @@ test.group('curriculum:import command', (group) => {
     assert.include(text, 'Skipped Aquatic therapy: already imported as Aquatic therapy')
     assert.include(
       text,
-      'Published existing draft Aquatic therapy despite 3 classes without skills (--force):'
+      'Published existing draft Aquatic therapy (matched by name) despite 3 classes without skills (--force):'
     )
+    assert.notInclude(text, 'left as draft')
 
     const curricula = await Curriculum.query().where('organisationId', org.id)
     assert.deepEqual(
