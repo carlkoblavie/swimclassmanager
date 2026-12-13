@@ -115,11 +115,13 @@ export default class ProgramsController {
             .orderBy('levelStageId')
             .orderBy('name')
         : []
-    // Lessons per Level across every term (the Level's lesson cap is not per term).
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(
-      schoolId,
-      programs.flatMap((program) => program.levels.map((level) => level.id))
-    )
+    // The Level's lesson cap is per term: the header counts the selected term's lessons.
+    const levelIds = programs.flatMap((program) => program.levels.map((level) => level.id))
+    const capacity = new ClassLessonCapacityService()
+    const levelLessonCounts = selectedTerm
+      ? await capacity.countByLevel(schoolId, levelIds, selectedTerm.id)
+      : new Map<number, number>()
+    const classLessonCounts = await capacity.countByLevelAndTerm(schoolId, levelIds)
     // Every stage across the shown programs, so the stage instructor panel can
     // render current assignments even for stages with no classes yet.
     const stageInstructors = await new StageInstructorService().mapForSchool(
@@ -176,7 +178,7 @@ export default class ProgramsController {
 
     return inertia.render('programs/index', {
       programs: ProgramTransformer.transform(programs, schoolId, stageInstructors),
-      classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
+      classes: SwimmingClassTransformer.transform(classes, classLessonCounts, stageInstructors),
       instructorOptions: MembershipTransformer.transform(instructorMemberships),
       pendingInstructorOptions: InvitationTransformer.transform(pendingInvitations),
       termOptions: SwimYearTransformer.transform(termYears),
@@ -239,7 +241,7 @@ export default class ProgramsController {
           .orderBy('weekday')
           .orderBy('startTime')
       : []
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(
+    const levelLessonCounts = await new ClassLessonCapacityService().countByLevelAndTerm(
       schoolId,
       classes.map((swimmingClass) => swimmingClass.levelId)
     )

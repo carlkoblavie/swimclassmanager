@@ -106,14 +106,15 @@ test.group('Programs page scheduling', (group) => {
     await page.reload()
     await page.getByRole('button', { name: /Starter/ }).click()
     await page.assertVisible(page.getByText(/2 lessons ·/))
+    await page.assertVisible(page.getByText(/2 of 10 lessons generated/))
 
     await page.getByLabel('Term', { exact: true }).first().click()
     await page.getByRole('option', { name: 'Term 2' }).click()
 
     await page.assertNotExists(page.getByText(/2 lessons ·/))
     await page.assertElementsCount(page.getByText('No lessons yet'), 2)
-    // The Level's lesson cap spans every term: the header keeps term 1's lessons.
-    await page.assertVisible(page.getByText(/2 of 10 lessons generated/))
+    // The Level's lesson cap is per term: the header counts Term 2's lessons only.
+    await page.assertVisible(page.getByText(/0 of 10 lessons generated/))
   })
 
   test('an unlinked Level shows "Link a curriculum to schedule classes"', async ({

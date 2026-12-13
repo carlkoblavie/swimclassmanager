@@ -158,6 +158,58 @@ test.group('Class series authoring service', (group) => {
     assert.deepEqual(dates, ['2026-09-14', '2026-09-15', '2026-09-21'])
   })
 
+  test("the level's lesson cap applies per term", async ({ assert }) => {
+    const { school, level, createClass } = await setupContext()
+    level.merge({ classesCount: 2 })
+    await level.save()
+    const nextYear = await SwimYear.create({
+      schoolId: school.id,
+      name: '2027',
+      startsOn: DateTime.fromISO('2027-01-01'),
+      endsOn: DateTime.fromISO('2027-12-31'),
+    })
+    const termTwo = await nextYear.related('terms').create({
+      name: 'Term 1 2027',
+      position: 1,
+      startsOn: DateTime.fromISO('2027-01-01'),
+      endsOn: DateTime.fromISO('2027-06-30'),
+    })
+    const service = new ClassSeriesAuthoringService()
+
+    // Term 1 fills the Level's two lessons.
+    const first = await createClass('Term one squad')
+    await service.generateLessons(first, {
+      startDate: DateTime.fromISO('2026-09-14'),
+      endDate: DateTime.fromISO('2026-09-15'),
+      startTime: '17:00',
+      weekdays: [1, 2],
+    })
+
+    // Term 2 starts its own count of two.
+    const second = await createClass('Term two squad')
+    second.termId = termTwo.id
+    await second.save()
+    const lessons = await service.generateLessons(second, {
+      startDate: DateTime.fromISO('2027-01-04'),
+      endDate: DateTime.fromISO('2027-01-05'),
+      startTime: '17:00',
+      weekdays: [1, 2],
+    })
+    assert.equal(lessons.length, 2)
+
+    await expectAuthoringError(
+      assert,
+      () =>
+        service.generateLessons(second, {
+          startDate: DateTime.fromISO('2027-01-11'),
+          endDate: DateTime.fromISO('2027-01-11'),
+          startTime: '17:00',
+          weekdays: [1],
+        }),
+      'This level can only have 2 lessons a term.'
+    )
+  })
+
   test('copying activities rejects lessons that are not empty', async ({ assert }) => {
     const { activity, createClass } = await setupContext()
     const created = await createClass()
@@ -368,7 +420,7 @@ test.group('Class series authoring service', (group) => {
         new ClassSeriesAuthoringService().planLesson(scheduled, {
           objectives: ['This should fail before creating another lesson.'],
         }),
-      'This level already has all 1 lesson it allows.'
+      'This level already has all 1 lesson it allows this term.'
     )
   })
 
@@ -395,7 +447,7 @@ test.group('Class series authoring service', (group) => {
         new ClassSeriesAuthoringService().planLesson(scheduledFirst, {
           objectives: ['This should exceed the level allowance.'],
         }),
-      'This level already has all 2 lessons it allows.'
+      'This level already has all 2 lessons it allows this term.'
     )
   })
 })

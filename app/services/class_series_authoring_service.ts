@@ -90,17 +90,18 @@ export default class ClassSeriesAuthoringService {
         )
       }
 
-      // The level's curriculum length is shared by every class in the level.
+      // The level's lesson cap is shared by every class in the level within a term.
       const level = await Level.findOrFail(swimmingClass.levelId, { client: trx })
       if (level.classesCount !== null) {
         const levelLessonCount = await this.lessonCapacity.countForLevel(
           swimmingClass.schoolId,
           swimmingClass.levelId,
+          swimmingClass.termId,
           trx
         )
         if (levelLessonCount >= level.classesCount) {
           throw new ClassAuthoringException(
-            `This level already has all ${level.classesCount} ${level.classesCount === 1 ? 'lesson' : 'lessons'} it allows.`
+            `This level already has all ${level.classesCount} ${level.classesCount === 1 ? 'lesson' : 'lessons'} it allows this term.`
           )
         }
       }
@@ -176,11 +177,12 @@ export default class ClassSeriesAuthoringService {
         const levelLessonCount = await this.lessonCapacity.countForLevel(
           swimmingClass.schoolId,
           swimmingClass.levelId,
+          swimmingClass.termId,
           trx
         )
         if (levelLessonCount + dates.length > level.classesCount) {
           throw new ClassAuthoringException(
-            `This level can only have ${level.classesCount} ${level.classesCount === 1 ? 'lesson' : 'lessons'}.`
+            `This level can only have ${level.classesCount} ${level.classesCount === 1 ? 'lesson' : 'lessons'} a term.`
           )
         }
       }

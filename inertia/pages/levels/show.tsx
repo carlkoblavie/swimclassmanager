@@ -56,7 +56,23 @@ export default function LevelsShow({
   pendingInstructorOptions,
 }: PageProps) {
   const skillCount = level.stages.reduce((total, stage) => total + stage.skills.length, 0)
-  const levelLessonCount = classes[0]?.levelLessonCount ?? 0
+  // The Level's lesson cap applies per term: one count per term its classes run in.
+  const termLessonCounts = new Map<string, number>()
+  for (const swimmingClass of classes) {
+    termLessonCounts.set(swimmingClass.term?.name ?? 'No term', swimmingClass.levelLessonCount ?? 0)
+  }
+  const lessonsGenerated =
+    termLessonCounts.size === 0
+      ? typeof level.classesCount === 'number'
+        ? `0 of ${level.classesCount}`
+        : 0
+      : [...termLessonCounts]
+          .map(([termName, count]) =>
+            typeof level.classesCount === 'number'
+              ? `${count} of ${level.classesCount} in ${termName}`
+              : `${count} in ${termName}`
+          )
+          .join(' · ')
 
   // Group active classes by stage.
   const activeClasses = classes.filter((swimmingClass) => !swimmingClass.isCancelled)
@@ -149,10 +165,7 @@ export default function LevelsShow({
               { label: 'Your fee', value: level.fee.formatted },
               {
                 label: 'Lessons generated',
-                value:
-                  typeof level.classesCount === 'number'
-                    ? `${levelLessonCount} of ${level.classesCount}`
-                    : levelLessonCount,
+                value: lessonsGenerated,
               },
               { label: 'Stages', value: level.stages.length },
               { label: 'Skills', value: skillCount },

@@ -55,7 +55,7 @@ export default class SwimmingClassesController {
       })
       .orderBy('levelStageId')
       .orderBy('name')
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(
+    const levelLessonCounts = await new ClassLessonCapacityService().countByLevelAndTerm(
       schoolId,
       classes.map((swimmingClass) => swimmingClass.levelId)
     )
@@ -147,7 +147,7 @@ export default class SwimmingClassesController {
             )
         : []
 
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(schoolId, [
+    const levelLessonCounts = await new ClassLessonCapacityService().countByLevelAndTerm(schoolId, [
       swimmingClass.levelId,
     ])
     const stageInstructors = await new StageInstructorService().mapForSchool(schoolId, [

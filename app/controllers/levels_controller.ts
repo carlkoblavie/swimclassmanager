@@ -108,7 +108,7 @@ export default class LevelsController {
           .orderBy('levelStageId')
           .orderBy('name')
       : []
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevel(schoolId, [
+    const levelLessonCounts = await new ClassLessonCapacityService().countByLevelAndTerm(schoolId, [
       level.id,
     ])
     // Cover every stage in the level (not just staffed ones) so the stage

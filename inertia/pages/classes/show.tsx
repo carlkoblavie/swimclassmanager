@@ -347,7 +347,7 @@ export default function ClassShow({
                 },
                 { label: 'Skills', value: swimmingClass.skills.length },
                 {
-                  label: 'Lessons at level',
+                  label: 'Lessons at level this term',
                   value:
                     typeof swimmingClass.levelLessonCount === 'number' &&
                     typeof swimmingClass.lessonAllowance === 'number'

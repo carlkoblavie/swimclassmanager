@@ -17,6 +17,7 @@ import type SwimmingClass from '#models/swimming_class'
 import type Term from '#models/term'
 import type User from '#models/user'
 import { ClassInstructorRole } from '#values/class_instructor_role'
+import { levelTermKey } from '#services/class_lesson_capacity_service'
 import {
   curriculumClassContent,
   type CurriculumClassContent,
@@ -149,7 +150,8 @@ export function buildStageInstructorMap(
 export default class SwimmingClassTransformer extends BaseTransformer<SwimmingClass> {
   constructor(
     resource: SwimmingClass,
-    protected levelLessonCounts: Map<number, number> = new Map(),
+    // Lessons per Level and term (the Level's lesson cap is per term), keyed by `levelTermKey`.
+    protected levelLessonCounts: Map<string, number> = new Map(),
     // Instructors now live on the stage (per school); keyed by levelStageId.
     protected stageInstructors: Map<number, TransformedInstructor[]> = new Map()
   ) {
@@ -229,9 +231,11 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
             programName: program?.name ?? '',
           }
         : undefined,
-      // The level's curriculum length is shared by all classes in the level.
+      // The level's lesson cap is shared by all its classes in a term; the count is this class's term.
       lessonAllowance: level?.classesCount ?? null,
-      levelLessonCount: level ? (this.levelLessonCounts.get(level.id) ?? 0) : null,
+      levelLessonCount: level
+        ? (this.levelLessonCounts.get(levelTermKey(level.id, this.resource.termId)) ?? 0)
+        : null,
       enrolledCount: Number(this.resource.$extras.enrolledCount ?? 0),
       stage: stage
         ? {
