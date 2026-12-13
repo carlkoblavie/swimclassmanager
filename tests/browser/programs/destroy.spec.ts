@@ -54,7 +54,7 @@ test.group('Programs destroy', (group) => {
     })
     await browserContext.loginAs(user)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(`${route('programs.index')}?programId=${program.id}`)
     await page.getByRole('button', { name: 'Remove Learn to Swim' }).click()
     await page.getByLabel('Type "Learn to Swim" to confirm').fill('Learn to Swim')
     await page.getByRole('button', { name: 'Delete program' }).click()
@@ -87,7 +87,7 @@ test.group('Programs destroy', (group) => {
     })
     await browserContext.loginAs(user)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(`${route('programs.index')}?programId=${program.id}`)
     await page.getByRole('button', { name: `Remove ${program.name}` }).click()
     await page.getByLabel(`Type "${program.name}" to confirm`).fill(program.name)
     await page.getByRole('button', { name: 'Delete program' }).click()
@@ -114,7 +114,7 @@ test.group('Programs destroy', (group) => {
     }).create()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(`${route('programs.index')}?programId=${program.id}`)
     await page.getByRole('button', { name: 'Remove Learn to Swim' }).click()
     await page.getByLabel('Type "Learn to Swim" to confirm').fill('Wrong Name')
 

@@ -64,8 +64,10 @@ test.group('Programs store', (group) => {
 
     await page.assertPath(route('programs.index'))
     await page.assertVisible('text=Program created')
-    await page.assertVisible('text=Learn to Swim')
-    await page.assertVisible(page.getByText('Draft', { exact: true }))
+    // The new program opens in the tree, marked as a draft.
+    const details = page.getByRole('region', { name: 'Details', exact: true })
+    await page.assertVisible(details.getByRole('heading', { name: 'Learn to Swim' }))
+    await page.assertVisible(details.getByText('Draft', { exact: true }))
 
     await db.assertHas('programs', { name: 'Learn to Swim', activated_at: null })
     const created = await Program.findByOrFail('name', 'Learn to Swim')

@@ -41,7 +41,7 @@ test.group('Program activation', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    await ProgramFactory.merge({
+    const live = await ProgramFactory.merge({
       name: 'Live Program',
       organisationId: school.organisationId,
     }).create()
@@ -50,11 +50,16 @@ test.group('Program activation', (group) => {
       .create()
     await browserContext.loginAs(manager)
 
+    // The program cards: the draft is marked, the live program is listed.
     const page = await visit(route('programs.index'))
-    await page.assertVisible('text=Splash Sandbox')
-    await page.assertVisible(page.getByText('Draft', { exact: true }))
-    await page.assertVisible('text=Live Program')
-    await page.assertVisible(page.getByText('Active', { exact: true }))
+    const cards = page.getByRole('list', { name: 'Programs', exact: true })
+    await page.assertVisible(cards.getByText('Splash Sandbox'))
+    await page.assertVisible(cards.getByText('Draft', { exact: true }))
+    await page.assertVisible(cards.getByText('Live Program'))
+
+    // The live program's own page is marked Active.
+    const livePage = await visit(`${route('programs.index')}?programId=${live.id}`)
+    await livePage.assertVisible(livePage.getByText('Active', { exact: true }))
   })
 
   test('a manager activates a draft program', async ({ visit, route, browserContext, assert }) => {
@@ -66,7 +71,7 @@ test.group('Program activation', (group) => {
       .create()
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(`${route('programs.index')}?programId=${program.id}`)
     await page.getByRole('button', { name: 'Activate' }).click()
 
     await page.assertVisible('text=Program activated.')
@@ -95,9 +100,10 @@ test.group('Program activation', (group) => {
     })
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-
-    await page.assertVisible('text=Draft Level')
+    const page = await visit(`${route('programs.index')}?programId=${draftProgram.id}`)
+    await page.assertVisible(
+      page.getByRole('region', { name: 'Details', exact: true }).getByText('Draft Level')
+    )
     await page.assertNotExists(page.getByRole('button', { name: 'Create class' }))
   })
 })

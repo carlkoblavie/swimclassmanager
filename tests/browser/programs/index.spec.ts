@@ -50,10 +50,15 @@ test.group('Programs index', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index'))
-    await page.assertVisible('text=Learn to Swim')
-    await page.assertVisible('text=Beginners')
-    await page.assertVisible('text=4-7')
-    await page.assertVisible('text=GHS 50.00')
+    const cards = page.getByRole('list', { name: 'Programs', exact: true })
+    await page.assertVisible(cards.getByText('Learn to Swim'))
+
+    // The program's page lists its levels with age group and fee.
+    const programPage = await visit(`${route('programs.index')}?programId=${program.id}`)
+    const details = programPage.getByRole('region', { name: 'Details', exact: true })
+    await programPage.assertVisible(details.getByText('Beginners'))
+    await programPage.assertVisible(details.getByText('4-7'))
+    await programPage.assertVisible(details.getByText('GHS 50.00'))
   })
 
   test('shows an empty-catalog message', async ({ visit, route, browserContext }) => {
@@ -98,7 +103,7 @@ test.group('Programs index', (group) => {
     await joinSchool(userB, schoolB, RoleName.PARENT)
     await browserContext.loginAs(userB)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(`${route('programs.index')}?programId=${program.id}`)
     await page.assertVisible('text=GHS 50.00')
     await page.assertNotExists('text=GHS 40.00')
     await page.assertNotExists('text=Unavailable')
@@ -143,13 +148,14 @@ test.group('Programs index', (group) => {
     await seedSwimYear(school)
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Water Discovery/ }).click()
+    const page = await visit(
+      `${route('programs.index')}?programId=${program.id}&levelId=${level.id}&stageId=${stage.id}`
+    )
     await page.assertVisible('text=Link a curriculum to schedule classes')
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
   })
 
-  test('the expanded program row has no Add level button: levels are added in the program form', async ({
+  test('the program page has no Add level button: levels are added in the program form', async ({
     visit,
     route,
     browserContext,
@@ -157,19 +163,19 @@ test.group('Programs index', (group) => {
     const manager = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    await ProgramFactory.merge({
+    const program = await ProgramFactory.merge({
       name: 'Learn to Swim',
       organisationId: school.organisationId,
       description: 'This is Learn to swim for kids',
     }).create()
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(`${route('programs.index')}?programId=${program.id}`)
     await page.assertVisible('text=This program has no levels yet.')
     await page.assertNotExists(page.getByRole('button', { name: 'Add level' }))
   })
 
-  test('expanded stages list classes read-only: no code, edit or cancel', async ({
+  test('a stage lists classes read-only: no code, edit or cancel', async ({
     visit,
     route,
     browserContext,
@@ -203,15 +209,22 @@ test.group('Programs index', (group) => {
     await curriculumClasses[0][0].related('skills').attach([bankSkill.id])
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
+    const page = await visit(
+      `${route('programs.index')}?levelId=${level.id}&stageId=${levelStages[0].id}`
+    )
+    const details = page.getByRole('region', { name: 'Details', exact: true })
 
-    await page.assertVisible(page.getByRole('link', { name: 'Evening squad', exact: true }))
+    await page.assertVisible(details.getByRole('link', { name: /Evening squad/ }).first())
     await page.assertNotExists('text=ST90CL01')
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Edit Evening squad' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Cancel Evening squad' }))
-    await page.getByRole('button', { name: 'View details' }).click()
+
+    // The class page shows its details, with the curriculum skills, already open.
+    await details
+      .getByRole('link', { name: /Evening squad/ })
+      .first()
+      .click()
     await page.assertVisible(page.getByText('Front float'))
   })
 
@@ -240,10 +253,10 @@ test.group('Programs index', (group) => {
     })
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
-    // The curriculum objective ("Evening squad objective") now shows too: match the name link.
-    await page.assertVisible(page.getByRole('link', { name: 'Evening squad', exact: true }))
+    const page = await visit(
+      `${route('programs.index')}?levelId=${level.id}&stageId=${levelStages[0].id}`
+    )
+    await page.assertVisible(page.getByRole('link', { name: /Evening squad/ }).first())
     await page.assertNotExists(page.getByRole('button', { name: 'Duplicate Evening squad' }))
   })
 
@@ -278,10 +291,11 @@ test.group('Programs index', (group) => {
       }
       await browserContext.loginAs(user)
 
-      const page = await visit(route('programs.index'))
+      const page = await visit(`${route('programs.index')}?programId=${program.id}`)
 
-      await page.assertVisible('text=Learn to Swim')
-      await page.assertVisible('text=Beginners')
+      const details = page.getByRole('region', { name: 'Details', exact: true })
+      await page.assertVisible(details.getByRole('heading', { name: 'Learn to Swim' }))
+      await page.assertVisible(details.getByText('Beginners'))
       await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
     })
 })

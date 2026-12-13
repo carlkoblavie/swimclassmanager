@@ -143,7 +143,7 @@ test.group('Class content from the curriculum', (group) => {
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     await seedSwimYear(school)
-    const { curriculumClasses } = await seedLinkedLevel(school, {
+    const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school, {
       classNamesByStage: [['Stroke Correction INT000'], []],
     })
     const curriculumClass = curriculumClasses[0][0]
@@ -158,13 +158,17 @@ test.group('Class content from the curriculum', (group) => {
     await curriculumClass.related('skills').attach([catchSkill.id])
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
+    const page = await visit(
+      `${route('programs.index')}?levelId=${level.id}&stageId=${levelStages[0].id}`
+    )
+    const details = page.getByRole('region', { name: 'Details', exact: true })
 
-    await page.assertVisible(page.getByText('Stroke Correction INT000', { exact: true }))
-    await page.assertVisible(page.getByText('30 min · No lessons yet'))
+    await page.assertVisible(details.getByText('Stroke Correction INT000', { exact: true }))
+    await page.assertVisible(details.getByText('No lessons this term'))
+
+    // Opening the class card shows its details, already open.
+    await details.getByRole('link', { name: /Stroke Correction INT000/ }).click()
     await page.assertVisible(page.getByRole('button', { name: 'Schedule lessons' }))
-    await page.getByRole('button', { name: 'View details' }).click()
 
     await page.assertVisible(page.getByText('Fix the freestyle catch').last())
     await page.assertVisible(page.getByText('Swim 10 metres with a high elbow'))

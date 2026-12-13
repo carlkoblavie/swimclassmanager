@@ -85,7 +85,8 @@ test.group('Programs authorization', (group) => {
     await browserContext.loginAs(admin)
 
     const index = await visit(route('programs.index'))
-    await index.assertVisible('text=Own Program')
+    const cards = index.getByRole('list', { name: 'Programs', exact: true })
+    await index.assertVisible(cards.getByText('Own Program'))
     await index.assertNotExists('text=Foreign Program')
 
     const show = await browserContext.newPage()

@@ -21,9 +21,6 @@ export type LevelClassRow = {
   prerequisites: { id: number; name: string }[]
 }
 
-/** A Level's curriculum classes keyed levelId → levelStageId. */
-export type LevelClasses = Record<number, Record<number, LevelClassRow[]>>
-
 /** One program in the Programs tree: Program → Level → Level stage → curriculum class. */
 export type ProgramTreeNode = {
   id: number

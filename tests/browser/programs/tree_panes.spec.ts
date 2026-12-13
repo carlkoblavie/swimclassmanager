@@ -240,7 +240,11 @@ test.group('Programs tree panes', (group) => {
     await levelPage.assertVisible(drawer)
     await levelPage.assertVisible(drawer.getByLabel('Your fee (GHS)'))
     await levelPage.assertVisible(drawer.getByRole('switch', { name: 'Available to your school' }))
-    await levelPage.assertVisible(levelPage.getByLabel('Curriculum', { exact: true }))
+    await levelPage.assertVisible(
+      levelPage
+        .getByRole('dialog', { name: 'Level settings' })
+        .getByLabel('Curriculum', { exact: true })
+    )
     await levelPage.assertVisible(levelPage.getByRole('button', { name: 'Save curriculum' }))
     await levelPage.assertNotExists(levelPage.getByRole('link', { name: 'Edit in Curriculum' }))
     await levelPage.assertNotExists(levelPage.getByRole('button', { name: 'Schedule lessons' }))
@@ -281,7 +285,9 @@ test.group('Programs tree panes', (group) => {
     )
     await page.assertNotExists(page.getByText('Level settings'))
     await page.assertNotExists(page.getByRole('button', { name: 'Settings', exact: true }))
-    await page.assertNotExists(page.getByLabel('Curriculum', { exact: true }))
+    await page.assertNotExists(
+      page.getByRole('dialog', { name: 'Level settings' }).getByLabel('Curriculum', { exact: true })
+    )
     await page.assertNotExists(page.getByRole('button', { name: 'Save curriculum' }))
     await page.assertNotExists(page.getByRole('link', { name: 'Edit in Curriculum' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Manage' }))

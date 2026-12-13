@@ -77,7 +77,9 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await openLevelSettings(page)
-    const picker = page.getByLabel('Curriculum', { exact: true })
+    const picker = page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByLabel('Curriculum', { exact: true })
     await picker.waitFor()
     const options = await picker.locator('option').allInnerTexts()
     assert.includeMembers(options, ['No curriculum', 'Watersmart'])
@@ -110,7 +112,10 @@ test.group('Level curriculum', (group) => {
     assert.equal(linked.stageCount, 2)
 
     await openLevelSettings(page)
-    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'No curriculum' })
+    await page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByLabel('Curriculum', { exact: true })
+      .selectOption({ label: 'No curriculum' })
     await page.getByRole('button', { name: 'Save curriculum' }).click()
     await page.getByRole('button', { name: 'Change curriculum' }).click()
     await page.assertTextContains('body', 'Level unlinked from its curriculum.')
@@ -175,7 +180,10 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await openLevelSettings(page)
-    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
+    await page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByLabel('Curriculum', { exact: true })
+      .selectOption({ label: 'Watersmart' })
     await page.getByLabel('1  Starter').check()
     await page.getByRole('button', { name: 'Save curriculum' }).click()
     await page.getByRole('button', { name: 'Change curriculum' }).click()
@@ -236,7 +244,9 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('programs.edit', { id: level.programId }))
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
-    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
+    await page
+      .getByRole('combobox', { name: 'Curriculum', exact: true })
+      .selectOption({ label: 'Watersmart' })
     await page.getByLabel('2  Improver').check()
     await page.getByRole('button', { name: 'Save level' }).click()
     await page.getByRole('button', { name: 'Save changes' }).click()
@@ -262,7 +272,10 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await openLevelSettings(page)
-    await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
+    await page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByLabel('Curriculum', { exact: true })
+      .selectOption({ label: 'Watersmart' })
     for (const label of ['1  Starter', '2  Improver', '3  Survivor', '4  Swimmer']) {
       await page.assertVisible(page.getByLabel(label))
     }
@@ -306,7 +319,10 @@ test.group('Level curriculum', (group) => {
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await openLevelSettings(page)
-    await page.getByLabel('Curriculum', { exact: true }).waitFor()
+    await page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByLabel('Curriculum', { exact: true })
+      .waitFor()
     await page.assertNotExists('text=Saving will remove:')
 
     await page.getByLabel('2  Improver').uncheck()
