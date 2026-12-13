@@ -615,25 +615,6 @@ export default class ClassSeriesAuthoringService {
     })
   }
 
-  async cancel(swimmingClass: SwimmingClass): Promise<SwimmingClass> {
-    return db.transaction(async (trx) => {
-      const lessons = await ClassLesson.query({ client: trx })
-        .where('swimmingClassId', swimmingClass.id)
-        .select('id')
-      const lessonIds = lessons.map((lesson) => lesson.id)
-
-      if (lessonIds.length > 0) {
-        await LessonActivity.query({ client: trx }).whereIn('classLessonId', lessonIds).delete()
-        await trx.from('enrollment_lessons').whereIn('class_lesson_id', lessonIds).delete()
-        await ClassLesson.query({ client: trx }).whereIn('id', lessonIds).delete()
-      }
-
-      swimmingClass.useTransaction(trx)
-      swimmingClass.cancel()
-      await swimmingClass.save()
-      return swimmingClass
-    })
-  }
   protected assertDateWithinTerm(date: DateTime, term: Term): void {
     if (date < term.startsOn.startOf('day') || date > term.endsOn.startOf('day')) {
       throw new ClassAuthoringException(

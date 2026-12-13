@@ -29,9 +29,11 @@ export default class SwimmingClass extends SwimmingClassSchema {
   @belongsTo(() => LevelStage)
   declare levelStage: BelongsTo<typeof LevelStage>
 
+  // Legacy until release 3: prerequisites now come from the curriculum class.
   @belongsTo(() => LevelStage, { foreignKey: 'prerequisiteStageId' })
   declare prerequisiteStage: BelongsTo<typeof LevelStage>
 
+  // Legacy until release 3: a class's skills now come from the curriculum class.
   @hasMany(() => ClassSkill)
   declare classSkills: HasMany<typeof ClassSkill>
 
