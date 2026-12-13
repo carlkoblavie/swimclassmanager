@@ -482,9 +482,9 @@ export interface Registry {
       body: {}
       paramsTuple: []
       params: {}
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/program').programSelectionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'programs.create': {
@@ -518,9 +518,9 @@ export interface Registry {
       body: {}
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/program').programSelectionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'programs.edit': {
@@ -566,9 +566,9 @@ export interface Registry {
       body: {}
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/program').programSelectionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/levels_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/levels_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/levels_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'level_settings.update': {

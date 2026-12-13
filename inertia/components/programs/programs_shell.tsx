@@ -4,10 +4,8 @@ import { router, usePage } from '@inertiajs/react'
 import { Box, Collapse, Select, UnstyledButton, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import type { Data } from '@generated/data'
-import { urlFor } from '~/client'
 import ShellCrumbs, { type Breadcrumb } from '~/components/curriculum/shell_crumbs'
 import ShellHeader from '~/components/curriculum/shell_header'
-import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   classes,
   curriculumIcon,
@@ -19,6 +17,7 @@ import {
   ui,
 } from '~/components/curriculum/curriculum_ui'
 import type { ProgramTreeNode, ProgramTreeSelection } from '~/types'
+import { programsHref } from '~/components/programs/programs_href'
 
 export type ProgramsShellProps = {
   tree: ProgramTreeNode[]
@@ -102,7 +101,6 @@ function TreePanel({
       }
       return next
     })
-  const qs = termId !== null ? { termId } : {}
 
   return (
     <nav
@@ -136,7 +134,7 @@ function TreePanel({
                 )}
                 <UnstyledButton
                   component={Link}
-                  href={urlFor('programs.show', { id: program.id }, { qs })}
+                  href={programsHref({ programId: program.id }, termId)}
                   title={program.name}
                   className={classes.row}
                   aria-current={programOn ? 'page' : undefined}
@@ -197,7 +195,7 @@ function TreePanel({
                           />
                           <UnstyledButton
                             component={Link}
-                            href={urlFor('levels.show', { id: level.id }, { qs })}
+                            href={programsHref({ levelId: level.id }, termId)}
                             title={level.name}
                             className={classes.row}
                             aria-current={levelHere ? 'page' : undefined}
@@ -237,7 +235,6 @@ function TreePanel({
                               </p>
                             )}
                             {level.stages.map((stage) => {
-                              const accent = stageAccent(stage.position)
                               const stageOpen = open.has(`s:${stage.id}`)
                               const stageOn =
                                 stage.id === selected.stageId && !selected.curriculumClassId
@@ -249,9 +246,15 @@ function TreePanel({
                                       label={stage.name}
                                       onToggle={() => toggle(`s:${stage.id}`)}
                                     />
-                                    <div
+                                    <UnstyledButton
+                                      component={Link}
+                                      href={programsHref(
+                                        { levelId: level.id, stageId: stage.id },
+                                        termId
+                                      )}
                                       aria-current={stageOn ? 'page' : undefined}
                                       title={stage.name}
+                                      className={classes.row}
                                       style={{
                                         ...rowBase,
                                         minWidth: 0,
@@ -261,16 +264,19 @@ function TreePanel({
                                         background: stageOn ? ui.tile : 'transparent',
                                       }}
                                     >
-                                      <IconTile
-                                        size={18}
-                                        radius={9}
-                                        bg={accent.tint}
-                                        fg={accent.text}
-                                        fontSize={10}
-                                        hidden
+                                      <span
+                                        aria-hidden="true"
+                                        style={{
+                                          flex: 'none',
+                                          minWidth: 12,
+                                          fontSize: 11.5,
+                                          fontWeight: 700,
+                                          color: ui.faint,
+                                          textAlign: 'right',
+                                        }}
                                       >
                                         {stage.position}
-                                      </IconTile>
+                                      </span>
                                       <span
                                         style={{
                                           ...truncate,
@@ -288,7 +294,7 @@ function TreePanel({
                                           {` ${stage.classes.length === 1 ? 'class' : 'classes'}`}
                                         </VisuallyHidden>
                                       </span>
-                                    </div>
+                                    </UnstyledButton>
                                   </div>
                                   {stageOpen &&
                                     stage.classes.map((entry) => {
@@ -296,11 +302,20 @@ function TreePanel({
                                         level.id === selected.levelId &&
                                         entry.curriculumClassId === selected.curriculumClassId
                                       return (
-                                        <div
+                                        <UnstyledButton
+                                          component={Link}
                                           key={entry.curriculumClassId}
+                                          href={programsHref(
+                                            {
+                                              levelId: level.id,
+                                              classId: entry.curriculumClassId,
+                                            },
+                                            termId
+                                          )}
                                           title={entry.name}
                                           aria-current={classOn ? 'page' : undefined}
                                           data-testid="program-tree-class"
+                                          className={classes.row}
                                           style={{
                                             ...rowBase,
                                             gap: 8,
@@ -328,13 +343,13 @@ function TreePanel({
                                                 width: 6,
                                                 height: 6,
                                                 borderRadius: 3,
-                                                background: accent.color,
+                                                background: ui.faint,
                                               }}
                                             >
                                               <VisuallyHidden>Lessons this term</VisuallyHidden>
                                             </span>
                                           )}
-                                        </div>
+                                        </UnstyledButton>
                                       )
                                     })}
                                 </div>
@@ -376,14 +391,20 @@ function TermPicker({
       disabled={terms.length === 0}
       allowDeselect={false}
       mb="sm"
-      onChange={(termId) =>
-        termId &&
+      onChange={(termId) => {
+        if (!termId) {
+          return
+        }
+        // Keep the selection (and any other query) and switch the term only.
+        const [path, query = ''] = url.split('?')
+        const params = new URLSearchParams(query)
+        params.set('termId', termId)
         router.get(
-          `${url.split('?')[0]}?termId=${termId}`,
+          `${path}?${params.toString()}`,
           {},
           { preserveState: true, preserveScroll: true }
         )
-      }
+      }}
     />
   )
 }
@@ -459,10 +480,10 @@ export default function ProgramsShell({
               </Collapse>
             </div>
           )}
-          <div style={{ minWidth: 0 }}>
+          <section aria-label="Details" style={{ minWidth: 0 }}>
             <ShellCrumbs breadcrumbs={breadcrumbs} />
             {children}
-          </div>
+          </section>
         </div>
       </div>
     </Box>

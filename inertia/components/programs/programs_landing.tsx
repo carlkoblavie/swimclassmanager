@@ -14,6 +14,7 @@ import {
   ui,
 } from '~/components/curriculum/curriculum_ui'
 import { Guard } from '~/utils/permissions'
+import { programsHref } from '~/components/programs/programs_href'
 
 /** The Programs landing pane: a short intro and a card per program. */
 export default function ProgramsLanding({
@@ -23,8 +24,6 @@ export default function ProgramsLanding({
   programs: Data.Program.Variants['forCard'][]
   termId: number | null
 }) {
-  const qs = termId !== null ? { termId } : {}
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Panel style={{ padding: '20px 22px' }}>
@@ -70,7 +69,7 @@ export default function ProgramsLanding({
           {programs.map((program, index) => (
             <li key={program.id} style={{ minWidth: 0 }}>
               <Link
-                href={urlFor('programs.show', { id: program.id }, { qs })}
+                href={programsHref({ programId: program.id }, termId)}
                 className={classes.card}
                 style={{
                   display: 'flex',

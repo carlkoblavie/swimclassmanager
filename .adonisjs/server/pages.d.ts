@@ -36,12 +36,10 @@ declare module '@adonisjs/inertia/types' {
     'landing': ExtractProps<(typeof import('../../inertia/pages/landing.tsx'))['default']>
     'learners/show': ExtractProps<(typeof import('../../inertia/pages/learners/show.tsx'))['default']>
     'lessons/index': ExtractProps<(typeof import('../../inertia/pages/lessons/index.tsx'))['default']>
-    'levels/show': ExtractProps<(typeof import('../../inertia/pages/levels/show.tsx'))['default']>
     'members/index': ExtractProps<(typeof import('../../inertia/pages/members/index.tsx'))['default']>
     'programs/create': ExtractProps<(typeof import('../../inertia/pages/programs/create.tsx'))['default']>
     'programs/edit': ExtractProps<(typeof import('../../inertia/pages/programs/edit.tsx'))['default']>
     'programs/index': ExtractProps<(typeof import('../../inertia/pages/programs/index.tsx'))['default']>
-    'programs/show': ExtractProps<(typeof import('../../inertia/pages/programs/show.tsx'))['default']>
     'release': ExtractProps<(typeof import('../../inertia/pages/release.tsx'))['default']>
     'schools/create': ExtractProps<(typeof import('../../inertia/pages/schools/create.tsx'))['default']>
     'settings/swim_years': ExtractProps<(typeof import('../../inertia/pages/settings/swim_years.tsx'))['default']>

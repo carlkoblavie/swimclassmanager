@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { Anchor, Button, Card, Group, NativeSelect, Stack, Text } from '@mantine/core'
-import { Form, Link } from '@adonisjs/inertia/react'
-import { urlFor } from '~/client'
+import { Button, Card, Group, NativeSelect, Stack, Text } from '@mantine/core'
+import { Form } from '@adonisjs/inertia/react'
 import { Guard } from '~/utils/permissions'
 import CurriculumStageChecklist, { StageChangeNotes } from '~/components/curriculum_stage_checklist'
 
@@ -23,9 +22,17 @@ type Props = {
   link: LevelCurriculumLink
   options: LevelCurriculumOption[]
   currentStages: { name: string; position: number }[]
+  // The Programs page term to return to after saving.
+  termId?: number | null
 }
 
-export default function LevelCurriculumPanel({ levelId, link, options, currentStages }: Props) {
+export default function LevelCurriculumPanel({
+  levelId,
+  link,
+  options,
+  currentStages,
+  termId = null,
+}: Props) {
   const [curriculumId, setCurriculumId] = useState(link.curriculumId?.toString() ?? '')
   const [stageCount, setStageCount] = useState(link.stageCount ?? 0)
 
@@ -40,6 +47,7 @@ export default function LevelCurriculumPanel({ levelId, link, options, currentSt
           <Form route="level_curricula.update" routeParams={{ id: levelId }}>
             {({ processing }) => (
               <Stack gap="md" align="flex-start">
+                {termId !== null && <input type="hidden" name="termId" value={termId} />}
                 <Group align="flex-start" gap="xl" wrap="wrap">
                   <NativeSelect
                     label="Curriculum"
@@ -102,22 +110,9 @@ export default function LevelCurriculumPanel({ levelId, link, options, currentSt
       </Guard>
 
       {link.curriculumId && (
-        <Stack gap="sm">
-          <Group justify="space-between">
-            <Text size="xs" tt="uppercase" c="dimmed" fw={700}>
-              Stages from {link.curriculumName}
-            </Text>
-            <Guard for="program.manage">
-              <Anchor
-                component={Link}
-                href={urlFor('curricula.show', { id: link.curriculumId })}
-                size="sm"
-              >
-                Edit in Curriculum
-              </Anchor>
-            </Guard>
-          </Group>
-        </Stack>
+        <Text size="xs" tt="uppercase" c="dimmed" fw={700}>
+          Stages from {link.curriculumName}
+        </Text>
       )}
     </Stack>
   )

@@ -11,7 +11,7 @@ export default class LevelSettingsController {
       .where('id', params.id)
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .firstOrFail()
-    const { fee, available } = await request.validateUsing(updateLevelSettingsValidator)
+    const { fee, available, termId } = await request.validateUsing(updateLevelSettingsValidator)
 
     await SchoolLevelSetting.updateOrCreate(
       { schoolId, levelId: level.id },
@@ -19,6 +19,8 @@ export default class LevelSettingsController {
     )
 
     session.flash('success', 'Level settings updated.')
-    return response.redirect().toRoute('programs.index')
+    return response
+      .redirect()
+      .toRoute('programs.index', {}, { qs: { levelId: level.id, ...(termId ? { termId } : {}) } })
   }
 }

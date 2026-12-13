@@ -41,15 +41,19 @@ test.group('Programs tree', (group) => {
 
     const programLink = tree.getByRole('link', { name: 'Learn to Swim' })
     await page.assertVisible(programLink)
+    // Tree links keep to the Programs page: the selection lives in the query string.
     assert.equal(
       await programLink.getAttribute('href'),
-      `/programs/${program.id}?termId=${term.id}`
+      `/programs?termId=${term.id}&programId=${program.id}`
     )
 
     await tree.getByRole('button', { name: 'Expand Learn to Swim' }).click()
     const levelLink = tree.getByRole('link', { name: 'Level One' })
     await page.assertVisible(levelLink)
-    assert.equal(await levelLink.getAttribute('href'), `/levels/${level.id}?termId=${term.id}`)
+    assert.equal(
+      await levelLink.getAttribute('href'),
+      `/programs?termId=${term.id}&levelId=${level.id}`
+    )
 
     await tree.getByRole('button', { name: 'Expand Level One' }).click()
     await page.assertVisible(tree.getByText('Starter', { exact: true }))

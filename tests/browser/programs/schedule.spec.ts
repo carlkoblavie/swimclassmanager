@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import type { Page } from 'playwright'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { DateTime } from 'luxon'
@@ -20,6 +21,11 @@ import {
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { RoleName } from '#values/role'
 
+/** The Programs page's right pane (the tree sits beside it). */
+function detailsPane(page: Page) {
+  return page.getByRole('region', { name: 'Details', exact: true })
+}
+
 test.group('Programs page scheduling', (group) => {
   group.each.setup(async () => {
     const truncate = await testUtils.db().truncate()
@@ -27,7 +33,7 @@ test.group('Programs page scheduling', (group) => {
     return truncate
   })
 
-  test('each stage lists its curriculum classes with Schedule lessons', async ({
+  test('each stage lists its curriculum classes; a class opens with Schedule lessons', async ({
     visit,
     route,
     browserContext,
@@ -36,16 +42,22 @@ test.group('Programs page scheduling', (group) => {
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     await seedSwimYear(school)
-    await seedLinkedLevel(school)
+    const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school)
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
+    const page = await visit(
+      route('programs.index', {}, { qs: { levelId: level.id, stageId: levelStages[0].id } })
+    )
+    const pane = detailsPane(page)
 
-    await page.assertVisible(page.getByText('Water Confidence WTS001', { exact: true }))
-    await page.assertVisible(page.getByText('Body Position WTS002', { exact: true }))
-    await page.assertNotExists(page.getByText('Improver WTI000', { exact: true }))
-    await page.assertElementsCount(page.getByRole('button', { name: 'Schedule lessons' }), 2)
+    await page.assertVisible(pane.getByText('Water Confidence WTS001', { exact: true }))
+    await page.assertVisible(pane.getByText('Body Position WTS002', { exact: true }))
+    await page.assertNotExists(pane.getByText('Improver WTI000', { exact: true }).first())
+    // The stage lists its classes as cards; scheduling lives on each class.
+    await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
+    await pane.getByRole('link', { name: /Water Confidence WTS001/ }).click()
+    await page.assertQueryString({ classId: String(curriculumClasses[0][0].id) })
+    await page.assertElementsCount(page.getByRole('button', { name: 'Schedule lessons' }), 1)
   })
 
   test('scheduling from a stage row creates lessons', async ({ visit, route, browserContext }) => {
@@ -53,13 +65,18 @@ test.group('Programs page scheduling', (group) => {
     const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
     await joinSchool(manager, school, RoleName.ADMINISTRATOR)
     await seedSwimYear(school)
-    await seedLinkedLevel(school)
+    const { level, curriculumClasses } = await seedLinkedLevel(school)
     await browserContext.loginAs(manager)
     // Next week, Monday to Sunday: always inside the seeded term.
     const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
+    const page = await visit(
+      route(
+        'programs.index',
+        {},
+        { qs: { levelId: level.id, classId: curriculumClasses[0][0].id } }
+      )
+    )
     await page.getByRole('button', { name: 'Schedule lessons' }).first().click()
     await page.getByLabel('Start date').fill(monday.toISODate()!)
     await page.getByLabel('End date').fill(monday.plus({ days: 6 }).toISODate()!)
@@ -70,7 +87,7 @@ test.group('Programs page scheduling', (group) => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     await page.assertVisible(page.getByText('2 lessons generated.'))
-    await page.assertVisible(page.getByText(/2 lessons ·/))
+    await page.assertVisible(detailsPane(page).getByText(/2 lessons ·/))
   })
 
   test('the schedule form starts today (or at a later term start) and counts the lessons', async ({
@@ -90,13 +107,18 @@ test.group('Programs page scheduling', (group) => {
       startsOn: termTwoStart,
       endsOn: DateTime.now().plus({ months: 8 }).endOf('month'),
     })
-    await seedLinkedLevel(school)
+    const { level, curriculumClasses } = await seedLinkedLevel(school)
     await browserContext.loginAs(manager)
     const today = DateTime.now().toISODate()!
     const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
+    const page = await visit(
+      route(
+        'programs.index',
+        {},
+        { qs: { levelId: level.id, classId: curriculumClasses[0][0].id } }
+      )
+    )
     await page.getByRole('button', { name: 'Schedule lessons' }).first().click()
 
     // The running term started last month: the form starts today, not in the past.
@@ -139,7 +161,9 @@ test.group('Programs page scheduling', (group) => {
     await browserContext.loginAs(manager)
     const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(
+      route('programs.index', {}, { qs: { levelId: level.id, termId: term.id } })
+    )
     await sendPageRequest(page, 'POST', urlFor('lessons.store'), {
       termId: term.id,
       levelId: level.id,
@@ -151,17 +175,18 @@ test.group('Programs page scheduling', (group) => {
     })
 
     await page.reload()
-    await page.getByRole('button', { name: /Starter/ }).click()
-    await page.assertVisible(page.getByText(/2 lessons ·/))
-    await page.assertVisible(page.getByText(/2 of 10 lessons generated/))
+    const pane = detailsPane(page)
+    // The Level's class cards show the term's lessons; the header counts them against the
+    // Level's per-term lesson cap.
+    await page.assertVisible(pane.getByText('2 lessons this term'))
+    await page.assertVisible(pane.getByText(/2 of 10 lessons generated/))
 
     await page.getByLabel('Term', { exact: true }).first().click()
     await page.getByRole('option', { name: 'Term 2' }).click()
 
-    await page.assertNotExists(page.getByText(/2 lessons ·/))
-    await page.assertElementsCount(page.getByText('No lessons yet'), 2)
-    // The Level's lesson cap is per term: the header counts Term 2's lessons only.
-    await page.assertVisible(page.getByText(/0 of 10 lessons generated/))
+    await page.assertNotExists(pane.getByText('2 lessons this term'))
+    await page.assertElementsCount(pane.getByText('No lessons this term'), 3)
+    await page.assertVisible(pane.getByText(/0 of 10 lessons generated/))
   })
 
   test('an unlinked Level shows "Link a curriculum to schedule classes"', async ({
@@ -193,9 +218,7 @@ test.group('Programs page scheduling', (group) => {
     })
     await browserContext.loginAs(manager)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Water Discovery/ }).click()
-
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await page.assertVisible(page.getByText('Link a curriculum to schedule classes'))
     await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
   })
@@ -210,7 +233,7 @@ test.group('Programs page scheduling', (group) => {
     const teacher = await UserFactory.apply('completed').create()
     const membership = await joinSchool(teacher, school, RoleName.TEACHER)
     await seedSwimYear(school)
-    const { levelStages } = await seedLinkedLevel(school)
+    const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school)
     await StageInstructor.create({
       schoolId: school.id,
       levelStageId: levelStages[0].id,
@@ -221,14 +244,29 @@ test.group('Programs page scheduling', (group) => {
     await browserContext.loginAs(teacher)
     const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Improver/ }).click()
-    await page.assertVisible(page.getByText('Improver WTI000', { exact: true }))
-    await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
+    const improver = await visit(
+      route(
+        'programs.index',
+        {},
+        { qs: { levelId: level.id, classId: curriculumClasses[1][0].id } }
+      )
+    )
+    await improver.assertVisible(
+      detailsPane(improver).getByText('Improver WTI000', { exact: true }).first()
+    )
+    await improver.assertNotExists(improver.getByRole('button', { name: 'Schedule lessons' }))
 
-    await page.getByRole('button', { name: /Starter/ }).click()
-    await page.assertVisible(page.getByText('Water Confidence WTS001', { exact: true }))
-    await page.assertElementsCount(page.getByRole('button', { name: 'Schedule lessons' }), 2)
+    const page = await visit(
+      route(
+        'programs.index',
+        {},
+        { qs: { levelId: level.id, classId: curriculumClasses[0][0].id } }
+      )
+    )
+    await page.assertVisible(
+      detailsPane(page).getByText('Water Confidence WTS001', { exact: true }).first()
+    )
+    await page.assertElementsCount(page.getByRole('button', { name: 'Schedule lessons' }), 1)
 
     await page.getByRole('button', { name: 'Schedule lessons' }).first().click()
     await page.getByLabel('Start date').fill(monday.toISODate()!)
@@ -239,7 +277,7 @@ test.group('Programs page scheduling', (group) => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     await page.assertVisible(page.getByText('2 lessons generated.'))
-    await page.assertVisible(page.getByText(/2 lessons ·/))
+    await page.assertVisible(detailsPane(page).getByText(/2 lessons ·/))
   })
 
   test('a supporting teacher sees classes read-only: no Schedule lessons, no edit controls', async ({
@@ -252,7 +290,7 @@ test.group('Programs page scheduling', (group) => {
     const teacher = await UserFactory.apply('completed').create()
     const membership = await joinSchool(teacher, school, RoleName.TEACHER)
     await seedSwimYear(school)
-    const { program, level, levelStages } = await seedLinkedLevel(school)
+    const { program, level, levelStages, curriculumClasses } = await seedLinkedLevel(school)
     await StageInstructor.create({
       schoolId: school.id,
       levelStageId: levelStages[0].id,
@@ -262,21 +300,32 @@ test.group('Programs page scheduling', (group) => {
     })
     await browserContext.loginAs(teacher)
 
-    const page = await visit(route('programs.index'))
-    await page.getByRole('button', { name: /Starter/ }).click()
+    const page = await visit(
+      route(
+        'programs.index',
+        {},
+        { qs: { levelId: level.id, classId: curriculumClasses[0][0].id } }
+      )
+    )
 
-    await page.assertVisible(page.getByText('Water Confidence WTS001', { exact: true }))
+    await page.assertVisible(
+      detailsPane(page).getByText('Water Confidence WTS001', { exact: true }).first()
+    )
     await page.assertNotExists(page.getByRole('button', { name: 'Schedule lessons' }))
     await page.assertNotExists(page.getByRole('link', { name: 'Create program' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Edit' }))
     await page.assertNotExists(page.getByRole('button', { name: `Remove ${program.name}` }))
     await page.assertNotExists(page.getByRole('button', { name: 'Manage' }))
-    await page.assertNotExists(page.getByRole('link', { name: program.name }))
-    await page.assertNotExists(page.getByRole('link', { name: level.name }))
+    // Program and Level names open them in the tree (read-only), never their edit pages.
+    await page.assertNotExists(
+      page.locator(`a[href^="${route('programs.edit', { id: program.id })}"]`)
+    )
+    await page.assertNotExists(page.locator('a[href^="/levels/"]'))
   })
 
+  // programs.show now opens the program in the tree, read-only (see tree_panes.spec.ts).
   test('a teacher cannot open a program editing page ({routeName})')
-    .with([{ routeName: 'programs.show' as const }, { routeName: 'programs.edit' as const }])
+    .with([{ routeName: 'programs.edit' as const }])
     .run(async ({ assert, visit, route, browserContext }, { routeName }) => {
       const owner = await UserFactory.apply('completed').create()
       const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
@@ -310,11 +359,13 @@ test.group('Programs page scheduling', (group) => {
         .create()
       await joinSchool(colleague, school, RoleName.TEACHER)
       await seedSwimYear(school)
-      await seedLinkedLevel(school)
+      const { level, levelStages } = await seedLinkedLevel(school)
       await browserContext.loginAs(viewer)
 
-      const page = await visit(route('programs.index'))
-      await page.assertVisible(page.getByRole('button', { name: /Starter/ }))
+      const page = await visit(
+        route('programs.index', {}, { qs: { levelId: level.id, stageId: levelStages[0].id } })
+      )
+      await page.assertVisible(page.getByRole('region', { name: 'Starter' }))
 
       if (receivesEmails) {
         assert.include(await page.content(), 'colleague.teacher@example.com')
@@ -361,15 +412,21 @@ test.group('Programs page scheduling', (group) => {
       ])
       await browserContext.loginAs(viewer)
 
-      const page = await visit(route('programs.index'))
-      await page.getByRole('button', { name: /Improver/ }).click()
-      await page.assertVisible(page.getByText('Improver WTI000', { exact: true }))
+      const page = await visit(
+        route(
+          'programs.index',
+          {},
+          { qs: { levelId: level.id, classId: curriculumClasses[1][0].id } }
+        )
+      )
+      const pane = detailsPane(page)
+      await page.assertVisible(pane.getByText('Improver WTI000', { exact: true }).first())
 
       if (seesLessons) {
-        await page.assertVisible(page.getByText(/2 lessons ·/))
+        await page.assertVisible(pane.getByText(/2 lessons ·/))
       } else {
-        await page.assertNotExists(page.getByText(/2 lessons ·/))
-        await page.assertVisible(page.getByText('No lessons yet'))
+        await page.assertNotExists(pane.getByText(/2 lessons ·/))
+        await page.assertVisible(pane.getByText('No lessons yet'))
       }
     })
 })

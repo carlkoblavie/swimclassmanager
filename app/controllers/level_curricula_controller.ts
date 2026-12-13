@@ -17,9 +17,11 @@ export default class LevelCurriculaController {
       .where('id', params.id)
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .firstOrFail()
-    const { curriculumId, stageCount = null } = await request.validateUsing(
-      updateLevelCurriculumValidator
-    )
+    const {
+      curriculumId,
+      stageCount = null,
+      termId,
+    } = await request.validateUsing(updateLevelCurriculumValidator)
 
     try {
       await levelCurriculum.link(level, curriculumId, curriculumId === null ? null : stageCount)
@@ -38,6 +40,8 @@ export default class LevelCurriculaController {
       const range = stageCount === 1 ? 'stage 1' : `stages 1–${stageCount}`
       session.flash('success', `Level linked to ${curriculum.name}, ${range}.`)
     }
-    return response.redirect().back()
+    return response
+      .redirect()
+      .toRoute('programs.index', {}, { qs: { levelId: level.id, ...(termId ? { termId } : {}) } })
   }
 }

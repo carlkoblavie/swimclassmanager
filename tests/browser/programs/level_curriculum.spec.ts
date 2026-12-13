@@ -69,7 +69,7 @@ test.group('Level curriculum', (group) => {
     const { user, curriculum, level } = await setup()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('levels.show', { id: level.id }))
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     const picker = page.getByLabel('Curriculum', { exact: true })
     await picker.waitFor()
     const options = await picker.locator('option').allInnerTexts()
@@ -86,13 +86,16 @@ test.group('Level curriculum', (group) => {
       stages.map((stage) => stage.name),
       ['Starter', 'Improver']
     )
-    // Curriculum classes are not listed on the Level page.
-    await page.assertNotExists('text=Water Confidence WTS001')
-    const edit = page.getByRole('link', { name: 'Edit in Curriculum' })
-    assert.include(
-      (await edit.getAttribute('href'))!,
-      urlFor('curricula.show', { id: curriculum.id })
+    await page.assertPath(route('programs.index'))
+    await page.assertQueryString({ levelId: String(level.id) })
+    // The Level lists its curriculum classes as cards that open each class.
+    await page.assertVisible(
+      page
+        .getByRole('region', { name: 'Starter' })
+        .getByRole('link', { name: /Water Confidence WTS001/ })
     )
+    // The curriculum is edited from Curriculum, not linked from here.
+    await page.assertNotExists(page.getByRole('link', { name: 'Edit in Curriculum' }))
 
     const linked = await Level.findOrFail(level.id)
     assert.equal(linked.curriculumId, curriculum.id)
@@ -125,7 +128,7 @@ test.group('Level curriculum', (group) => {
     await level.merge({ curriculumId: curriculum.id, stageCount: 1 }).save()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('levels.show', { id: level.id }))
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await page.assertTextContains('body', 'Starter')
     await page.assertNotExists(page.getByRole('button', { name: 'Add class' }))
   })
@@ -160,7 +163,7 @@ test.group('Level curriculum', (group) => {
     }).create()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('levels.show', { id: level.id }))
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
     await page.getByLabel('1  Starter').check()
     await page.getByRole('button', { name: 'Save curriculum' }).click()
@@ -205,7 +208,7 @@ test.group('Level curriculum', (group) => {
     await level.merge({ curriculumId: curriculum.id, stageCount: 2 }).save()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('programs.index'))
+    const page = await visit(route('programs.index', {}, { qs: { programId: level.programId } }))
     await page.assertTextContains('body', 'Stages from Watersmart, 1–2 of 4')
     await page.assertNotExists(page.getByRole('button', { name: 'Add stage' }))
   })
@@ -245,7 +248,7 @@ test.group('Level curriculum', (group) => {
     const { user, level } = await setup()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('levels.show', { id: level.id }))
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
     for (const label of ['1  Starter', '2  Improver', '3  Survivor', '4  Swimmer']) {
       await page.assertVisible(page.getByLabel(label))
@@ -287,7 +290,7 @@ test.group('Level curriculum', (group) => {
     await level.merge({ curriculumId: curriculum.id, stageCount: 3 }).save()
     await browserContext.loginAs(user)
 
-    const page = await visit(route('levels.show', { id: level.id }))
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     await page.getByLabel('Curriculum', { exact: true }).waitFor()
     await page.assertNotExists('text=Saving will remove:')
 

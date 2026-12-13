@@ -201,16 +201,14 @@ router
     router
       .resource('programs', controllers.Programs)
       .where('id', router.matchers.number())
-      .use('index', middleware.authorize(['program.manage', 'lesson.generate']))
-      .use(
-        ['create', 'store', 'show', 'edit', 'update', 'destroy'],
-        middleware.authorize('program.manage')
-      )
+      // Program and Level pages open read-only in the tree for anyone who schedules lessons.
+      .use(['index', 'show'], middleware.authorize(['program.manage', 'lesson.generate']))
+      .use(['create', 'store', 'edit', 'update', 'destroy'], middleware.authorize('program.manage'))
 
     router
       .get('levels/:id', [controllers.Levels, 'show'])
       .where('id', router.matchers.number())
-      .use(middleware.authorize('program.manage'))
+      .use(middleware.authorize(['program.manage', 'lesson.generate']))
 
     router
       .patch('levels/:id/settings', [controllers.LevelSettings, 'update'])

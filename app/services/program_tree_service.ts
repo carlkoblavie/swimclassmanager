@@ -1,13 +1,24 @@
+import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
+import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
+import Invitation from '#models/invitation'
+import Level from '#models/level'
+import LevelStage from '#models/level_stage'
 import Membership from '#models/membership'
 import Program from '#models/program'
+import StageInstructor from '#models/stage_instructor'
 import SwimYear from '#models/swim_year'
 import SwimmingClass from '#models/swimming_class'
 import type Term from '#models/term'
 import type User from '#models/user'
 import { permissions } from '#start/permissions'
+import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
+import CurriculumOutlineService, { type LevelClassRow } from '#services/curriculum_outline_service'
+import { curriculumOptions } from '#services/curriculum_options'
+import StageInstructorService from '#services/stage_instructor_service'
 import SwimYearTransformer from '#transformers/swim_year_transformer'
+import { ClassInstructorRole } from '#values/class_instructor_role'
 import { RoleName } from '#values/role'
 
 /** One program in the Programs tree: Program → Level → Level stage → curriculum class. */
@@ -48,9 +59,16 @@ export type ProgramAccess = {
 
 /**
  * The Programs tree shown beside every Programs page, the term picker above it,
- * and who may see what in it.
+ * who may see what in it, and what each selected node shows on the right.
  */
+@inject()
 export default class ProgramTreeService {
+  constructor(
+    protected outline: CurriculumOutlineService,
+    protected capacity: ClassLessonCapacityService,
+    protected staffing: StageInstructorService
+  ) {}
+
   async accessFor(user: User, schoolId: number): Promise<ProgramAccess> {
     const membership = await Membership.query()
       .where('schoolId', schoolId)
@@ -204,6 +222,202 @@ export default class ProgramTreeService {
       termOptions: SwimYearTransformer.transform(termYears),
       selectedTermId: selectedTerm?.id ?? null,
       selected,
+    }
+  }
+
+  /**
+   * A selected program: its Levels (curriculum, this school's fee and availability) and
+   * each Level's lessons in the term. Drafts only open with program.manage.
+   */
+  async programNode(user: User, access: ProgramAccess, programId: number, termId: number | null) {
+    const schoolId = user.activeSchoolId!
+    const program = await Program.query()
+      .where('id', programId)
+      .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
+      .if(!access.canManage, (query) => query.withScopes((scopes) => scopes.active()))
+      .preload('levels', (levels) =>
+        levels
+          .preload('curriculum', (query) => query.preload('stages'))
+          .preload('schoolLevelSettings', (settings) => settings.where('schoolId', schoolId))
+          .preload('stages', (stages) => stages.orderBy('position'))
+          .orderBy('id')
+      )
+      .firstOrFail()
+    const levelLessonCounts = await this.capacity.countByLevel(
+      schoolId,
+      program.levels.map((level) => level.id),
+      termId
+    )
+
+    return {
+      program,
+      levelLessonCounts: Object.fromEntries(levelLessonCounts) as Record<number, number>,
+    }
+  }
+
+  /**
+   * A selected Level, or one of its stages, or one curriculum class in it: the Level, its
+   * stages' curriculum classes and the term's live class instances, narrowed to the stage or
+   * class when one is selected. Keeps the Programs page's rules: instructors only receive
+   * instances of stages they staff and may schedule only on stages they lead; the member
+   * list goes to staffing managers only; the curriculum link to program managers only.
+   */
+  async levelNode(
+    user: User,
+    access: ProgramAccess,
+    selection: { levelId?: number; stageId?: number; curriculumClassId?: number },
+    termId: number | null
+  ) {
+    const schoolId = user.activeSchoolId!
+    const organisationId = user.activeOrganisationId!
+
+    const stage = selection.stageId
+      ? await LevelStage.query()
+          .where('id', selection.stageId)
+          .if(selection.levelId, (query) => query.where('levelId', selection.levelId!))
+          .firstOrFail()
+      : null
+    // Levels of draft programs stay hidden until the program is active.
+    const level = await Level.query()
+      .where('id', stage?.levelId ?? selection.levelId ?? 0)
+      .withScopes((scopes) => scopes.forOrganisation(organisationId))
+      .if(!access.canManage, (query) =>
+        query.whereHas('program', (programQuery) => programQuery.whereNotNull('activatedAt'))
+      )
+      .preload('program')
+      .preload('curriculum', (query) => query.preload('stages'))
+      .preload('schoolLevelSettings', (settings) => settings.where('schoolId', schoolId))
+      .preload('stages', (stages) => stages.orderBy('position'))
+      .firstOrFail()
+    const curriculumClass = selection.curriculumClassId
+      ? await CurriculumClass.query()
+          .where('id', selection.curriculumClassId)
+          .where('organisationId', organisationId)
+          .firstOrFail()
+      : null
+    const curriculumClassId = curriculumClass?.id ?? null
+    // Staffing and scheduling belong to the stage and class panes; the Level pane only lists
+    // its classes as cards.
+    const showsStages = stage !== null || curriculumClassId !== null
+
+    // Each stage's curriculum classes, narrowed to the selection.
+    const stageRows: Record<number, LevelClassRow[]> = {}
+    for (const [levelStageId, rows] of await this.outline.levelClasses(level)) {
+      if (stage && levelStageId !== stage.id) {
+        continue
+      }
+      const shown =
+        curriculumClassId === null
+          ? rows
+          : rows.filter((row) => row.curriculumClassId === curriculumClassId)
+      if (curriculumClassId === null || shown.length > 0) {
+        stageRows[levelStageId] = shown
+      }
+    }
+
+    const classes =
+      access.canViewClasses && termId !== null
+        ? await SwimmingClass.query()
+            .where('schoolId', schoolId)
+            .where('termId', termId)
+            .where('levelId', level.id)
+            .whereNull('cancelledAt')
+            .if(stage, (query) => query.where('levelStageId', stage!.id))
+            .if(curriculumClassId !== null, (query) =>
+              query.where('curriculumClassId', curriculumClassId!)
+            )
+            .if(access.instructorMembershipId !== null, (query) =>
+              query.whereExists((existsQuery) => {
+                existsQuery
+                  .from('stage_instructors')
+                  .whereColumn(
+                    'stage_instructors.level_stage_id',
+                    'swimming_classes.level_stage_id'
+                  )
+                  .where('stage_instructors.school_id', schoolId)
+                  .where('stage_instructors.membership_id', access.instructorMembershipId!)
+              })
+            )
+            .preload('level', (levelQuery) => levelQuery.preload('program'))
+            .preload('term', (termQuery) => termQuery.preload('swimYear'))
+            .preload('levelStage')
+            .withScopes((scopes) => scopes.withCurriculumContent())
+            .preload('lessons', (lessonsQuery) => lessonsQuery.orderBy('date'))
+            .orderBy('levelStageId')
+            .orderBy('name')
+        : []
+    const stageInstructors = await this.staffing.mapForSchool(
+      schoolId,
+      showsStages ? level.stages.map((levelStage) => levelStage.id) : []
+    )
+
+    // Which stages this user may schedule for: instructors only their LEAD
+    // stages; everyone else gets null = no per-stage restriction.
+    let leadStageIds: number[] | null = null
+    if (showsStages && access.instructorMembershipId !== null) {
+      const leadRows = await StageInstructor.query()
+        .where('schoolId', schoolId)
+        .where('membershipId', access.instructorMembershipId)
+        .where('role', ClassInstructorRole.LEAD)
+        .select('levelStageId')
+      leadStageIds = leadRows.map((row) => row.levelStageId)
+    }
+
+    // Teachers and head coaches feed the stage instructor picker; only staffing
+    // managers receive the member list.
+    const instructorMemberships =
+      showsStages && access.canStaff
+        ? await Membership.query()
+            .where('schoolId', schoolId)
+            .whereHas('roles', (rolesQuery) => {
+              rolesQuery.whereIn('name', [
+                RoleName.TEACHER,
+                RoleName.ASSISTANT_COACH,
+                RoleName.HEAD_COACH,
+              ])
+            })
+            .preload('user')
+            .preload('roles')
+            .orderBy('id')
+        : []
+    // Teachers who were invited but have not accepted yet are assignable too.
+    const pendingInvitations =
+      showsStages && access.canStaff
+        ? await Invitation.query()
+            .where('schoolId', schoolId)
+            .whereHas('role', (roleQuery) =>
+              roleQuery.whereIn('name', [RoleName.TEACHER, RoleName.ASSISTANT_COACH])
+            )
+            .whereNull('acceptedAt')
+            .orderBy('id')
+        : []
+
+    const levelLessonCounts = await this.capacity.countByLevel(schoolId, [level.id], termId)
+
+    return {
+      level,
+      stageId: stage?.id ?? null,
+      curriculumClassId,
+      stageRows,
+      classes,
+      // Lessons per Level and term, for each class's "N of X" line.
+      classLessonCounts: await this.capacity.countByLevelAndTerm(schoolId, [level.id]),
+      // The Level's lesson cap is per term: the header counts the selected term's lessons.
+      levelLessonCount: levelLessonCounts.get(level.id) ?? 0,
+      stageInstructors,
+      leadStageIds,
+      instructorMemberships,
+      pendingInvitations,
+      curriculumLink: access.canManage
+        ? {
+            curriculumId: level.curriculumId,
+            stageCount: level.stageCount,
+            curriculumName: level.curriculum?.name ?? null,
+          }
+        : null,
+      curriculumOptions: access.canManage
+        ? await curriculumOptions(organisationId, level.curriculumId ? [level.curriculumId] : [])
+        : [],
     }
   }
 }

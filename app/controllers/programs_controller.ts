@@ -1,41 +1,120 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import { DateTime } from 'luxon'
-import Membership from '#models/membership'
 import Organisation from '#models/organisation'
 import Program from '#models/program'
-import SwimYear from '#models/swim_year'
-import SwimmingClass from '#models/swimming_class'
-import { permissions } from '#start/permissions'
 import ProgramAuthoringService from '#services/program_authoring_service'
 import ProgramTreeService from '#services/program_tree_service'
-import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
-import StageInstructorService from '#services/stage_instructor_service'
+import InvitationTransformer from '#transformers/invitation_transformer'
+import LevelTransformer from '#transformers/level_transformer'
+import MembershipTransformer from '#transformers/membership_transformer'
 import ProgramTransformer from '#transformers/program_transformer'
-import SwimYearTransformer from '#transformers/swim_year_transformer'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
-import { storeProgramValidator, updateProgramValidator } from '#validators/program'
+import {
+  programSelectionValidator,
+  storeProgramValidator,
+  updateProgramValidator,
+} from '#validators/program'
 import { curriculumOptions } from '#services/curriculum_options'
 
 export default class ProgramsController {
+  /**
+   * The Programs page: the tree on the left and, on the right, the node picked in the query
+   * string (`programId`, `levelId`, `stageId`, or `levelId` + `classId`), else the program
+   * cards. Only the selected node's data is loaded.
+   */
   @inject()
   async index({ auth, inertia, request }: HttpContext, programTree: ProgramTreeService) {
     const user = auth.getUserOrFail()
-    const requestedTermId = Number(request.input('termId') ?? 0) || null
+    const schoolId = user.activeSchoolId!
+    const query = await request.validateUsing(programSelectionValidator)
+    const access = await programTree.accessFor(user, schoolId)
+    const term = await programTree.termPicker(schoolId, query.termId ?? null)
+    const termId = term.selectedTerm?.id ?? null
 
-    // Draft programs are hidden until active: only members with program.manage
-    // see them (to prepare them for publishing). The landing pane lists programs
-    // only: no classes, lessons or member lists are sent.
-    const { canManage } = await programTree.accessFor(user, user.activeSchoolId!)
+    const empty = {
+      programs: [],
+      program: null,
+      level: null,
+      classes: [],
+      stageRows: {},
+      levelLessonCounts: {},
+      leadStageIds: null,
+      instructorOptions: [],
+      pendingInstructorOptions: [],
+      curriculumLink: null,
+      curriculumOptions: [],
+    }
+
+    // A Level, one of its stages, or a class within it.
+    if (query.levelId || query.stageId) {
+      const node = await programTree.levelNode(
+        user,
+        access,
+        {
+          levelId: query.levelId,
+          stageId: query.stageId,
+          curriculumClassId: query.levelId ? query.classId : undefined,
+        },
+        termId
+      )
+      const selected = {
+        programId: node.level.programId,
+        levelId: node.level.id,
+        ...(node.stageId ? { stageId: node.stageId } : {}),
+        ...(node.curriculumClassId ? { curriculumClassId: node.curriculumClassId } : {}),
+      }
+
+      return inertia.render('programs/index', {
+        ...(await programTree.shellProps(user, termId, selected)),
+        ...empty,
+        pane: node.curriculumClassId ? 'class' : node.stageId ? 'stage' : 'level',
+        // The stage instructors panel is for staffing managers only.
+        level: LevelTransformer.transform(
+          node.level,
+          schoolId,
+          access.canStaff ? node.stageInstructors : new Map()
+        ).useVariant('forClassOption'),
+        classes: SwimmingClassTransformer.transform(
+          node.classes,
+          node.classLessonCounts,
+          node.stageInstructors
+        ),
+        stageRows: node.stageRows,
+        levelLessonCounts: { [node.level.id]: node.levelLessonCount },
+        leadStageIds: node.leadStageIds,
+        instructorOptions: MembershipTransformer.transform(node.instructorMemberships),
+        pendingInstructorOptions: InvitationTransformer.transform(node.pendingInvitations),
+        curriculumLink: node.curriculumLink,
+        curriculumOptions: node.curriculumOptions,
+      })
+    }
+
+    if (query.programId) {
+      const node = await programTree.programNode(user, access, query.programId, termId)
+
+      return inertia.render('programs/index', {
+        ...(await programTree.shellProps(user, termId, { programId: node.program.id })),
+        ...empty,
+        pane: 'program',
+        program: ProgramTransformer.transform(node.program, schoolId),
+        levelLessonCounts: node.levelLessonCounts,
+      })
+    }
+
+    // Nothing selected: the program cards. Drafts only for program.manage.
     const programs = await Program.query()
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
-      .if(!canManage, (query) => query.withScopes((scopes) => scopes.active()))
+      .if(!access.canManage, (programsQuery) =>
+        programsQuery.withScopes((scopes) => scopes.active())
+      )
       .withCount('levels')
       .orderBy('name')
 
     return inertia.render('programs/index', {
-      ...(await programTree.shellProps(user, requestedTermId, {})),
-      programs: ProgramTransformer.transform(programs, user.activeSchoolId!).useVariant('forCard'),
+      ...(await programTree.shellProps(user, termId, {})),
+      ...empty,
+      pane: 'landing',
+      programs: ProgramTransformer.transform(programs, schoolId).useVariant('forCard'),
     })
   }
 
@@ -47,71 +126,22 @@ export default class ProgramsController {
     })
   }
 
-  async show({ params, auth, inertia }: HttpContext) {
+  /** The old program page: opens the program in the Programs tree. */
+  async show({ params, auth, request, response }: HttpContext) {
     const user = auth.getUserOrFail()
-    const schoolId = user.activeSchoolId!
-
-    const membership = await Membership.query()
-      .where('schoolId', schoolId)
-      .where('userId', user.id)
-      .first()
-    const access = membership ? await permissions.createAccessFor(membership) : undefined
-    const canManage = access?.allows('program.manage') ?? false
-    const canViewClasses = access?.allows('class.view') ?? false
-
-    // Draft programs stay hidden from members without program.manage.
     const program = await Program.query()
       .where('id', params.id)
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
-      .if(!canManage, (query) => query.withScopes((scopes) => scopes.active()))
-      .preload('levels', (levelsQuery) =>
-        levelsQuery
-          .preload('curriculum', (query) => query.preload('stages'))
-          .preload('schoolLevelSettings', (settingsQuery) =>
-            settingsQuery.where('schoolId', schoolId)
-          )
-          .preload('stages', (stagesQuery) =>
-            stagesQuery
-              .preload('skills', (skillsQuery) => skillsQuery.preload('activities'))
-              .orderBy('position')
-          )
-          .orderBy('id')
-      )
       .firstOrFail()
+    const { termId } = await request.validateUsing(programSelectionValidator)
 
-    const classes = canViewClasses
-      ? await SwimmingClass.query()
-          .where('schoolId', schoolId)
-          .whereHas('level', (levelQuery) => levelQuery.where('programId', program.id))
-          .preload('level', (levelQuery) => levelQuery.preload('program'))
-          .preload('term', (termQuery) => termQuery.preload('swimYear'))
-          .preload('levelStage')
-          .withScopes((scopes) => scopes.withCurriculumContent())
-          .preload('lessons', (lessonsQuery) => lessonsQuery.orderBy('date'))
-          .orderBy('weekday')
-          .orderBy('startTime')
-      : []
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevelAndTerm(
-      schoolId,
-      classes.map((swimmingClass) => swimmingClass.levelId)
-    )
-    const stageInstructors = await new StageInstructorService().mapForSchool(
-      schoolId,
-      program.levels.flatMap((level) => level.stages.map((stage) => stage.id))
-    )
-
-    const termYears = await SwimYear.query()
-      .where('schoolId', schoolId)
-      .where('endsOn', '>=', DateTime.now().toISODate()!)
-      .preload('terms', (termsQuery) => termsQuery.orderBy('position'))
-      .orderBy('startsOn')
-
-    return inertia.render('programs/show', {
-      program: ProgramTransformer.transform(program, schoolId, stageInstructors),
-      classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
-      termOptions: SwimYearTransformer.transform(termYears),
-      curriculumOptions: canManage ? await curriculumOptions(user.activeOrganisationId!) : [],
-    })
+    return response
+      .redirect()
+      .toRoute(
+        'programs.index',
+        {},
+        { qs: { programId: program.id, ...(termId ? { termId } : {}) } }
+      )
   }
 
   @inject()
@@ -134,7 +164,7 @@ export default class ProgramsController {
       session.flash('success', 'Program created.')
     }
 
-    return response.redirect().toRoute('programs.index')
+    return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
   }
 
   async edit({ params, auth, inertia }: HttpContext) {
@@ -174,7 +204,7 @@ export default class ProgramsController {
     if (request.input('intent') === 'activate') {
       await program.activate()
       session.flash('success', 'Program activated.')
-      return response.redirect().toRoute('programs.index')
+      return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
     }
 
     const payload = await request.validateUsing(updateProgramValidator, {
@@ -186,7 +216,7 @@ export default class ProgramsController {
     if (request.input('redirectTo') === 'back') {
       return response.redirect().back()
     }
-    return response.redirect().toRoute('programs.index')
+    return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
   }
 
   @inject()
@@ -204,7 +234,7 @@ export default class ProgramsController {
     const confirmName = String(request.input('confirmName') ?? '').trim()
     if (confirmName !== program.name) {
       session.flash('error', 'Type the program name exactly to confirm deletion.')
-      return response.redirect().toRoute('programs.index')
+      return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
     }
 
     await authoring.destroy(program)

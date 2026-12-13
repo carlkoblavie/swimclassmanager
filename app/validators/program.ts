@@ -53,3 +53,14 @@ export const updateProgramValidator = vine
     description: vine.string().trim().minLength(1).maxLength(2000),
     levels: vine.array(vine.object({ id: vine.number().optional(), ...levelObject })).minLength(1),
   })
+
+/** The Programs page's query string: the term and the tree node shown on the right. */
+export const programSelectionValidator = vine.create({
+  termId: vine.number().positive().withoutDecimals().optional(),
+  programId: vine.number().positive().withoutDecimals().optional(),
+  levelId: vine.number().positive().withoutDecimals().optional(),
+  // A Level stage id.
+  stageId: vine.number().positive().withoutDecimals().optional(),
+  // A curriculum class id, shown within its Level (needs levelId).
+  classId: vine.number().positive().withoutDecimals().optional(),
+})
