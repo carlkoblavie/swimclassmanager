@@ -137,8 +137,8 @@ export default class CurriculumOutlineService {
 
   /**
    * Why a class can't leave a curriculum (or be deleted) while scheduled classes run it, or null.
-   * Names each Level and school, distinct; a cancelled instance still counts. With no curriculum,
-   * any Level counts.
+   * Names each Level and school, distinct. A cancelled instance blocks deletion (it still
+   * references the class) but not removal from a stage. With no curriculum, any Level counts.
    */
   async scheduledUseRefusal(
     curriculumId: number | null,
@@ -150,6 +150,7 @@ export default class CurriculumOutlineService {
       .if(curriculumId !== null, (query) =>
         query.whereHas('level', (levels) => levels.where('curriculumId', curriculumId!))
       )
+      .if(action === 'removed from this stage', (query) => query.whereNull('cancelledAt'))
       .preload('level')
       .preload('school')
     if (instances.length === 0) {

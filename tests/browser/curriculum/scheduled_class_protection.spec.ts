@@ -11,6 +11,7 @@ import Term from '#models/term'
 import SwimmingClass from '#models/swimming_class'
 import { seedRoles, joinSchool, seedLinkedLevel, seedSwimYear } from '#tests/helpers'
 import { RoleName } from '#values/role'
+import { DateTime } from 'luxon'
 
 /** Sends the request without following the redirect, so the flash survives for the next page. */
 async function sendDelete(page: Page, url: string) {
@@ -177,6 +178,26 @@ test.group('Curriculum editor protects scheduled classes', (group) => {
     )
     assert.equal(
       message,
+      `Scheduled in ${level.name} at ${school.name} \u2014 it can't be deleted.`
+    )
+  })
+
+  test('a cancelled instance does not block removing the placement, but blocks deleting the class', async ({
+    assert,
+  }) => {
+    const { level, school, curriculum, curriculumClasses } = await setup(true)
+    const target = curriculumClasses[0][0]
+    await SwimmingClass.query()
+      .where('curriculumClassId', target.id)
+      .update({ cancelledAt: DateTime.now().toSQL() })
+    const outline = new CurriculumOutlineService()
+
+    assert.isNull(
+      await outline.scheduledUseRefusal(curriculum.id, target.id, 'removed from this stage')
+    )
+    // The cancelled instance still references the class: deleting it stays refused.
+    assert.equal(
+      await outline.scheduledUseRefusal(null, target.id, 'deleted'),
       `Scheduled in ${level.name} at ${school.name} \u2014 it can't be deleted.`
     )
   })
