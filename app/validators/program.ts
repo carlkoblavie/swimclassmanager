@@ -63,4 +63,7 @@ export const programSelectionValidator = vine.create({
   stageId: vine.number().positive().withoutDecimals().optional(),
   // A curriculum class id, shown within its Level (needs levelId).
   classId: vine.number().positive().withoutDecimals().optional(),
+  // On a class: the lesson to focus, or to open for editing.
+  lessonId: vine.number().positive().withoutDecimals().optional(),
+  editLessonId: vine.number().positive().withoutDecimals().optional(),
 })

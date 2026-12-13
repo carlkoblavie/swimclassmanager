@@ -6,6 +6,9 @@ export type ProgramsNode = {
   levelId?: number
   stageId?: number
   classId?: number
+  // On a class: the lesson to focus, or to open for editing.
+  lessonId?: number
+  editLessonId?: number
 }
 
 /** The Programs page with `node` selected, keeping the selected term. */

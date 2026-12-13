@@ -2,13 +2,13 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Organisation from '#models/organisation'
 import Program from '#models/program'
+import ClassPageService from '#services/class_page_service'
 import ProgramAuthoringService from '#services/program_authoring_service'
 import ProgramTreeService from '#services/program_tree_service'
 import InvitationTransformer from '#transformers/invitation_transformer'
 import LevelTransformer from '#transformers/level_transformer'
 import MembershipTransformer from '#transformers/membership_transformer'
 import ProgramTransformer from '#transformers/program_transformer'
-import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import {
   programSelectionValidator,
   storeProgramValidator,
@@ -20,10 +20,15 @@ export default class ProgramsController {
   /**
    * The Programs page: the tree on the left and, on the right, the node picked in the query
    * string (`programId`, `levelId`, `stageId`, or `levelId` + `classId`), else the program
-   * cards. Only the selected node's data is loaded.
+   * cards. Only the selected node's data is loaded. A class shows its page for the selected
+   * term's live instance (`lessonId` / `editLessonId` are read by the page itself).
    */
   @inject()
-  async index({ auth, inertia, request }: HttpContext, programTree: ProgramTreeService) {
+  async index(
+    { auth, inertia, request }: HttpContext,
+    programTree: ProgramTreeService,
+    classPages: ClassPageService
+  ) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
     const query = await request.validateUsing(programSelectionValidator)
@@ -35,7 +40,11 @@ export default class ProgramsController {
       programs: [],
       program: null,
       level: null,
-      classes: [],
+      // The class pane's class page (see ClassPageService), when the class runs this term.
+      swimmingClass: null,
+      activityBank: [],
+      lessonSkillBank: [],
+      canManageLessons: false,
       stageRows: {},
       classCards: {},
       levelLessonCounts: {},
@@ -75,12 +84,14 @@ export default class ProgramsController {
           schoolId,
           access.canStaff ? node.stageInstructors : new Map()
         ).useVariant('forClassOption'),
+        // The class's page for this term's live instance, under the class page's rules.
         // Instructor labels can fall back to emails: staffing managers only.
-        classes: SwimmingClassTransformer.transform(
-          node.classes,
-          node.classLessonCounts,
-          access.canStaff ? node.stageInstructors : new Map()
-        ),
+        ...(node.instanceId !== null
+          ? await classPages.forMember(user, node.instanceId, {
+              instructorMembershipId: access.instructorMembershipId,
+              withInstructorLabels: access.canStaff,
+            })
+          : {}),
         stageRows: node.stageRows,
         classCards: node.classCards,
         levelLessonCounts: { [node.level.id]: node.levelLessonCount },

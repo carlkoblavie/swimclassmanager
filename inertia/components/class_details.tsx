@@ -119,6 +119,7 @@ export default function ClassDetails({
   rightAction,
   displayName,
   href,
+  alwaysOpen = false,
 }: (
   | { swimmingClass: Data.SwimmingClass; content?: never }
   | { swimmingClass?: never; content: ClassContent }
@@ -127,8 +128,11 @@ export default function ClassDetails({
   displayName?: string
   // When set, the class name links here (the class page).
   href?: string
+  // The details shown open, with no "View details" toggle.
+  alwaysOpen?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [toggledOpen, setOpen] = useState(false)
+  const open = alwaysOpen || toggledOpen
   const content: ClassContent = swimmingClass ?? contentOnly
   const prerequisiteLabel = content.prerequisites
     .map((prerequisite) => prerequisite.name)
@@ -176,30 +180,32 @@ export default function ClassDetails({
           </Text>
         </Group>
       )}
-      <Button
-        type="button"
-        variant="subtle"
-        color="blue"
-        size="compact-sm"
-        px={0}
-        mt="sm"
-        onClick={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          setOpen((current) => !current)
-        }}
-        rightSection={
-          <IconChevronDown
-            size={15}
-            style={{
-              transform: open ? 'rotate(180deg)' : undefined,
-              transition: 'transform 150ms ease',
-            }}
-          />
-        }
-      >
-        {open ? 'Hide details' : 'View details'}
-      </Button>
+      {!alwaysOpen && (
+        <Button
+          type="button"
+          variant="subtle"
+          color="blue"
+          size="compact-sm"
+          px={0}
+          mt="sm"
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            setOpen((current) => !current)
+          }}
+          rightSection={
+            <IconChevronDown
+              size={15}
+              style={{
+                transform: open ? 'rotate(180deg)' : undefined,
+                transition: 'transform 150ms ease',
+              }}
+            />
+          }
+        >
+          {open ? 'Hide details' : 'View details'}
+        </Button>
+      )}
 
       <Collapse expanded={open}>
         <Box mt="xs" style={{ border: '1px solid var(--mantine-color-gray-2)' }}>

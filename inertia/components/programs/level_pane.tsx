@@ -11,6 +11,7 @@ import LevelSettingsDrawer, {
   type LevelCurriculumOption,
 } from '~/components/programs/level_settings_drawer'
 import StageClassRow from '~/components/stage_class_row'
+import ClassPageBody, { type ClassPage } from '~/components/classes/class_page_body'
 import { programsHref } from '~/components/programs/programs_href'
 import StageBlock, {
   ClassCard,
@@ -108,13 +109,13 @@ export function LevelSummary({
 /**
  * The right pane for a selected Level, stage or class. The Level: its header, (program
  * managers) its settings and curriculum link, then its classes as cards under plain stage
- * headings. A stage: its instructors and its class cards. A class: its curriculum details
- * and Schedule lessons.
+ * headings. A stage: its instructors and its class cards. A class: the class page of the
+ * term's live instance, else its curriculum details (open) and Schedule lessons.
  */
 export default function LevelPane({
   pane,
   level,
-  classes,
+  classPage,
   stageRows,
   classCards,
   lessonCount,
@@ -128,7 +129,8 @@ export default function LevelPane({
 }: {
   pane: 'level' | 'stage' | 'class'
   level: Data.Level
-  classes: Data.SwimmingClass[]
+  // The class pane's live instance this term, as its class page.
+  classPage: ClassPage | null
   // Curriculum classes per Level stage, narrowed by the server to the selection.
   stageRows: Record<number, LevelClassRow[]>
   // The Level and stage panes' class cards, keyed by Level stage.
@@ -143,17 +145,27 @@ export default function LevelPane({
   curriculumOptions: LevelCurriculumOption[]
   stageId?: number
 }) {
-  // The server sends only the selected term's live (not cancelled) instances.
-  const instances = new Map(
-    classes.map((swimmingClass) => [swimmingClass.curriculumClassId, swimmingClass])
-  )
   const linked = level.curriculum !== null && level.curriculum !== undefined
   const [settingsOpen, setSettingsOpen] = useState(false)
   const classHref = (card: ProgramClassCard) =>
     programsHref({ levelId: level.id, classId: card.curriculumClassId }, termId)
 
   if (pane === 'class') {
-    // Until the class pane lands: the class's curriculum details and Schedule lessons.
+    if (classPage) {
+      const curriculumClassId = classPage.swimmingClass.curriculumClassId
+      return (
+        // Keyed by class: a term switch keeps the page's state but shows another instance.
+        <ClassPageBody
+          key={classPage.swimmingClass.id}
+          {...classPage}
+          schedule={{ term: schedule.term }}
+          lessonHref={(query) =>
+            programsHref({ levelId: level.id, classId: curriculumClassId, ...query }, termId)
+          }
+        />
+      )
+    }
+    // Not running this term: the curriculum class's details, open, and Schedule lessons.
     const entry = level.stages
       .map((stage) => ({ stage, row: stageRows[stage.id]?.[0] }))
       .find((candidate) => candidate.row !== undefined)
@@ -168,7 +180,8 @@ export default function LevelPane({
       <StageClassRow
         row={entry.row}
         levelId={level.id}
-        swimmingClass={instances.get(entry.row.curriculumClassId)}
+        swimmingClass={undefined}
+        detailsOpen
         term={schedule.term}
         canSchedule={
           schedule.leadStageIds === null || schedule.leadStageIds.includes(entry.stage.id)

@@ -5,13 +5,12 @@ import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import StageInstructorService from '#services/stage_instructor_service'
-import SchoolActivityBankService from '#services/school_activity_bank_service'
+import ClassPageService from '#services/class_page_service'
+import ProgramTreeService from '#services/program_tree_service'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStatus } from '#values/enrollment_status'
-import SchoolActivityCategoryTransformer from '#transformers/school_activity_category_transformer'
-import SwimmingClassTransformer, { parseSkillIds } from '#transformers/swimming_class_transformer'
-import { skillContent } from '#services/curriculum_class_content'
-import SkillBankSkill from '#models/skill_bank_skill'
+import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
+import { programSelectionValidator } from '#validators/program'
 import { RoleName } from '#values/role'
 
 export default class SwimmingClassesController {
@@ -79,92 +78,49 @@ export default class SwimmingClassesController {
   }
 
   /**
-   * Show a class with its planned lessons
+   * A class with its planned lessons. Members who can open Programs see a live class in the
+   * Programs tree (its Level, curriculum class and term selected, keeping the lesson deep
+   * links); everyone else, and cancelled classes, get the class page on its own.
    */
   @inject()
-  async show({ auth, inertia, params }: HttpContext, activityBank: SchoolActivityBankService) {
+  async show(
+    { auth, inertia, params, request, response, session }: HttpContext,
+    programTree: ProgramTreeService,
+    classPages: ClassPageService
+  ) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
-    const membership = await Membership.query()
-      .where('schoolId', schoolId)
-      .where('userId', user.id)
-      .preload('roles')
-      .first()
-    const isInstructor = membership?.roles.some(
-      (role) => role.name === RoleName.TEACHER || role.name === RoleName.ASSISTANT_COACH
-    )
     const swimmingClass = await SwimmingClass.query()
       .where('id', params.id)
       .where('schoolId', schoolId)
-      .preload('level', (levelQuery) => levelQuery.preload('program'))
-      .preload('term', (termQuery) => termQuery.preload('swimYear'))
-      .preload('levelStage', (stageQuery) =>
-        stageQuery.preload('skills', (skillQuery) => skillQuery.preload('activities'))
-      )
-      .withScopes((scopes) => scopes.withCurriculumContent())
-      .preload('lessons', (lessonsQuery) =>
-        lessonsQuery
-          .preload('lessonActivities', (activitiesQuery) =>
-            activitiesQuery
-              .preload('levelStageActivity')
-              .preload('schoolActivity', (activityQuery) => activityQuery.preload('category'))
-              .orderBy('position')
-          )
-          .orderBy('date')
-      )
       .firstOrFail()
+    const access = await programTree.accessFor(user, schoolId)
 
-    // Instructors only see a class whose stage they staff; only the LEAD of a
-    // stage may manage (generate/plan/edit) its lessons — assistants read-only.
-    let canManageLessons = !isInstructor
-    if (isInstructor && membership) {
-      const staffing = await StageInstructor.query()
-        .where('schoolId', schoolId)
-        .where('levelStageId', swimmingClass.levelStageId)
-        .where('membershipId', membership.id)
-      if (staffing.length === 0) {
-        swimmingClass.$setRelated('lessons', [])
-      }
-      canManageLessons = staffing.some((row) => row.role === ClassInstructorRole.LEAD)
+    if (await programTree.opensInTree(access, swimmingClass)) {
+      const { lessonId, editLessonId } = await request.validateUsing(programSelectionValidator)
+      // Lesson saves redirect here with a flash message: keep it for the tree.
+      session.reflash()
+      return response.redirect().toRoute(
+        'programs.index',
+        {},
+        {
+          qs: {
+            termId: swimmingClass.termId,
+            levelId: swimmingClass.levelId,
+            classId: swimmingClass.curriculumClassId,
+            ...(lessonId ? { lessonId } : {}),
+            ...(editLessonId ? { editLessonId } : {}),
+          },
+        }
+      )
     }
 
-    // Lessons keep their own skills (history): resolve every lesson's skill ids against the
-    // bank, not against the class's current curriculum skills.
-    const lessonSkillIds = [
-      ...new Set(swimmingClass.lessons.flatMap((lesson) => parseSkillIds(lesson.skills))),
-    ]
-    const lessonSkillBank =
-      lessonSkillIds.length > 0
-        ? await SkillBankSkill.query()
-            .whereIn('id', lessonSkillIds)
-            .where((query) =>
-              query
-                .where('organisationId', user.activeOrganisationId!)
-                .orWhereNull('organisationId')
-            )
-        : []
-
-    const levelLessonCounts = await new ClassLessonCapacityService().countByLevelAndTerm(schoolId, [
-      swimmingClass.levelId,
-    ])
-    const stageInstructors = await new StageInstructorService().mapForSchool(schoolId, [
-      swimmingClass.levelStageId,
-    ])
-    // The Activity Bank is scoped by the curriculum class's skills (untagged activities too).
-    const bank = await activityBank.forOrganisation(
-      user.activeOrganisationId!,
-      activityBank.scopeFromSkills(swimmingClass.curriculumClass.skills.map((skill) => skill.id))
+    return inertia.render(
+      'classes/show',
+      await classPages.forMember(user, swimmingClass.id, {
+        instructorMembershipId: access.instructorMembershipId,
+        withInstructorLabels: true,
+      })
     )
-
-    return inertia.render('classes/show', {
-      swimmingClass: SwimmingClassTransformer.transform(
-        swimmingClass,
-        levelLessonCounts,
-        stageInstructors
-      ),
-      activityBank: SchoolActivityCategoryTransformer.transform(bank),
-      lessonSkillBank: lessonSkillBank.map(skillContent),
-      canManageLessons,
-    })
   }
 }

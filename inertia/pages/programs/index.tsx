@@ -9,6 +9,7 @@ import type {
 import type { Breadcrumb } from '~/components/curriculum/shell_crumbs'
 import type { CurriculumChoice } from '~/components/level_form'
 import type { LevelCurriculumLink } from '~/components/programs/level_settings_drawer'
+import type { ClassPage } from '~/components/classes/class_page_body'
 import LevelPane from '~/components/programs/level_pane'
 import ProgramPane from '~/components/programs/program_pane'
 import { programsHref } from '~/components/programs/programs_href'
@@ -26,11 +27,16 @@ type PageProps = InertiaProps<{
   programs: Data.Program.Variants['forCard'][]
   // Program: the program with its Levels.
   program: Data.Program | null
-  // Level, stage or class: the Level, its stages' curriculum classes (narrowed to the
-  // selection) and the selected term's live class instances.
+  // Level, stage or class: the Level and its stages' curriculum classes (narrowed to the
+  // selection).
   level: Data.Level.Variants['forClassOption'] | null
-  classes: Data.SwimmingClass[]
   stageRows: Record<number, LevelClassRow[]>
+  // Class: the class page of the selected term's live instance (swimmingClass null when
+  // there is none).
+  swimmingClass: ClassPage['swimmingClass'] | null
+  activityBank: ClassPage['activityBank']
+  lessonSkillBank: ClassPage['lessonSkillBank']
+  canManageLessons: boolean
   // Level and stage panes: light class cards per Level stage.
   classCards: Record<number, ProgramClassCard[]>
   // The selected term's lessons per Level, keyed by levelId.
@@ -53,8 +59,11 @@ export default function ProgramsIndex({
   programs,
   program,
   level,
-  classes,
   stageRows,
+  swimmingClass,
+  activityBank,
+  lessonSkillBank,
+  canManageLessons,
   classCards,
   levelLessonCounts,
   leadStageIds,
@@ -103,7 +112,9 @@ export default function ProgramsIndex({
     body = (
       <LevelPane
         level={level}
-        classes={classes}
+        classPage={
+          swimmingClass ? { swimmingClass, activityBank, lessonSkillBank, canManageLessons } : null
+        }
         stageRows={stageRows}
         classCards={classCards}
         lessonCount={levelLessonCounts[level.id] ?? 0}

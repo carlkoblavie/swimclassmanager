@@ -20,12 +20,15 @@ export default function StageClassRow({
   swimmingClass,
   term,
   canSchedule,
+  detailsOpen = false,
 }: {
   row: LevelClassRow
   levelId: number
   swimmingClass: Data.SwimmingClass | undefined
   term: Term | null
   canSchedule: boolean
+  // The details shown open, with no "View details" toggle.
+  detailsOpen?: boolean
 }) {
   const [scheduling, setScheduling] = useState(false)
 
@@ -61,7 +64,7 @@ export default function StageClassRow({
         />
       ) : (
         // Not scheduled this term: the curriculum class's content, no lessons yet.
-        <ClassDetails content={row} rightAction={scheduleButton} />
+        <ClassDetails content={row} rightAction={scheduleButton} alwaysOpen={detailsOpen} />
       )}
 
       {scheduling && term && (

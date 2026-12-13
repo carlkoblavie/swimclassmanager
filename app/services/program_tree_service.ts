@@ -51,6 +51,8 @@ export type ProgramTreeSelection = {
 /** What a member may see on the Programs pages. */
 export type ProgramAccess = {
   canManage: boolean
+  /** Opens the Programs tree (program.manage or lesson.generate). */
+  canOpenTree: boolean
   canViewClasses: boolean
   /** Picks instructors, so may receive the member list. */
   canStaff: boolean
@@ -84,6 +86,7 @@ export default class ProgramTreeService {
 
     return {
       canManage,
+      canOpenTree: canManage || (access?.allows('lesson.generate') ?? false),
       canViewClasses: access?.allows('class.view') ?? false,
       canStaff: canManage || (access?.allows('class.manage') ?? false),
       instructorMembershipId: instructor && membership ? membership.id : null,
@@ -256,6 +259,50 @@ export default class ProgramTreeService {
     }
   }
 
+  /** The Level's linked stages placing the curriculum class (a class opens only there). */
+  protected placement(level: Level, curriculumClassId: number) {
+    return CurriculumStageClass.query()
+      .where('curriculumClassId', curriculumClassId)
+      .where('curriculumId', level.curriculumId ?? 0)
+      .whereHas('stage', (stageQuery) =>
+        stageQuery
+          .whereIn(
+            'position',
+            level.stages.map((levelStage) => levelStage.position)
+          )
+          .if(level.stageCount !== null, (query) =>
+            query.where('position', '<=', level.stageCount!)
+          )
+      )
+  }
+
+  /**
+   * Whether the class opens as a class selection in the tree: for members who can open the
+   * tree, a live (not cancelled) class of a term, in a Level they may see whose stages place
+   * its curriculum class.
+   */
+  async opensInTree(access: ProgramAccess, swimmingClass: SwimmingClass) {
+    if (
+      !access.canOpenTree ||
+      swimmingClass.isCancelled ||
+      swimmingClass.termId === null ||
+      swimmingClass.curriculumClassId === null
+    ) {
+      return false
+    }
+    const level = await Level.query()
+      .where('id', swimmingClass.levelId)
+      .if(!access.canManage, (query) =>
+        query.whereHas('program', (programQuery) => programQuery.whereNotNull('activatedAt'))
+      )
+      .preload('stages')
+      .first()
+    if (!level) {
+      return false
+    }
+    return (await this.placement(level, swimmingClass.curriculumClassId).first()) !== null
+  }
+
   /**
    * A selected Level, or one of its stages, or one curriculum class in it: the Level, its
    * stages' curriculum classes and the term's live class instances, narrowed to the stage or
@@ -299,20 +346,7 @@ export default class ProgramTreeService {
     const curriculumClassId = curriculumClass?.id ?? null
     // A class opens only within a Level whose linked stages place it.
     if (curriculumClassId !== null) {
-      await CurriculumStageClass.query()
-        .where('curriculumClassId', curriculumClassId)
-        .where('curriculumId', level.curriculumId ?? 0)
-        .whereHas('stage', (stageQuery) =>
-          stageQuery
-            .whereIn(
-              'position',
-              level.stages.map((levelStage) => levelStage.position)
-            )
-            .if(level.stageCount !== null, (query) =>
-              query.where('position', '<=', level.stageCount!)
-            )
-        )
-        .firstOrFail()
+      await this.placement(level, curriculumClassId).firstOrFail()
     }
     // Staffing and scheduling belong to the stage and class panes; the Level pane only lists
     // its classes as cards.
@@ -397,17 +431,20 @@ export default class ProgramTreeService {
         }
       }
     }
-    const classes =
+    // The class's live instance this term. Instructors get it on any stage, as on the class
+    // page; the class page then withholds lessons on stages they don't staff.
+    const instance =
       curriculumClassId !== null && seesInstances
-        ? await liveInstances()
-            .preload('level', (levelQuery) => levelQuery.preload('program'))
-            .preload('term', (termQuery) => termQuery.preload('swimYear'))
-            .preload('levelStage')
-            .withScopes((scopes) => scopes.withCurriculumContent())
-            .preload('lessons', (lessonsQuery) => lessonsQuery.orderBy('date'))
-            .orderBy('levelStageId')
-            .orderBy('name')
-        : []
+        ? await SwimmingClass.query()
+            .select('id')
+            .where('schoolId', schoolId)
+            .where('termId', termId!)
+            .where('levelId', level.id)
+            .where('curriculumClassId', curriculumClassId)
+            .whereNull('cancelledAt')
+            .orderBy('id')
+            .first()
+        : null
     const stageInstructors = await this.staffing.mapForSchool(
       schoolId,
       showsStages ? level.stages.map((levelStage) => levelStage.id) : []
@@ -461,13 +498,8 @@ export default class ProgramTreeService {
       stageId: stage?.id ?? null,
       curriculumClassId,
       stageRows,
-      classes,
+      instanceId: instance?.id ?? null,
       classCards,
-      // Lessons per Level and term, for the class's "N of X" line.
-      classLessonCounts:
-        curriculumClassId !== null
-          ? await this.capacity.countByLevelAndTerm(schoolId, [level.id])
-          : new Map<string, number>(),
       // The Level's lesson cap is per term: the header counts the selected term's lessons.
       levelLessonCount: levelLessonCounts.get(level.id) ?? 0,
       stageInstructors,

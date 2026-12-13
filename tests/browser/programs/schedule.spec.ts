@@ -426,7 +426,8 @@ test.group('Programs page scheduling', (group) => {
         await page.assertVisible(pane.getByText(/2 lessons ·/))
       } else {
         await page.assertNotExists(pane.getByText(/2 lessons ·/))
-        await page.assertVisible(pane.getByText('No lessons yet'))
+        // The class page's rule: the class shows, its lessons are withheld.
+        await page.assertVisible(pane.getByText('No lessons planned yet.'))
       }
     })
 })
