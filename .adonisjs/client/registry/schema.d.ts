@@ -530,9 +530,9 @@ export interface Registry {
       body: {}
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/program').programSelectionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['edit']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['edit']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['edit']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'programs.update': {
