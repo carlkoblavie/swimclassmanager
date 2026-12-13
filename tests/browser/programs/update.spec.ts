@@ -254,3 +254,34 @@ test.group('Programs update', (group) => {
     await db.assertHas('programs', { id: program.id, name: 'Learn to Swim' })
   })
 })
+
+test.group('Programs edit returns to the term', (group) => {
+  group.each.setup(async () => {
+    const truncate = await testUtils.db().truncate()
+    await seedRoles()
+    return truncate
+  })
+
+  test('saving a program opened with a term returns to the program on that term', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const admin = await manager()
+    await browserContext.loginAs(admin)
+    const program = await ProgramFactory.merge({
+      name: 'Learn to Swim',
+      organisationId: admin.activeOrganisationId!,
+    }).create()
+    await LevelFactory.merge({ programId: program.id, name: 'Beginners' }).create()
+
+    const page = await visit(route('programs.edit', { id: program.id }, { qs: { termId: 987654 } }))
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    await page.waitForURL('**/programs?**')
+    const url = new URL(page.url())
+    assert.equal(url.searchParams.get('programId'), String(program.id))
+    assert.equal(url.searchParams.get('termId'), '987654')
+  })
+})

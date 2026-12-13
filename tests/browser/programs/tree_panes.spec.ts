@@ -208,6 +208,7 @@ test.group('Programs tree panes', (group) => {
     const starter = page.getByRole('region', { name: 'Starter' })
     await page.assertVisible(starter.getByText('Lead: Ama Mensah'))
     await page.assertVisible(starter.getByRole('button', { name: 'Manage' }))
+    await page.assertVisible(starter.getByText('Instructors', { exact: true }))
     await page.assertVisible(starter.getByText('Water Confidence WTS001', { exact: true }))
     await page.assertVisible(starter.getByText('Body Position WTS002', { exact: true }))
     await page.assertNotExists(page.getByRole('region', { name: 'Improver' }))
@@ -306,6 +307,7 @@ test.group('Programs tree panes', (group) => {
         .getByText('Water Confidence WTS001', { exact: true })
     )
     await stagePage.assertNotExists(stagePage.getByRole('button', { name: 'Manage' }))
+    await stagePage.assertNotExists(stagePage.getByText('Instructors', { exact: true }))
     await stagePage.assertNotExists(stagePage.getByRole('button', { name: 'Schedule lessons' }))
     assert.notInclude(await stagePage.content(), 'colleague.teacher@example.com')
 

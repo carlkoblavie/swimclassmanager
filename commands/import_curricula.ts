@@ -61,7 +61,7 @@ export default class ImportCurricula extends BaseCommand {
   static commandName = 'curriculum:import'
   static description = "Create curricula from an organisation's Program Levels"
   static help = [
-    'A Level whose curriculum already exists is skipped. Existing curricula are matched to Levels by curriculum name, as levels:link-curricula links them, so --publish also publishes an existing draft of that name: check a --dry-run first.',
+    'A Level whose curriculum already exists is skipped. Existing curricula are matched to Levels by curriculum name, as levels:link-curricula links them, so --publish also publishes an existing draft of that name. A --dry-run predicts the outcome for existing drafts only; a new import prints "publish outcome not checked in dry run".',
     'With --publish, the exit code is 1 when any curriculum is left as a draft.',
   ]
   static options: CommandOptions = { startApp: true }
@@ -152,6 +152,7 @@ export default class ImportCurricula extends BaseCommand {
               await this.publishExisting(already, prerequisites)
             } catch (error) {
               this.logger.error(`  Failed ${already.name}: ${(error as Error).message}`)
+              this.failedPublish.push(already.name)
               this.exitCode = 1
             }
           }
@@ -186,7 +187,14 @@ export default class ImportCurricula extends BaseCommand {
       )
       this.exitCode = 1
     }
+    if (this.failedPublish.length > 0) {
+      this.logger.error(`Failed to publish (still draft): ${this.failedPublish.join(', ')}`)
+      this.exitCode = 1
+    }
   }
+
+  /** Existing drafts whose publish threw, so they are named in the final summary. */
+  private failedPublish: string[] = []
 
   /** Curricula --publish left (or, in a dry run, would leave) as drafts. */
   private leftAsDraft: string[] = []

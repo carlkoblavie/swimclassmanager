@@ -124,7 +124,13 @@ function SidebarLink({
   rail: boolean
 }) {
   return (
-    <Tooltip label={label} position="right" withArrow disabled={!rail}>
+    <Tooltip
+      label={label}
+      position="right"
+      withArrow
+      disabled={!rail}
+      events={{ hover: true, focus: true, touch: false }}
+    >
       <NavLink
         component={Link}
         route={route}
@@ -163,12 +169,16 @@ function DisabledSidebarLink({
 }) {
   return (
     <Tooltip label={label} position="right" withArrow disabled={!rail}>
-      <NavLink
-        label={label}
-        leftSection={icon}
-        disabled
-        style={{ borderRadius: 'var(--mantine-radius-md)' }}
-      />
+      {/* A disabled element fires no hover events, so the tooltip hangs off this wrapper. */}
+      <div>
+        <NavLink
+          label={label}
+          leftSection={icon}
+          disabled
+          aria-label={label}
+          style={{ borderRadius: 'var(--mantine-radius-md)' }}
+        />
+      </div>
     </Tooltip>
   )
 }

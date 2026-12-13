@@ -72,6 +72,37 @@ test.group('Collapsible navbar', (group) => {
     await page.assertVisible(page.getByRole('button', { name: 'Expand menu' }))
   })
 
+  test('the disabled Billing item has an accessible name and a tooltip in the rail', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await signIn(browserContext)
+    const page = await visit(route('home'))
+    await page.getByRole('button', { name: 'Collapse menu' }).click()
+
+    const billing = page.locator('.app-navbar [aria-label="Billing"]')
+    assert.equal(await billing.count(), 1)
+    await billing.hover({ force: true })
+    await page.assertVisible(page.getByRole('tooltip', { name: 'Billing' }))
+  })
+
+  test('collapsed links show their label on keyboard focus', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await signIn(browserContext)
+    const page = await visit(route('home'))
+    await page.getByRole('button', { name: 'Collapse menu' }).click()
+
+    // Keyboard modality, so the focus counts as focus-visible.
+    await page.keyboard.press('Shift')
+    await page.locator('.app-navbar').getByRole('link', { name: 'Programs' }).focus()
+    await page.assertVisible(page.getByRole('tooltip', { name: 'Programs' }))
+  })
+
   test('the collapsed state persists across pages and reloads', async ({
     visit,
     route,

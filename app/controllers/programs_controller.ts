@@ -75,14 +75,14 @@ export default class ProgramsController {
       }
 
       return inertia.render('programs/index', {
-        ...(await programTree.shellProps(user, termId, selected)),
+        ...(await programTree.shellProps(user, access, term, selected)),
         ...empty,
         pane: node.curriculumClassId ? 'class' : node.stageId ? 'stage' : 'level',
         // The stage instructors panel is for staffing managers only.
         level: LevelTransformer.transform(
           node.level,
           schoolId,
-          access.canStaff ? node.stageInstructors : new Map()
+          access.canStaff ? node.stageInstructors : null
         ).useVariant('forClassOption'),
         // The class's page for this term's live instance, under the class page's rules.
         // Instructor labels fall back to emails for staffing managers only.
@@ -107,7 +107,7 @@ export default class ProgramsController {
       const node = await programTree.programNode(user, access, query.programId, termId)
 
       return inertia.render('programs/index', {
-        ...(await programTree.shellProps(user, termId, { programId: node.program.id })),
+        ...(await programTree.shellProps(user, access, term, { programId: node.program.id })),
         ...empty,
         pane: 'program',
         program: ProgramTransformer.transform(node.program, schoolId),
@@ -125,7 +125,7 @@ export default class ProgramsController {
       .orderBy('name')
 
     return inertia.render('programs/index', {
-      ...(await programTree.shellProps(user, termId, {})),
+      ...(await programTree.shellProps(user, access, term, {})),
       ...empty,
       pane: 'landing',
       programs: ProgramTransformer.transform(programs, schoolId).useVariant('forCard'),
@@ -186,8 +186,10 @@ export default class ProgramsController {
       .toRoute('programs.index', {}, { qs: { programId: program.id, ...termQs } })
   }
 
-  async edit({ params, auth, inertia }: HttpContext) {
+  async edit({ params, auth, inertia, request }: HttpContext) {
     const user = auth.getUserOrFail()
+    // The Programs page term this was opened from; the form returns to it.
+    const { termId } = await request.validateUsing(programSelectionValidator)
     const schoolId = user.activeSchoolId!
 
     const program = await Program.query()
@@ -201,6 +203,7 @@ export default class ProgramsController {
       .firstOrFail()
 
     return inertia.render('programs/edit', {
+      termId: termId ?? null,
       program: ProgramTransformer.transform(program, schoolId).useVariant('forEdit'),
       curriculumOptions: await curriculumOptions(
         user.activeOrganisationId!,
@@ -236,9 +239,6 @@ export default class ProgramsController {
     await authoring.update(program, payload)
 
     session.flash('success', 'Program updated.')
-    if (request.input('redirectTo') === 'back') {
-      return response.redirect().back()
-    }
     return response
       .redirect()
       .toRoute('programs.index', {}, { qs: { programId: program.id, ...termQs } })

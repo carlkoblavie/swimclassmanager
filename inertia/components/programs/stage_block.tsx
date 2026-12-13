@@ -121,38 +121,43 @@ export default function StageBlock({
         </Group>
       </Card>
 
+      {/* Instructors are only sent to staffing managers. */}
       <Guard for="class.manage">
-        <Card withBorder shadow="none" padding="sm" radius="md">
-          <Group justify="space-between" wrap="nowrap" align="center">
-            <Box style={{ minWidth: 0 }}>
-              <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
-                Instructors
-              </Text>
-              <Text size="sm" mt={2} truncate>
-                {stageInstructorSummary(stage.instructors)}
-              </Text>
-            </Box>
-            <Button
-              type="button"
-              variant="light"
-              size="xs"
-              leftSection={<IconUsersGroup size={15} />}
-              onClick={() => setInstructorsOpen(true)}
-              style={{ flexShrink: 0 }}
-            >
-              Manage
-            </Button>
-          </Group>
-        </Card>
-        <StageInstructorsModal
-          opened={instructorsOpen}
-          stageId={stage.id}
-          stageName={stage.name}
-          current={stage.instructors}
-          instructorOptions={instructorOptions}
-          pendingInstructorOptions={pendingInstructorOptions}
-          onClose={() => setInstructorsOpen(false)}
-        />
+        {stage.instructors !== undefined && (
+          <>
+            <Card withBorder shadow="none" padding="sm" radius="md">
+              <Group justify="space-between" wrap="nowrap" align="center">
+                <Box style={{ minWidth: 0 }}>
+                  <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
+                    Instructors
+                  </Text>
+                  <Text size="sm" mt={2} truncate>
+                    {stageInstructorSummary(stage.instructors)}
+                  </Text>
+                </Box>
+                <Button
+                  type="button"
+                  variant="light"
+                  size="xs"
+                  leftSection={<IconUsersGroup size={15} />}
+                  onClick={() => setInstructorsOpen(true)}
+                  style={{ flexShrink: 0 }}
+                >
+                  Manage
+                </Button>
+              </Group>
+            </Card>
+            <StageInstructorsModal
+              opened={instructorsOpen}
+              stageId={stage.id}
+              stageName={stage.name}
+              current={stage.instructors}
+              instructorOptions={instructorOptions}
+              pendingInstructorOptions={pendingInstructorOptions}
+              onClose={() => setInstructorsOpen(false)}
+            />
+          </>
+        )}
       </Guard>
 
       {!linked ? (

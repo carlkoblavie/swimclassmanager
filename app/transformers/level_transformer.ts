@@ -17,8 +17,8 @@ export default class LevelTransformer extends BaseTransformer<Level> {
   constructor(
     resource: Level,
     protected schoolId: number,
-    // Instructors staffed at each stage (per school), keyed by levelStageId.
-    protected stageInstructors: Map<number, TransformedInstructor[]> = new Map()
+    // Instructors staffed at each stage (per school), keyed by levelStageId. Null = not sent.
+    protected stageInstructors: Map<number, TransformedInstructor[]> | null = new Map()
   ) {
     super(resource)
   }
@@ -67,7 +67,9 @@ export default class LevelTransformer extends BaseTransformer<Level> {
         position: stage.position,
         classesCount: stage.classesCount,
         description: stage.description,
-        instructors: this.stageInstructors.get(stage.id) ?? [],
+        instructors: this.stageInstructors
+          ? (this.stageInstructors.get(stage.id) ?? [])
+          : undefined,
         skills: (stage.skills ?? []).map((skill) => ({
           id: skill.id,
           name: skill.name,

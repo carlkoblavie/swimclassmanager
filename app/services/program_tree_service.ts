@@ -124,9 +124,12 @@ export default class ProgramTreeService {
    * `hasLessons` marks classes with lessons in the term; instructors only see
    * markers on stages they staff, and members without class.view see none.
    */
-  async treeFor(user: User, schoolId: number, termId: number | null): Promise<ProgramTreeNode[]> {
-    const access = await this.accessFor(user, schoolId)
-
+  async treeFor(
+    user: User,
+    schoolId: number,
+    access: ProgramAccess,
+    termId: number | null
+  ): Promise<ProgramTreeNode[]> {
     const programs = await Program.query()
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .if(!access.canManage, (query) => query.withScopes((scopes) => scopes.active()))
@@ -217,12 +220,17 @@ export default class ProgramTreeService {
   }
 
   /** The props every Programs page passes to its tree shell. */
-  async shellProps(user: User, requestedTermId: number | null, selected: ProgramTreeSelection) {
+  async shellProps(
+    user: User,
+    access: ProgramAccess,
+    term: Awaited<ReturnType<ProgramTreeService['termPicker']>>,
+    selected: ProgramTreeSelection
+  ) {
     const schoolId = user.activeSchoolId!
-    const { termYears, selectedTerm } = await this.termPicker(schoolId, requestedTermId)
+    const { termYears, selectedTerm } = term
 
     return {
-      tree: await this.treeFor(user, schoolId, selectedTerm?.id ?? null),
+      tree: await this.treeFor(user, schoolId, access, selectedTerm?.id ?? null),
       termOptions: SwimYearTransformer.transform(termYears),
       selectedTermId: selectedTerm?.id ?? null,
       selected,
@@ -334,6 +342,8 @@ export default class ProgramTreeService {
     const schoolId = user.activeSchoolId!
     const organisationId = user.activeOrganisationId!
 
+    // LevelStage has no organisation column: this lookup is safe only because the
+    // organisation-filtered Level query below 404s for a stage of another organisation.
     const stage = selection.stageId
       ? await LevelStage.query()
           .where('id', selection.stageId)

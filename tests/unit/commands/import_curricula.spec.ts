@@ -261,6 +261,34 @@ test.group('curriculum:import command', (group) => {
     )
   })
 
+  test('an existing draft whose publish fails is named in the final summary', async ({
+    assert,
+  }) => {
+    const org = await OrganisationFactory.create()
+    await seedProgramLevel(undefined, org.id)
+    const first = await runCommand(['--organisation', String(org.id)])
+    first.assertSucceeded()
+
+    class AlwaysFailing extends CurriculumPrerequisiteService {
+      async warningsFor(): Promise<never> {
+        throw new Error('database is locked')
+      }
+    }
+    app.container.swap(
+      CurriculumPrerequisiteService,
+      () => new AlwaysFailing(new CurriculumOutlineService())
+    )
+    try {
+      const command = await runCommand(['--organisation', String(org.id), '--publish', '--force'])
+      command.assertFailed()
+      const text = output(command)
+      assert.include(text, 'Failed Aquatic therapy: database is locked')
+      assert.include(text, 'Failed to publish (still draft): Aquatic therapy')
+    } finally {
+      app.container.restore(CurriculumPrerequisiteService)
+    }
+  })
+
   test('--dry-run writes nothing', async ({ assert }) => {
     const org = await OrganisationFactory.create()
     await seedProgramLevel(undefined, org.id)

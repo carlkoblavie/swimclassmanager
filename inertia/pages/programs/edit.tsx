@@ -7,10 +7,11 @@ import type { CurriculumChoice, LevelDraft } from '~/components/level_form'
 
 type PageProps = InertiaProps<{
   program: Data.Program.Variants['forEdit']
+  termId: number | null
   curriculumOptions: CurriculumChoice[]
 }>
 
-export default function EditProgram({ program, curriculumOptions }: PageProps) {
+export default function EditProgram({ program, termId, curriculumOptions }: PageProps) {
   const initial = {
     name: program.name,
     description: program.description,
@@ -38,6 +39,7 @@ export default function EditProgram({ program, curriculumOptions }: PageProps) {
       <Form route="programs.update" routeParams={{ id: program.id }}>
         {({ errors, processing }) => (
           <Stack gap="lg">
+            {termId !== null && <input type="hidden" name="termId" value={termId} />}
             <Group justify="space-between" align="flex-start">
               <div>
                 <Title order={1}>Edit program</Title>

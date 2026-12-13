@@ -46,7 +46,15 @@ function ProgramActions({ program, termId }: { program: Data.Program; termId: nu
         <ActionIcon
           variant="subtle"
           aria-label="Edit"
-          onClick={() => router.visit(urlFor('programs.edit', { id: program.id }))}
+          onClick={() =>
+            router.visit(
+              urlFor(
+                'programs.edit',
+                { id: program.id },
+                termId !== null ? { qs: { termId } } : undefined
+              )
+            )
+          }
         >
           <IconPencil size={16} />
         </ActionIcon>
