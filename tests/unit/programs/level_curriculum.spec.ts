@@ -41,6 +41,24 @@ async function levelIn(organisationId: number) {
   return level
 }
 
+async function termIn(schoolId: number, year: string, termName = 'Term 1') {
+  const swimYear =
+    (await SwimYear.query().where('schoolId', schoolId).where('name', year).first()) ??
+    (await SwimYear.create({
+      schoolId,
+      name: year,
+      startsOn: DateTime.fromISO(`${year}-01-01`),
+      endsOn: DateTime.fromISO(`${year}-12-31`),
+    }))
+  const term = await swimYear.related('terms').create({
+    name: termName,
+    position: termName === 'Term 1' ? 1 : 2,
+    startsOn: DateTime.fromISO(`${year}-01-01`),
+    endsOn: DateTime.fromISO(`${year}-12-31`),
+  })
+  return { swimYear, term }
+}
+
 async function messageOf(promise: Promise<unknown>) {
   const error = await promise.then(
     () => null,
@@ -168,7 +186,11 @@ test.group('LevelCurriculumService', (group) => {
       .where('levelId', level.id)
       .where('position', 2)
       .firstOrFail()
+    const school = await SchoolFactory.merge({ organisationId: org.id }).create()
+    const { term } = await termIn(school.id, '2026')
     await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
       levelId: level.id,
       levelStageId: stage2.id,
       name: 'Tue 4pm',
@@ -176,7 +198,7 @@ test.group('LevelCurriculumService', (group) => {
 
     assert.equal(
       await messageOf(service.link(level, curriculum.id, 1)),
-      'Stage 2 (Explorer) has scheduled classes: Tue 4pm. Move or delete those classes first.'
+      `Stage 2 (Explorer) has scheduled classes in ${level.name} (Term 1 2026), so it can't be removed.`
     )
 
     assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
@@ -247,8 +269,10 @@ test.group('LevelCurriculumService', (group) => {
     const level = await levelIn(org.id)
     await service.link(level, curriculum.id, 2)
     const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    const other = await levelIn(org.id)
+    await other.merge({ name: 'Other Level' }).save()
     await SwimmingClassFactory.merge({
-      levelId: level.id,
+      levelId: other.id,
       levelStageId: stages[0].id,
       prerequisiteStageId: stages[1].id,
       name: 'Wed 5pm',
@@ -256,9 +280,62 @@ test.group('LevelCurriculumService', (group) => {
 
     assert.equal(
       await messageOf(service.link(level, curriculum.id, 1)),
-      'Stage 2 (Explorer) has scheduled classes: Wed 5pm. Move or delete those classes first.'
+      "Stage 2 (Explorer) has scheduled classes in Other Level (no term), so it can't be removed."
     )
     assert.equal((await LevelStage.query().where('levelId', level.id)).length, 2)
+  })
+
+  test("refuses changing a linked Level's curriculum while it has classes", async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer'])
+    const other = await makeCurriculum(org.id, ['Alpha', 'Beta'], 'published', 'Elementary')
+    const level = await levelIn(org.id)
+    await service.link(level, curriculum.id, 2)
+    const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    const school = await SchoolFactory.merge({ organisationId: org.id }).create()
+    const { term } = await termIn(school.id, '2026')
+    const { term: termTwo } = await termIn(school.id, '2026', 'Term 2')
+    await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
+      levelId: level.id,
+      levelStageId: stages[0].id,
+      name: 'Mon 4pm',
+    }).create()
+    // A cancelled class still runs a class of this curriculum.
+    await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: termTwo.id,
+      levelId: level.id,
+      levelStageId: stages[0].id,
+      name: 'Tue 4pm',
+      cancelledAt: DateTime.now(),
+    }).create()
+    const refusal =
+      "This level has scheduled classes in Term 1 2026 and Term 2 2026 — its curriculum can't be changed."
+
+    assert.equal(await messageOf(service.link(level, other.id, 2)), refusal)
+    assert.equal(await messageOf(service.link(level, null, null)), refusal)
+
+    const fresh = await Level.findOrFail(level.id)
+    assert.equal(fresh.curriculumId, curriculum.id)
+    assert.deepEqual(
+      (await LevelStage.query().where('levelId', level.id).orderBy('position')).map((s) => s.name),
+      ['Starter', 'Explorer']
+    )
+  })
+
+  test('a Level with classes can still cover more stages of its curriculum', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    const curriculum = await makeCurriculum(org.id, ['Starter', 'Explorer', 'Navigator'])
+    const level = await levelIn(org.id)
+    await service.link(level, curriculum.id, 2)
+    const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    await SwimmingClassFactory.merge({ levelId: level.id, levelStageId: stages[0].id }).create()
+
+    await service.link(level, curriculum.id, 3)
+
+    assert.equal((await Level.findOrFail(level.id)).stageCount, 3)
   })
 
   test('works inside a callers transaction and rolls back with it', async ({ assert }) => {

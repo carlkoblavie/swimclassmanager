@@ -167,7 +167,7 @@ test.group('Level curriculum', (group) => {
 
     await page.assertTextContains(
       'body',
-      'Stage 2 (Improver) has scheduled classes: Tue 4pm. Move or delete those classes first.'
+      "Stage 2 (Improver) has scheduled classes in Watersmart - Gaia Half (no term), so it can't be removed."
     )
     const fresh = await Level.findOrFail(level.id)
     assert.isNull(fresh.curriculumId)

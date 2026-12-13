@@ -19,6 +19,23 @@ import { byName } from '#services/natural_sort'
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
+/** The distinct terms the classes run in, e.g. "Term 1 2026 and Term 2 2026". */
+function describeTerms(classes: SwimmingClass[]): string {
+  const labels = new Map<string, number>()
+  for (const swimmingClass of classes) {
+    const term = swimmingClass.term
+    if (term) {
+      labels.set(`${term.name} ${term.swimYear.name}`, term.startsOn.toMillis())
+    } else {
+      labels.set('no term', Number.POSITIVE_INFINITY)
+    }
+  }
+  const sorted = [...labels].sort((a, b) => a[1] - b[1]).map(([label]) => label)
+  return sorted.length <= 1
+    ? (sorted[0] ?? '')
+    : `${sorted.slice(0, -1).join(', ')} and ${sorted[sorted.length - 1]}`
+}
+
 export default class LevelCurriculumService {
   /**
    * Link a Level to the first `stageCount` stages of a curriculum and make the
@@ -51,6 +68,8 @@ export default class LevelCurriculumService {
     stageCount: number | null,
     trx: TransactionClientContract
   ) {
+    await this.assertCurriculumChangeable(level, curriculumId, trx)
+
     if (curriculumId === null) {
       level.curriculumId = null
       level.stageCount = null
@@ -85,6 +104,37 @@ export default class LevelCurriculumService {
     await level.save()
   }
 
+  /**
+   * A linked Level's classes run its curriculum's classes: refuse moving it to
+   * another curriculum (or none) while it has any class, cancelled included.
+   * Linking a Level that has no curriculum yet, or changing only the stage
+   * count, is not a change of curriculum.
+   */
+  private async assertCurriculumChangeable(
+    level: Level,
+    curriculumId: number | null,
+    trx: TransactionClientContract
+  ) {
+    const current = await Level.query({ client: trx })
+      .where('id', level.id)
+      .select('curriculumId')
+      .firstOrFail()
+    if (current.curriculumId === null || current.curriculumId === curriculumId) {
+      return
+    }
+    const classes = await SwimmingClass.query({ client: trx })
+      .where('levelId', level.id)
+      .preload('term', (termQuery) => termQuery.preload('swimYear'))
+    if (classes.length === 0) {
+      return
+    }
+    const terms = describeTerms(classes)
+    const where = terms === 'no term' ? '' : ` in ${terms}`
+    throw new LevelCurriculumException(
+      `This level has scheduled classes${where} — its curriculum can't be changed.`
+    )
+  }
+
   /** Make the Level's stages the covered curriculum stages, by position. */
   private async syncStages(
     level: Level,
@@ -101,13 +151,20 @@ export default class LevelCurriculumService {
       const classes = await SwimmingClass.query({ client: trx })
         .where('levelStageId', stage.id)
         .orWhere('prerequisiteStageId', stage.id)
+        .preload('level')
+        .preload('term', (termQuery) => termQuery.preload('swimYear'))
       if (classes.length > 0) {
-        const names = classes
-          .map((swimmingClass) => swimmingClass.name)
+        const byLevel = new Map<string, SwimmingClass[]>()
+        for (const swimmingClass of classes) {
+          const name = swimmingClass.level.name
+          byLevel.set(name, [...(byLevel.get(name) ?? []), swimmingClass])
+        }
+        const where = [...byLevel.keys()]
           .sort(byName)
+          .map((name) => `${name} (${describeTerms(byLevel.get(name)!)})`)
           .join(', ')
         throw new LevelCurriculumException(
-          `Stage ${covered.length + offset + 1} (${stage.name}) has scheduled classes: ${names}. Move or delete those classes first.`
+          `Stage ${covered.length + offset + 1} (${stage.name}) has scheduled classes in ${where}, so it can't be removed.`
         )
       }
     }
