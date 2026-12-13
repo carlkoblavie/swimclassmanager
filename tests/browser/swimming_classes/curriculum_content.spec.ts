@@ -220,4 +220,56 @@ test.group('Class content from the curriculum', (group) => {
     await older.refresh()
     assert.include((older.objectives ?? '').split('\n'), 'Old goal')
   })
+
+  test('editing a lesson lists a saved skill the curriculum dropped and lets it be unticked', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const { curriculumClass, swimmingClass } = await scheduledClass(school)
+    const frontFloat = await bankSkill(school.organisationId, 'Front float')
+    const backFloat = await bankSkill(school.organisationId, 'Back float')
+    await curriculumClass.related('skills').attach([frontFloat.id])
+    await CurriculumClassGoal.create({
+      curriculumClassId: curriculumClass.id,
+      position: 1,
+      text: 'New goal',
+    })
+    const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
+    const focused = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: monday,
+      objectives: 'New goal',
+    })
+    // Planned when the class still had Back float; the curriculum has since dropped it.
+    const older = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: monday.plus({ days: 2 }),
+      objectives: 'New goal',
+      skills: JSON.stringify([frontFloat.id, backFloat.id]),
+    })
+    await browserContext.loginAs(manager)
+
+    const page = await visit(
+      `${route('swimming_classes.show', { id: swimmingClass.id })}?lessonId=${focused.id}`
+    )
+    await page
+      .getByRole('button', { name: `Edit ${older.date.toFormat('ccc d LLL yyyy')}` })
+      .click()
+
+    const dropped = page.getByRole('checkbox', { name: 'Back float' })
+    await page.assertVisible(dropped)
+    await page.assertChecked(dropped)
+    await page.assertChecked(page.getByRole('checkbox', { name: 'Front float' }))
+    await dropped.uncheck()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await page.assertVisible(page.getByText('Lesson updated.'))
+
+    await older.refresh()
+    assert.deepEqual(JSON.parse(older.skills ?? '[]'), [frontFloat.id])
+  })
 })

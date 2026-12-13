@@ -990,6 +990,7 @@ export default function ClassShow({
         }
         classAssessmentGoals={swimmingClass.assessmentGoals}
         classSkills={swimmingClass.skills}
+        lessonSkillBank={lessonSkillBank}
         classStartTimeFormatted={swimmingClass.startTime?.formatted ?? null}
         opened={Boolean(drawerLessonId)}
         onClose={() => setDrawerLessonId(null)}

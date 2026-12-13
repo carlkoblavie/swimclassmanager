@@ -11,7 +11,6 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  TextInput,
   Title,
 } from '@mantine/core'
 import { IconX } from '@tabler/icons-react'
@@ -37,6 +36,7 @@ export default function EditLessonInstructorsDrawer({
   className,
   classAssessmentGoals,
   classSkills,
+  lessonSkillBank = [],
   classStartTimeFormatted,
   opened,
   onClose,
@@ -47,6 +47,8 @@ export default function EditLessonInstructorsDrawer({
   className: string
   classAssessmentGoals: string[]
   classSkills: Data.SwimmingClass['skills']
+  // Bank skills the class's lessons name, to label saved skills the curriculum dropped.
+  lessonSkillBank?: Data.SwimmingClass['skills']
   classStartTimeFormatted: string | null
   opened: boolean
   onClose: () => void
@@ -58,6 +60,20 @@ export default function EditLessonInstructorsDrawer({
   const goalOptions = [
     ...classAssessmentGoals,
     ...savedObjectives(lesson).filter((goal) => !classAssessmentGoals.includes(goal)),
+  ]
+
+  // The class's current skills, then any skill this lesson saved that the curriculum dropped.
+  const classSkillIds = new Set(classSkills.map((skill) => skill.id))
+  const skillOptions = [
+    ...classSkills.map((skill) => ({ id: skill.id, name: skill.name })),
+    ...(lesson?.skillIds ?? [])
+      .filter((id) => !classSkillIds.has(id))
+      .map((id) => ({
+        id,
+        name:
+          lessonSkillBank.find((skill) => skill.id === id)?.name ??
+          'A skill no longer in this class',
+      })),
   ]
 
   useEffect(() => {
@@ -201,12 +217,12 @@ export default function EditLessonInstructorsDrawer({
                     Choose the class skills this lesson covers.
                   </Text>
                   <Stack gap="xs" mt="xs">
-                    {classSkills.length === 0 ? (
+                    {skillOptions.length === 0 ? (
                       <Text size="sm" c="dimmed">
                         This class has no skills yet.
                       </Text>
                     ) : (
-                      classSkills.map((skill) => {
+                      skillOptions.map((skill) => {
                         const checked = skillIds.includes(skill.id)
                         return (
                           <Box
