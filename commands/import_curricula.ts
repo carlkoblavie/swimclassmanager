@@ -7,7 +7,9 @@ import type Level from '#models/level'
 import Organisation from '#models/organisation'
 import Program from '#models/program'
 import CurriculumImportService, { curriculumNameFor } from '#services/curriculum_import_service'
-import CurriculumPrerequisiteService from '#services/curriculum_prerequisite_service'
+import CurriculumPrerequisiteService, {
+  type CurriculumWarning,
+} from '#services/curriculum_prerequisite_service'
 import { byName } from '#services/natural_sort'
 
 function normalised(name: string) {
@@ -22,6 +24,33 @@ function classes(count: number) {
   return `${count} ${count === 1 ? 'class' : 'classes'}`
 }
 
+/** "3 classes without skills, 1 prerequisite placed later": a curriculum's warnings, counted. */
+function summary(warnings: CurriculumWarning[]) {
+  const count = (reason: CurriculumWarning['reason']) =>
+    warnings.filter((warning) => warning.reason === reason).length
+  const parts: string[] = []
+  const noSkills = count('no_skills')
+  const later = count('placed_later')
+  const missing = count('missing')
+  if (noSkills) parts.push(`${classes(noSkills)} without skills`)
+  if (later) parts.push(`${later} ${later === 1 ? 'prerequisite' : 'prerequisites'} placed later`)
+  if (missing) {
+    parts.push(
+      `${missing} ${missing === 1 ? 'prerequisite' : 'prerequisites'} not in the curriculum`
+    )
+  }
+  return parts.join(', ')
+}
+
+function describe(warning: CurriculumWarning) {
+  const where = `${warning.code} ${warning.className}`
+  if (warning.reason === 'no_skills') return `${where}: no skills`
+  if (warning.reason === 'placed_later') {
+    return `${where}: prerequisite ${warning.prerequisiteName} is placed later`
+  }
+  return `${where}: prerequisite ${warning.prerequisiteName} is not in this curriculum`
+}
+
 /**
  * Creates draft curricula from an organisation's Program Levels, as the old
  * Curriculum "Import from a Program" page did, for the production deploy. A
@@ -33,7 +62,7 @@ export default class ImportCurricula extends BaseCommand {
   static description = "Create curricula from an organisation's Program Levels"
   static options: CommandOptions = { startApp: true }
 
-  @flags.number({ description: 'Organisation whose Programs to import' })
+  @flags.number({ description: 'Organisation whose Programs to import', required: true })
   declare organisation: number
 
   @flags.array({
@@ -42,9 +71,13 @@ export default class ImportCurricula extends BaseCommand {
   declare program: string[]
 
   @flags.boolean({
-    description: 'Publish each new curriculum (left as draft when it has warnings)',
+    description:
+      'Publish each new curriculum, and drafts already imported (left as draft when it has warnings)',
   })
   declare publish: boolean
+
+  @flags.boolean({ description: 'With --publish: publish despite warnings, listing each one' })
+  declare force: boolean
 
   @flags.boolean({ description: 'Report what would be imported without saving' })
   declare dryRun: boolean
@@ -56,6 +89,10 @@ export default class ImportCurricula extends BaseCommand {
     const organisation = await Organisation.find(this.organisation)
     if (!organisation) {
       return this.fail(`No organisation with id ${this.organisation}.`)
+    }
+
+    if (this.force && !this.publish) {
+      return this.fail('--force only works together with --publish.')
     }
 
     const programIds = (this.program ?? []).map(Number)
@@ -75,14 +112,18 @@ export default class ImportCurricula extends BaseCommand {
 
     // Curricula the organisation already has, by name: a Level whose curriculum exists is imported.
     const existing = await Curriculum.query().where('organisationId', organisation.id)
-    const taken = new Map(
-      existing.map((curriculum) => [normalised(curriculum.name), curriculum.name])
+    const taken = new Map<string, Curriculum | string>(
+      existing.map((curriculum) => [normalised(curriculum.name), curriculum])
     )
+    // Existing drafts already published (or checked) in this run, so each is reported once.
+    const handled = new Set<number>()
 
     const imports = await this.app.container.make(CurriculumImportService)
     const prerequisites = await this.app.container.make(CurriculumPrerequisiteService)
 
-    this.logger.info(`${this.dryRun ? 'Dry run: ' : ''}${organisation.name}`)
+    this.logger.info(
+      `${this.dryRun ? 'Dry run: ' : ''}${organisation.name} (organisation ${organisation.id})`
+    )
     if (programs.length === 0) {
       this.logger.log('  No programs to import.')
     }
@@ -97,7 +138,17 @@ export default class ImportCurricula extends BaseCommand {
         const name = curriculumNameFor(level.name)
         const already = taken.get(normalised(name))
         if (already) {
-          this.logger.log(`  Skipped ${level.name}: already imported as ${already}`)
+          const alreadyName = typeof already === 'string' ? already : already.name
+          this.logger.log(`  Skipped ${level.name}: already imported as ${alreadyName}`)
+          if (
+            this.publish &&
+            typeof already !== 'string' &&
+            already.status === 'draft' &&
+            !handled.has(already.id)
+          ) {
+            handled.add(already.id)
+            await this.publishExisting(already, prerequisites)
+          }
           continue
         }
         if (stageCount(level) === 0) {
@@ -108,7 +159,7 @@ export default class ImportCurricula extends BaseCommand {
 
         if (this.dryRun) {
           this.logger.log(
-            `  Would import ${level.name} as ${name}: ${stages(stageCount(level))}${this.publish ? ', then publish' : ''}`
+            `  Would import ${level.name} as ${name}: ${stages(stageCount(level))}${this.publish ? ' (publish outcome not checked in dry run)' : ''}`
           )
           continue
         }
@@ -135,27 +186,65 @@ export default class ImportCurricula extends BaseCommand {
     const stageTotal = newStages.length
     const classTotal = placements.length
 
-    let status = 'draft'
-    if (this.publish) {
-      // As the curriculum page: a curriculum with warnings (a class without skills, a
-      // prerequisite out of order) is not published.
-      const warnings = await prerequisites.warningsFor(curriculum.id)
-      if (warnings.length > 0) {
-        status = `draft, not published: ${warnings.length === 1 ? '1 warning' : `${warnings.length} warnings`}`
-      } else {
-        curriculum.status = 'published'
-        await curriculum.save()
-        status = 'published'
-      }
-    }
-
     this.logger.log(
-      `  Imported ${level.name} as ${curriculum.name}: ${stages(stageTotal)}, ${classes(classTotal)} (${status})`
+      `  Imported ${level.name} as ${curriculum.name}: ${stages(stageTotal)}, ${classes(classTotal)}`
     )
     if (skippedSkills.length > 0) {
       this.logger.log(
         `    Left out ${skippedSkills.length === 1 ? '1 skill' : `${skippedSkills.length} skills`} hidden or archived in the Skill Bank: ${skippedSkills.join(', ')}`
       )
+    }
+    if (this.publish) {
+      await this.publishCurriculum(curriculum, prerequisites, 'Published')
+    }
+  }
+
+  /** --publish on a curriculum a previous run imported and left as a draft. */
+  private async publishExisting(
+    curriculum: Curriculum,
+    prerequisites: CurriculumPrerequisiteService
+  ) {
+    if (!this.dryRun) {
+      return this.publishCurriculum(curriculum, prerequisites, 'Published existing draft')
+    }
+    // Checking an existing curriculum writes nothing, so a dry run can say what would happen.
+    const warnings = await prerequisites.warningsFor(curriculum.id)
+    if (warnings.length === 0) {
+      this.logger.log(`  Would publish existing draft ${curriculum.name}`)
+    } else if (this.force) {
+      this.logger.log(
+        `  Would publish existing draft ${curriculum.name} despite ${summary(warnings)}`
+      )
+    } else {
+      this.logger.log(`  Would leave ${curriculum.name} as draft: ${summary(warnings)}`)
+    }
+  }
+
+  /**
+   * As the curriculum page: a curriculum with warnings (a class without skills,
+   * a prerequisite out of order) stays a draft, unless --force publishes it anyway.
+   */
+  private async publishCurriculum(
+    curriculum: Curriculum,
+    prerequisites: CurriculumPrerequisiteService,
+    verb: string
+  ) {
+    const warnings = await prerequisites.warningsFor(curriculum.id)
+    if (warnings.length > 0 && !this.force) {
+      this.logger.log(
+        `  Left ${curriculum.name} as draft: ${summary(warnings)} — publish in the app or re-run with --publish --force`
+      )
+      return
+    }
+    curriculum.status = 'published'
+    await curriculum.save()
+    if (warnings.length === 0) {
+      this.logger.log(`  ${verb} ${curriculum.name}`)
+      return
+    }
+    this.logger.log(`  ${verb} ${curriculum.name} despite ${summary(warnings)} (--force):`)
+    for (const warning of warnings) {
+      this.logger.log(`    ${describe(warning)}`)
     }
   }
 

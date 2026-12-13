@@ -50,8 +50,10 @@ test.group('curriculum:import command', (group) => {
       ['Water entry', 'Floating']
     )
     const text = output(command)
+    assert.include(text, `${org.name} (organisation ${org.id})`)
     assert.include(text, program.name)
-    assert.include(text, 'Imported Aquatic therapy as Aquatic therapy: 2 stages, 3 classes (draft)')
+    assert.include(text, 'Imported Aquatic therapy as Aquatic therapy: 2 stages, 3 classes')
+    assert.notInclude(text, 'Published')
   })
 
   test('--publish publishes a curriculum without warnings', async ({ assert }) => {
@@ -96,7 +98,8 @@ test.group('curriculum:import command', (group) => {
 
     const curriculum = await Curriculum.query().where('organisationId', org.id).firstOrFail()
     assert.equal(curriculum.status, 'published')
-    assert.include(output(command), ': 1 stage, 1 class (published)')
+    assert.include(output(command), 'Imported Aquatic therapy as Aquatic therapy: 1 stage, 1 class')
+    assert.include(output(command), 'Published Aquatic therapy')
   })
 
   test('--publish leaves a curriculum with warnings as a draft', async ({ assert }) => {
@@ -109,7 +112,75 @@ test.group('curriculum:import command', (group) => {
     const curriculum = await Curriculum.query().where('organisationId', org.id).firstOrFail()
     assert.equal(curriculum.status, 'draft')
     // Its three new classes have no skills yet.
-    assert.include(output(command), '(draft, not published: 3 warnings)')
+    assert.include(
+      output(command),
+      'Left Aquatic therapy as draft: 3 classes without skills — publish in the app or re-run with --publish --force'
+    )
+  })
+
+  test('--publish --force publishes despite warnings, listing each one', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    await seedProgramLevel(undefined, org.id)
+
+    const command = await runCommand(['--organisation', String(org.id), '--publish', '--force'])
+    command.assertSucceeded()
+
+    const curriculum = await Curriculum.query().where('organisationId', org.id).firstOrFail()
+    assert.equal(curriculum.status, 'published')
+    const text = output(command)
+    assert.include(text, 'Published Aquatic therapy despite 3 classes without skills (--force):')
+    assert.include(text, '1.1 Aquatic therapy · Water entry · Class 1: no skills')
+    assert.include(text, '1.2 Aquatic therapy · Water entry · Class 2: no skills')
+    assert.include(text, '2.1 Aquatic therapy · Floating · Class 1: no skills')
+  })
+
+  test('--force without --publish is refused', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    await seedProgramLevel(undefined, org.id)
+
+    const command = await runCommand(['--organisation', String(org.id), '--force'])
+    command.assertFailed()
+    assert.include(output(command), '--force only works together with --publish.')
+    assert.lengthOf(await Curriculum.all(), 0)
+  })
+
+  test('re-running with --publish publishes an existing draft', async ({ assert }) => {
+    const org = await OrganisationFactory.create()
+    await seedProgramLevel(undefined, org.id)
+    const first = await runCommand(['--organisation', String(org.id)])
+    first.assertSucceeded()
+
+    const dryRun = await runCommand([
+      '--organisation',
+      String(org.id),
+      '--publish',
+      '--force',
+      '--dry-run',
+    ])
+    dryRun.assertSucceeded()
+    assert.include(
+      output(dryRun),
+      'Would publish existing draft Aquatic therapy despite 3 classes without skills'
+    )
+
+    const gated = await runCommand(['--organisation', String(org.id), '--publish'])
+    gated.assertSucceeded()
+    assert.include(output(gated), 'Left Aquatic therapy as draft: 3 classes without skills')
+
+    const forced = await runCommand(['--organisation', String(org.id), '--publish', '--force'])
+    forced.assertSucceeded()
+    const text = output(forced)
+    assert.include(text, 'Skipped Aquatic therapy: already imported as Aquatic therapy')
+    assert.include(
+      text,
+      'Published existing draft Aquatic therapy despite 3 classes without skills (--force):'
+    )
+
+    const curricula = await Curriculum.query().where('organisationId', org.id)
+    assert.deepEqual(
+      curricula.map((curriculum) => [curriculum.name, curriculum.status]),
+      [['Aquatic therapy', 'published']]
+    )
   })
 
   test('--dry-run writes nothing', async ({ assert }) => {
@@ -122,6 +193,17 @@ test.group('curriculum:import command', (group) => {
     assert.lengthOf(await Curriculum.query().where('organisationId', org.id), 0)
     assert.lengthOf(await CurriculumClass.query().where('organisationId', org.id), 0)
     assert.include(output(command), 'Would import Aquatic therapy as Aquatic therapy: 2 stages')
+
+    const publishing = await runCommand([
+      '--organisation',
+      String(org.id),
+      '--dry-run',
+      '--publish',
+    ])
+    publishing.assertSucceeded()
+    assert.include(output(publishing), `Dry run: ${org.name} (organisation ${org.id})`)
+    assert.include(output(publishing), '2 stages (publish outcome not checked in dry run)')
+    assert.lengthOf(await Curriculum.query().where('organisationId', org.id), 0)
   })
 
   test('re-running skips an already imported program', async ({ assert }) => {
@@ -143,8 +225,8 @@ test.group('curriculum:import command', (group) => {
     const other = await OrganisationFactory.create()
     const { program } = await seedProgramLevel(undefined, other.id)
 
-    const noOrganisation = await runCommand([])
-    noOrganisation.assertFailed()
+    // --organisation is a required flag: ace refuses to run without it.
+    await assert.rejects(() => runCommand([]))
 
     const foreign = await runCommand([
       '--organisation',
