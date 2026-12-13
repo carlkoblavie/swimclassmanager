@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
+import CurriculumStageClass from '#models/curriculum_stage_class'
 import Invitation from '#models/invitation'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
@@ -296,48 +297,109 @@ export default class ProgramTreeService {
           .firstOrFail()
       : null
     const curriculumClassId = curriculumClass?.id ?? null
+    // A class opens only within a Level whose linked stages place it.
+    if (curriculumClassId !== null) {
+      await CurriculumStageClass.query()
+        .where('curriculumClassId', curriculumClassId)
+        .where('curriculumId', level.curriculumId ?? 0)
+        .whereHas('stage', (stageQuery) =>
+          stageQuery
+            .whereIn(
+              'position',
+              level.stages.map((levelStage) => levelStage.position)
+            )
+            .if(level.stageCount !== null, (query) =>
+              query.where('position', '<=', level.stageCount!)
+            )
+        )
+        .firstOrFail()
+    }
     // Staffing and scheduling belong to the stage and class panes; the Level pane only lists
     // its classes as cards.
     const showsStages = stage !== null || curriculumClassId !== null
 
-    // Each stage's curriculum classes, narrowed to the selection.
-    const stageRows: Record<number, LevelClassRow[]> = {}
-    for (const [levelStageId, rows] of await this.outline.levelClasses(level)) {
-      if (stage && levelStageId !== stage.id) {
-        continue
+    // Instances visible to this member in the term: instructors only on stages they staff.
+    const liveInstances = () =>
+      SwimmingClass.query()
+        .where('schoolId', schoolId)
+        .where('termId', termId!)
+        .where('levelId', level.id)
+        .whereNull('cancelledAt')
+        .if(stage, (query) => query.where('levelStageId', stage!.id))
+        .if(curriculumClassId !== null, (query) =>
+          query.where('curriculumClassId', curriculumClassId!)
+        )
+        .if(access.instructorMembershipId !== null, (query) =>
+          query.whereExists((existsQuery) => {
+            existsQuery
+              .from('stage_instructors')
+              .whereColumn('stage_instructors.level_stage_id', 'swimming_classes.level_stage_id')
+              .where('stage_instructors.school_id', schoolId)
+              .where('stage_instructors.membership_id', access.instructorMembershipId!)
+          })
+        )
+    const seesInstances = access.canViewClasses && termId !== null
+
+    // The Level and stage panes: one light card per curriculum class (name, aim and the
+    // term's lesson count), keyed by Level stage.
+    const classCards: Record<
+      number,
+      { curriculumClassId: number; name: string; aim: string | null; lessonCount: number }[]
+    > = {}
+    if (curriculumClassId === null && level.curriculumId !== null) {
+      const lessonCounts = new Map<number, number>()
+      if (seesInstances) {
+        const counted = await liveInstances()
+          .select('id', 'curriculumClassId')
+          .whereNotNull('curriculumClassId')
+          .withCount('lessons')
+        for (const instance of counted) {
+          lessonCounts.set(
+            instance.curriculumClassId!,
+            (lessonCounts.get(instance.curriculumClassId!) ?? 0) +
+              Number(instance.$extras.lessons_count ?? 0)
+          )
+        }
       }
-      const shown =
-        curriculumClassId === null
-          ? rows
-          : rows.filter((row) => row.curriculumClassId === curriculumClassId)
-      if (curriculumClassId === null || shown.length > 0) {
-        stageRows[levelStageId] = shown
+      const levelStageAt = new Map(
+        level.stages.map((levelStage) => [levelStage.position, levelStage.id])
+      )
+      const curriculumStages = await CurriculumStage.query()
+        .where('curriculumId', level.curriculumId)
+        .if(level.stageCount !== null, (query) => query.where('position', '<=', level.stageCount!))
+        .if(stage, (query) => query.where('position', stage!.position))
+        .preload('placements', (placements) =>
+          placements
+            .preload('curriculumClass', (query) => query.select('id', 'name', 'mainObjective'))
+            .orderBy('position')
+        )
+      for (const curriculumStage of curriculumStages) {
+        const levelStageId = levelStageAt.get(curriculumStage.position)
+        if (levelStageId === undefined) {
+          continue
+        }
+        classCards[levelStageId] = curriculumStage.placements.map((placement) => ({
+          curriculumClassId: placement.curriculumClassId,
+          name: placement.curriculumClass.name,
+          aim: placement.curriculumClass.mainObjective,
+          lessonCount: lessonCounts.get(placement.curriculumClassId) ?? 0,
+        }))
       }
     }
 
+    // The class pane: the class's curriculum content and its live instance this term.
+    const stageRows: Record<number, LevelClassRow[]> = {}
+    if (curriculumClassId !== null) {
+      for (const [levelStageId, rows] of await this.outline.levelClasses(level)) {
+        const shown = rows.filter((row) => row.curriculumClassId === curriculumClassId)
+        if (shown.length > 0) {
+          stageRows[levelStageId] = shown
+        }
+      }
+    }
     const classes =
-      access.canViewClasses && termId !== null
-        ? await SwimmingClass.query()
-            .where('schoolId', schoolId)
-            .where('termId', termId)
-            .where('levelId', level.id)
-            .whereNull('cancelledAt')
-            .if(stage, (query) => query.where('levelStageId', stage!.id))
-            .if(curriculumClassId !== null, (query) =>
-              query.where('curriculumClassId', curriculumClassId!)
-            )
-            .if(access.instructorMembershipId !== null, (query) =>
-              query.whereExists((existsQuery) => {
-                existsQuery
-                  .from('stage_instructors')
-                  .whereColumn(
-                    'stage_instructors.level_stage_id',
-                    'swimming_classes.level_stage_id'
-                  )
-                  .where('stage_instructors.school_id', schoolId)
-                  .where('stage_instructors.membership_id', access.instructorMembershipId!)
-              })
-            )
+      curriculumClassId !== null && seesInstances
+        ? await liveInstances()
             .preload('level', (levelQuery) => levelQuery.preload('program'))
             .preload('term', (termQuery) => termQuery.preload('swimYear'))
             .preload('levelStage')
@@ -400,8 +462,12 @@ export default class ProgramTreeService {
       curriculumClassId,
       stageRows,
       classes,
-      // Lessons per Level and term, for each class's "N of X" line.
-      classLessonCounts: await this.capacity.countByLevelAndTerm(schoolId, [level.id]),
+      classCards,
+      // Lessons per Level and term, for the class's "N of X" line.
+      classLessonCounts:
+        curriculumClassId !== null
+          ? await this.capacity.countByLevelAndTerm(schoolId, [level.id])
+          : new Map<string, number>(),
       // The Level's lesson cap is per term: the header counts the selected term's lessons.
       levelLessonCount: levelLessonCounts.get(level.id) ?? 0,
       stageInstructors,

@@ -3,7 +3,7 @@ import { Link } from '@adonisjs/inertia/react'
 import { Box, Button, Card, Group, Stack, Text, Title } from '@mantine/core'
 import { IconUsersGroup } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
-import type { LevelClassRow } from '~/types'
+import type { ProgramClassCard } from '~/types'
 import { Guard } from '~/utils/permissions'
 import StageInstructorsModal from '~/components/stage_instructors_modal'
 import { programsHref } from '~/components/programs/programs_href'
@@ -36,17 +36,8 @@ function stageInstructorSummary(instructors: Stage['instructors']): string {
 }
 
 /** One curriculum class as a card that opens its class selection. */
-export function ClassCard({
-  row,
-  swimmingClass,
-  href,
-}: {
-  row: LevelClassRow
-  // The selected term's live instance, if scheduled (and visible to this user).
-  swimmingClass: Data.SwimmingClass | undefined
-  href: string
-}) {
-  const lessons = swimmingClass?.lessons.length ?? 0
+export function ClassCard({ card, href }: { card: ProgramClassCard; href: string }) {
+  const lessons = card.lessonCount
 
   return (
     <Card
@@ -59,11 +50,11 @@ export function ClassCard({
       style={{ textDecoration: 'none', color: 'inherit' }}
     >
       <Text fw={800} size="sm" c="aqua.8">
-        {row.name}
+        {card.name}
       </Text>
-      {row.aim && (
+      {card.aim && (
         <Text size="xs" c="dimmed" lineClamp={1} mt={2}>
-          {row.aim}
+          {card.aim}
         </Text>
       )}
       <Text size="xs" fw={600} c="dimmed" mt={4}>
@@ -95,8 +86,7 @@ export default function StageBlock({
   stage,
   levelId,
   linked,
-  rows,
-  instances,
+  cards,
   termId,
   instructorOptions,
   pendingInstructorOptions,
@@ -104,9 +94,7 @@ export default function StageBlock({
   stage: Stage
   levelId: number
   linked: boolean
-  rows: LevelClassRow[]
-  // The selected term's class instances in this Level, keyed by curriculum class.
-  instances: Map<number, Data.SwimmingClass>
+  cards: ProgramClassCard[]
   termId: number | null
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
@@ -171,17 +159,16 @@ export default function StageBlock({
         <Text size="sm" c="dimmed">
           Link a curriculum to schedule classes
         </Text>
-      ) : rows.length === 0 ? (
+      ) : cards.length === 0 ? (
         <Text size="sm" c="dimmed">
           No classes in this stage yet.
         </Text>
       ) : (
-        rows.map((row) => (
+        cards.map((card) => (
           <ClassCard
-            key={row.curriculumClassId}
-            row={row}
-            swimmingClass={instances.get(row.curriculumClassId)}
-            href={programsHref({ levelId, classId: row.curriculumClassId }, termId)}
+            key={card.curriculumClassId}
+            card={card}
+            href={programsHref({ levelId, classId: card.curriculumClassId }, termId)}
           />
         ))
       )}

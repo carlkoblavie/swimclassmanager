@@ -37,6 +37,7 @@ export default class ProgramsController {
       level: null,
       classes: [],
       stageRows: {},
+      classCards: {},
       levelLessonCounts: {},
       leadStageIds: null,
       instructorOptions: [],
@@ -74,12 +75,14 @@ export default class ProgramsController {
           schoolId,
           access.canStaff ? node.stageInstructors : new Map()
         ).useVariant('forClassOption'),
+        // Instructor labels can fall back to emails: staffing managers only.
         classes: SwimmingClassTransformer.transform(
           node.classes,
           node.classLessonCounts,
-          node.stageInstructors
+          access.canStaff ? node.stageInstructors : new Map()
         ),
         stageRows: node.stageRows,
+        classCards: node.classCards,
         levelLessonCounts: { [node.level.id]: node.levelLessonCount },
         leadStageIds: node.leadStageIds,
         instructorOptions: MembershipTransformer.transform(node.instructorMemberships),
@@ -151,6 +154,9 @@ export default class ProgramsController {
   ) {
     const user = auth.getUserOrFail()
     const organisation = await Organisation.findOrFail(user.activeOrganisationId!)
+    // The Programs page term to return to, when the form carries one.
+    const { termId } = await request.validateUsing(programSelectionValidator)
+    const termQs = termId ? { termId } : {}
     const payload = await request.validateUsing(storeProgramValidator, {
       meta: { organisationId: user.activeOrganisationId! },
     })
@@ -164,7 +170,9 @@ export default class ProgramsController {
       session.flash('success', 'Program created.')
     }
 
-    return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
+    return response
+      .redirect()
+      .toRoute('programs.index', {}, { qs: { programId: program.id, ...termQs } })
   }
 
   async edit({ params, auth, inertia }: HttpContext) {
@@ -200,11 +208,15 @@ export default class ProgramsController {
       .where('id', params.id)
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .firstOrFail()
+    const { termId } = await request.validateUsing(programSelectionValidator)
+    const termQs = termId ? { termId } : {}
 
     if (request.input('intent') === 'activate') {
       await program.activate()
       session.flash('success', 'Program activated.')
-      return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
+      return response
+        .redirect()
+        .toRoute('programs.index', {}, { qs: { programId: program.id, ...termQs } })
     }
 
     const payload = await request.validateUsing(updateProgramValidator, {
@@ -216,7 +228,9 @@ export default class ProgramsController {
     if (request.input('redirectTo') === 'back') {
       return response.redirect().back()
     }
-    return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
+    return response
+      .redirect()
+      .toRoute('programs.index', {}, { qs: { programId: program.id, ...termQs } })
   }
 
   @inject()
@@ -228,18 +242,22 @@ export default class ProgramsController {
       .where('id', params.id)
       .withScopes((scopes) => scopes.forOrganisation(auth.getUserOrFail().activeOrganisationId!))
       .firstOrFail()
+    const { termId } = await request.validateUsing(programSelectionValidator)
+    const termQs = termId ? { termId } : {}
 
     // Destructive: deletes the program's levels, stages, classes, and
     // lessons. The client must echo the program name to confirm.
     const confirmName = String(request.input('confirmName') ?? '').trim()
     if (confirmName !== program.name) {
       session.flash('error', 'Type the program name exactly to confirm deletion.')
-      return response.redirect().toRoute('programs.index', {}, { qs: { programId: program.id } })
+      return response
+        .redirect()
+        .toRoute('programs.index', {}, { qs: { programId: program.id, ...termQs } })
     }
 
     await authoring.destroy(program)
 
     session.flash('success', `Program ${program.name} and everything under it removed.`)
-    return response.redirect().toRoute('programs.index')
+    return response.redirect().toRoute('programs.index', {}, { qs: termQs })
   }
 }

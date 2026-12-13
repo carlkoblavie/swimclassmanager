@@ -49,3 +49,12 @@ export type ProgramTreeSelection = {
   stageId?: number
   curriculumClassId?: number
 }
+
+/** A curriculum class card on the Programs Level and stage panes. */
+export type ProgramClassCard = {
+  curriculumClassId: number
+  name: string
+  aim: string | null
+  // Lessons this member can see in the selected term.
+  lessonCount: number
+}

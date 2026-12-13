@@ -23,7 +23,7 @@ import { LevelSummary } from '~/components/programs/level_pane'
 import { programsHref } from '~/components/programs/programs_href'
 
 /** Activate (drafts), Edit and Remove: program managers only. */
-function ProgramActions({ program }: { program: Data.Program }) {
+function ProgramActions({ program, termId }: { program: Data.Program; termId: number | null }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [confirmName, setConfirmName] = useState('')
 
@@ -34,6 +34,7 @@ function ProgramActions({ program }: { program: Data.Program }) {
           {({ processing }) => (
             <>
               <input type="hidden" name="intent" value="activate" />
+              {termId !== null && <input type="hidden" name="termId" value={termId} />}
               <Button size="xs" color="green" type="submit" loading={processing}>
                 Activate
               </Button>
@@ -91,7 +92,10 @@ function ProgramActions({ program }: { program: Data.Program }) {
               disabled={confirmName.trim() !== program.name}
               onClick={() =>
                 router.delete(urlFor('programs.destroy', { id: program.id }), {
-                  data: { confirmName: confirmName.trim() },
+                  data: {
+                    confirmName: confirmName.trim(),
+                    ...(termId !== null ? { termId } : {}),
+                  },
                 })
               }
             >
@@ -146,7 +150,7 @@ export default function ProgramPane({
             </Text>
           </Box>
           <Guard for="program.manage">
-            <ProgramActions program={program} />
+            <ProgramActions program={program} termId={termId} />
           </Guard>
         </Group>
       </Card>

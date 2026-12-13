@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import type { Page } from 'playwright'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 import { UserFactory } from '#database/factories/user_factory'
@@ -53,6 +54,11 @@ async function setup(role: RoleName = RoleName.ADMINISTRATOR) {
   return { user, curriculum, level }
 }
 
+/** The Level's settings drawer: fee, availability and the curriculum link. */
+async function openLevelSettings(page: Page) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+}
+
 test.group('Level curriculum', (group) => {
   group.each.setup(async () => {
     const truncate = await testUtils.db().truncate()
@@ -70,6 +76,7 @@ test.group('Level curriculum', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
+    await openLevelSettings(page)
     const picker = page.getByLabel('Curriculum', { exact: true })
     await picker.waitFor()
     const options = await picker.locator('option').allInnerTexts()
@@ -79,6 +86,7 @@ test.group('Level curriculum', (group) => {
     await picker.selectOption({ label: 'Watersmart' })
     await page.getByLabel('2  Improver').check()
     await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await page.getByRole('button', { name: 'Change curriculum' }).click()
 
     await page.assertTextContains('body', 'Level linked to Watersmart, stages 1–2.')
     const stages = await LevelStage.query().where('levelId', level.id).orderBy('position')
@@ -101,8 +109,10 @@ test.group('Level curriculum', (group) => {
     assert.equal(linked.curriculumId, curriculum.id)
     assert.equal(linked.stageCount, 2)
 
+    await openLevelSettings(page)
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'No curriculum' })
     await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await page.getByRole('button', { name: 'Change curriculum' }).click()
     await page.assertTextContains('body', 'Level unlinked from its curriculum.')
     assert.lengthOf(await LevelStage.query().where('levelId', level.id), 2)
     await page.assertNotExists('text=Water Confidence WTS001')
@@ -164,9 +174,11 @@ test.group('Level curriculum', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
+    await openLevelSettings(page)
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
     await page.getByLabel('1  Starter').check()
     await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await page.getByRole('button', { name: 'Change curriculum' }).click()
 
     await page.assertTextContains(
       'body',
@@ -249,6 +261,7 @@ test.group('Level curriculum', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
+    await openLevelSettings(page)
     await page.getByLabel('Curriculum', { exact: true }).selectOption({ label: 'Watersmart' })
     for (const label of ['1  Starter', '2  Improver', '3  Survivor', '4  Swimmer']) {
       await page.assertVisible(page.getByLabel(label))
@@ -266,6 +279,7 @@ test.group('Level curriculum', (group) => {
     assert.isFalse(await page.getByLabel('3  Survivor').isChecked())
 
     await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await page.getByRole('button', { name: 'Change curriculum' }).click()
     await page.assertTextContains('body', 'Level linked to Watersmart')
     const fresh = await Level.findOrFail(level.id)
     assert.equal(fresh.stageCount, 1)
@@ -291,6 +305,7 @@ test.group('Level curriculum', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
+    await openLevelSettings(page)
     await page.getByLabel('Curriculum', { exact: true }).waitFor()
     await page.assertNotExists('text=Saving will remove:')
 

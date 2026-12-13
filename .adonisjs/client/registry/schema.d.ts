@@ -503,10 +503,10 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/programs'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/program').storeProgramValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/program').programSelectionValidator)>|InferInput<(typeof import('#validators/program').storeProgramValidator)>>
       paramsTuple: []
       params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/program').storeProgramValidator)>>
+      query: ExtractQuery<InferInput<(typeof import('#validators/program').programSelectionValidator)>|InferInput<(typeof import('#validators/program').storeProgramValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
@@ -539,10 +539,10 @@ export interface Registry {
     methods: ["PUT","PATCH"]
     pattern: '/programs/:id'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/program').updateProgramValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/program').programSelectionValidator)>|InferInput<(typeof import('#validators/program').updateProgramValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/program').updateProgramValidator)>>
+      query: ExtractQuery<InferInput<(typeof import('#validators/program').programSelectionValidator)>|InferInput<(typeof import('#validators/program').updateProgramValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['update']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
@@ -551,12 +551,12 @@ export interface Registry {
     methods: ["DELETE"]
     pattern: '/programs/:id'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/program').programSelectionValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/program').programSelectionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/programs_controller').default['destroy']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'levels.show': {

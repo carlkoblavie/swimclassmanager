@@ -5,7 +5,9 @@ import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { ProgramFactory } from '#database/factories/program_factory'
 import { LevelFactory } from '#database/factories/level_factory'
+import { InvitationFactory } from '#database/factories/invitation_factory'
 import ClassLesson from '#models/class_lesson'
+import Role from '#models/role'
 import SchoolLevelSetting from '#models/school_level_setting'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
@@ -68,6 +70,8 @@ test.group('Programs tree panes', (group) => {
     await page.assertVisible(details.getByText(/2 of 10 lessons generated/))
     await page.assertVisible(details.getByText('Stages from Watersmart, 1–2 of 2'))
     await page.assertNotExists(details.getByText('Classes', { exact: true }))
+    // The stage groups sit under a plain "Levels" section label.
+    await page.assertVisible(details.getByText('Levels', { exact: true }))
 
     // Class cards grouped under plain stage headings, with this term's lessons.
     const starter = details.getByRole('region', { name: 'Starter' })
@@ -212,7 +216,7 @@ test.group('Programs tree panes', (group) => {
     await page.assertNotExists(page.getByText('Level settings'))
   })
 
-  test('managers see Edit/Activate/Remove, level settings and the curriculum link panel', async ({
+  test('managers see Edit/Activate/Remove, and a Settings drawer with the fee and curriculum link', async ({
     visit,
     route,
     browserContext,
@@ -229,8 +233,13 @@ test.group('Programs tree panes', (group) => {
     await page.assertNotExists(page.getByRole('button', { name: 'Add level' }))
 
     const levelPage = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
-    await levelPage.assertVisible(levelPage.getByText('Level settings'))
-    await levelPage.assertVisible(levelPage.getByLabel('Your fee (GHS)'))
+    // Settings live in a drawer opened from the Level header.
+    await levelPage.assertNotExists(levelPage.getByLabel('Your fee (GHS)'))
+    await levelPage.getByRole('button', { name: 'Settings', exact: true }).click()
+    const drawer = levelPage.getByRole('dialog', { name: 'Level settings' })
+    await levelPage.assertVisible(drawer)
+    await levelPage.assertVisible(drawer.getByLabel('Your fee (GHS)'))
+    await levelPage.assertVisible(drawer.getByRole('switch', { name: 'Available to your school' }))
     await levelPage.assertVisible(levelPage.getByLabel('Curriculum', { exact: true }))
     await levelPage.assertVisible(levelPage.getByRole('button', { name: 'Save curriculum' }))
     await levelPage.assertNotExists(levelPage.getByRole('link', { name: 'Edit in Curriculum' }))
@@ -271,6 +280,7 @@ test.group('Programs tree panes', (group) => {
       })
     )
     await page.assertNotExists(page.getByText('Level settings'))
+    await page.assertNotExists(page.getByRole('button', { name: 'Settings', exact: true }))
     await page.assertNotExists(page.getByLabel('Curriculum', { exact: true }))
     await page.assertNotExists(page.getByRole('button', { name: 'Save curriculum' }))
     await page.assertNotExists(page.getByRole('link', { name: 'Edit in Curriculum' }))
@@ -377,9 +387,29 @@ test.group('Programs tree panes', (group) => {
     const page = await visit(
       route('programs.index', {}, { qs: { levelId: level.id, termId: later.id } })
     )
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    // Wait for the drawer to finish sliding in.
+    await page.getByLabel('Your fee (GHS)').click()
     await page.getByLabel('Your fee (GHS)').fill('75')
     await page.getByRole('switch', { name: 'Available to your school' }).uncheck({ force: true })
     await page.getByRole('button', { name: 'Save settings' }).click()
+
+    // A changed fee asks first; Cancel saves nothing.
+    const confirm = page.getByRole('dialog', { name: 'Confirm change' })
+    await page.assertVisible(
+      confirm.getByText('Change the fee for Level One from GHS 50.00 to GHS 75.00?')
+    )
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await page.assertNotExists(page.getByRole('dialog', { name: 'Confirm change' }))
+    assert.isNull(
+      await SchoolLevelSetting.query()
+        .where('schoolId', school.id)
+        .where('levelId', level.id)
+        .first()
+    )
+
+    await page.getByRole('button', { name: 'Save settings' }).click()
+    await confirm.getByRole('button', { name: 'Change fee' }).click()
 
     await page.assertVisible(page.getByText('Level settings updated.'))
     await page.assertPath(route('programs.index'))
@@ -395,5 +425,153 @@ test.group('Programs tree panes', (group) => {
       .firstOrFail()
     assert.equal(setting.fee, 7500)
     assert.isFalse(Boolean(setting.available))
+  })
+
+  test('changing the curriculum stages asks first', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { manager, level } = await managerWithLevel()
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    // Availability alone saves without a prompt.
+    // Wait for the drawer to finish sliding in.
+    await page.getByLabel('Your fee (GHS)').click()
+    await page.getByRole('switch', { name: 'Available to your school' }).uncheck({ force: true })
+    await page.getByRole('button', { name: 'Save settings' }).click()
+    await page.assertVisible(page.getByText('Level settings updated.'))
+    await page.assertNotExists(page.getByRole('dialog', { name: 'Confirm change' }))
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByLabel('2  Improver').uncheck()
+    await page.getByRole('button', { name: 'Save curriculum' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Confirm change' })
+    await page.assertVisible(confirm.getByText(/Change this Level's curriculum stages/))
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await level.refresh()
+    assert.equal(level.stageCount, 2)
+
+    await page.getByRole('button', { name: 'Save curriculum' }).click()
+    await confirm.getByRole('button', { name: 'Change curriculum' }).click()
+    await page.assertVisible(page.getByText(/Level linked to Watersmart, stage 1\./))
+    await level.refresh()
+    assert.equal(level.stageCount, 1)
+  })
+
+  test("instructor labels never reach a teacher's stage or class selection", async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const owner = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
+    const { term } = await seedSwimYear(school)
+    const teacher = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    // A colleague without a name is labelled by email; so is a pending invitee.
+    const colleague = await UserFactory.apply('completed')
+      .merge({ email: 'nameless.colleague@example.com' })
+      .create()
+    await colleague.merge({ fullName: null }).save()
+    const colleagueMembership = await joinSchool(colleague, school, RoleName.TEACHER)
+    const teacherRole = await Role.findByOrFail('name', RoleName.TEACHER)
+    const invitation = await InvitationFactory.merge({
+      schoolId: school.id,
+      roleId: teacherRole.id,
+      email: 'pending.invitee@example.com',
+      inviteeFirstName: null,
+      inviteeLastName: null,
+    }).create()
+    const { level, levelStages, curriculumClasses } = await seedLinkedLevel(school)
+    for (const [membershipId, invitationId, role] of [
+      [membership.id, null, ClassInstructorRole.LEAD],
+      [colleagueMembership.id, null, ClassInstructorRole.SUPPORTING],
+      [null, invitation.id, ClassInstructorRole.SUPPORTING],
+    ] as const) {
+      await StageInstructor.create({
+        schoolId: school.id,
+        levelStageId: levelStages[0].id,
+        membershipId,
+        invitationId,
+        role,
+      })
+    }
+    const scheduled = await SwimmingClass.create({
+      schoolId: school.id,
+      levelId: level.id,
+      levelStageId: levelStages[0].id,
+      termId: term.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+      code: 'ST91CL01',
+      name: 'Water Confidence WTS001',
+      durationMinutes: 30,
+      location: null,
+    })
+    await ClassLesson.create({
+      swimmingClassId: scheduled.id,
+      date: DateTime.now().plus({ weeks: 1 }).startOf('week'),
+    })
+    await browserContext.loginAs(teacher)
+
+    for (const qs of [
+      { levelId: level.id },
+      { levelId: level.id, stageId: levelStages[0].id },
+      { levelId: level.id, classId: curriculumClasses[0][0].id },
+    ]) {
+      const page = await visit(route('programs.index', {}, { qs }))
+      await page.assertVisible(
+        page
+          .getByRole('region', { name: 'Details', exact: true })
+          .getByText('Water Confidence WTS001', { exact: true })
+          .first()
+      )
+      const html = await page.content()
+      assert.notInclude(html, 'nameless.colleague@example.com', JSON.stringify(qs))
+      assert.notInclude(html, 'pending.invitee@example.com', JSON.stringify(qs))
+    }
+  })
+
+  test("a class outside the Level's stages does not open", async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { manager, school, level, curriculumClasses } = await managerWithLevel()
+    // Another Level of the organisation, linked to stage 1 only of its own curriculum.
+    const other = await seedLinkedLevel(school, {
+      stageCount: 1,
+      classNamesByStage: [['Other Starter OS001'], ['Other Improver OI001']],
+    })
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('programs.index'))
+    for (const qs of [
+      // A class of another curriculum.
+      { levelId: level.id, classId: other.curriculumClasses[0][0].id },
+      // A class of this curriculum's stage 2, which the other Level does not link.
+      { levelId: other.level.id, classId: other.curriculumClasses[1][0].id },
+    ]) {
+      const response = await page.goto(
+        new URL(route('programs.index', {}, { qs }), page.url()).href
+      )
+      assert.equal(response?.status(), 404, JSON.stringify(qs))
+    }
+    const ok = await page.goto(
+      new URL(
+        route(
+          'programs.index',
+          {},
+          { qs: { levelId: level.id, classId: curriculumClasses[0][0].id } }
+        ),
+        page.url()
+      ).href
+    )
+    assert.equal(ok?.status(), 200)
   })
 })

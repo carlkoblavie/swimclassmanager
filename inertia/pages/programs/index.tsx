@@ -1,8 +1,14 @@
 import type { Data } from '@generated/data'
-import type { InertiaProps, LevelClassRow, ProgramTreeNode, ProgramTreeSelection } from '~/types'
+import type {
+  InertiaProps,
+  LevelClassRow,
+  ProgramClassCard,
+  ProgramTreeNode,
+  ProgramTreeSelection,
+} from '~/types'
 import type { Breadcrumb } from '~/components/curriculum/shell_crumbs'
 import type { CurriculumChoice } from '~/components/level_form'
-import type { LevelCurriculumLink } from '~/components/level_curriculum_panel'
+import type { LevelCurriculumLink } from '~/components/programs/level_settings_drawer'
 import LevelPane from '~/components/programs/level_pane'
 import ProgramPane from '~/components/programs/program_pane'
 import { programsHref } from '~/components/programs/programs_href'
@@ -25,6 +31,8 @@ type PageProps = InertiaProps<{
   level: Data.Level.Variants['forClassOption'] | null
   classes: Data.SwimmingClass[]
   stageRows: Record<number, LevelClassRow[]>
+  // Level and stage panes: light class cards per Level stage.
+  classCards: Record<number, ProgramClassCard[]>
   // The selected term's lessons per Level, keyed by levelId.
   levelLessonCounts: Record<number, number>
   // Stages this user may schedule for; null = no per-stage restriction (managers).
@@ -47,6 +55,7 @@ export default function ProgramsIndex({
   level,
   classes,
   stageRows,
+  classCards,
   levelLessonCounts,
   leadStageIds,
   instructorOptions,
@@ -96,6 +105,7 @@ export default function ProgramsIndex({
         level={level}
         classes={classes}
         stageRows={stageRows}
+        classCards={classCards}
         lessonCount={levelLessonCounts[level.id] ?? 0}
         schedule={{ term, leadStageIds }}
         termId={selectedTermId}
