@@ -29,6 +29,20 @@
   color: var(--mantine-color-aqua-6);
 }
 
+/* Collapsed rail: icons only, labels live in tooltips. */
+.app-navbar[data-rail] .mantine-NavLink-root {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.app-navbar[data-rail] .mantine-NavLink-body {
+  display: none;
+}
+
+.app-navbar[data-rail] .mantine-NavLink-section {
+  margin-inline: 0;
+}
+
 .auth-page-shell {
   min-height: 100vh;
   background: var(--mantine-color-gray-0);
@@ -58,11 +72,7 @@
     radial-gradient(circle at 82% 18%, #fde8d7 0 18%, transparent 18.5%),
     radial-gradient(circle at 18% 30%, #e6e3f7 0 14%, transparent 14.5%),
     radial-gradient(circle at 70% 62%, #dff1e4 0 22%, transparent 22.5%),
-    repeating-linear-gradient(
-      0deg,
-      transparent 0 46px,
-      rgba(31, 111, 126, 0.1) 46px 48px
-    );
+    repeating-linear-gradient(0deg, transparent 0 46px, rgba(31, 111, 126, 0.1) 46px 48px);
 }
 
 .auth-visual-copy {

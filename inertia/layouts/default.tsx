@@ -1,8 +1,8 @@
 import { type Data } from '@generated/data'
 import { toast, Toaster } from 'sonner'
 import { usePage } from '@inertiajs/react'
-import { useDisclosure } from '@mantine/hooks'
-import { type ComponentProps, type ReactElement, type ReactNode, useEffect } from 'react'
+import { useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { type ComponentProps, type ReactElement, type ReactNode, useEffect, useState } from 'react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { Guard } from '~/utils/permissions'
 import {
@@ -20,12 +20,17 @@ import {
   Stack,
   Text,
   ThemeIcon,
+  Tooltip,
+  ActionIcon,
 } from '@mantine/core'
 import {
   IconBook,
   IconClipboardList,
   IconCreditCard,
   IconCalendarEvent,
+  IconCalendarTime,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
   IconListDetails,
   IconLayoutDashboard,
   IconLogout,
@@ -36,8 +41,39 @@ import {
   IconSettings,
   IconStack2,
   IconTargetArrow,
+  IconUser,
   IconUsersGroup,
 } from '@tabler/icons-react'
+
+const NAVBAR_COLLAPSED_KEY = 'marlin.navbarCollapsed'
+const NAVBAR_WIDTH = 260
+const NAVBAR_RAIL_WIDTH = 72
+
+// Inertia renders on the client only (SSR is off), so reading storage in the initialiser
+// gives the right first paint with no flash.
+function useNavbarCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(NAVBAR_COLLAPSED_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
+
+  function toggleCollapsed() {
+    setCollapsed((current) => {
+      const next = !current
+      try {
+        window.localStorage.setItem(NAVBAR_COLLAPSED_KEY, String(next))
+      } catch {
+        // Storage can be unavailable (private mode); the toggle still works for this page.
+      }
+      return next
+    })
+  }
+
+  return [collapsed, toggleCollapsed] as const
+}
 
 function Brand() {
   return (
@@ -79,28 +115,36 @@ function SidebarLink({
   label,
   icon,
   active,
+  rail,
 }: {
   route: ComponentProps<typeof Link>['route']
   label: string
   icon: ReactNode
   active: boolean
+  rail: boolean
 }) {
   return (
-    <NavLink
-      component={Link}
-      route={route}
-      label={label}
-      leftSection={icon}
-      active={active}
-      style={{ borderRadius: 'var(--mantine-radius-md)' }}
-    />
+    <Tooltip label={label} position="right" withArrow disabled={!rail}>
+      <NavLink
+        component={Link}
+        route={route}
+        label={label}
+        aria-label={label}
+        leftSection={icon}
+        active={active}
+        style={{ borderRadius: 'var(--mantine-radius-md)' }}
+      />
+    </Tooltip>
   )
 }
 
 // The sidebar school switcher is hidden for now (2026-11-27). Flip to bring it back.
 const SHOW_SCHOOL_SWITCHER = false
 
-function SidebarSection({ label }: { label: string }) {
+function SidebarSection({ label, rail }: { label: string; rail: boolean }) {
+  if (rail) {
+    return <Divider my="xs" />
+  }
   return (
     <Text size="xs" c="dimmed" fw={600} mt="md" mb={4} px="sm">
       {label}
@@ -108,14 +152,24 @@ function SidebarSection({ label }: { label: string }) {
   )
 }
 
-function DisabledSidebarLink({ label, icon }: { label: string; icon: ReactNode }) {
+function DisabledSidebarLink({
+  label,
+  icon,
+  rail,
+}: {
+  label: string
+  icon: ReactNode
+  rail: boolean
+}) {
   return (
-    <NavLink
-      label={label}
-      leftSection={icon}
-      disabled
-      style={{ borderRadius: 'var(--mantine-radius-md)' }}
-    />
+    <Tooltip label={label} position="right" withArrow disabled={!rail}>
+      <NavLink
+        label={label}
+        leftSection={icon}
+        disabled
+        style={{ borderRadius: 'var(--mantine-radius-md)' }}
+      />
+    </Tooltip>
   )
 }
 
@@ -139,6 +193,12 @@ function useFlashToasts(children: ReactElement<Data.SharedProps>) {
 export default function Layout({ children }: { children: ReactElement<Data.SharedProps> }) {
   const [opened, { toggle }] = useDisclosure()
   const { url } = usePage()
+  const [collapsed, toggleCollapsed] = useNavbarCollapsed()
+  // The rail only exists on desktop; the mobile drawer always shows the full menu.
+  const isDesktop = useMediaQuery('(min-width: 48em)', undefined, {
+    getInitialValueInEffect: false,
+  })
+  const rail = collapsed && Boolean(isDesktop)
   useFlashToasts(children)
 
   const { user, activeSchool, availableSchools, activeRole } = children.props
@@ -148,38 +208,68 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
     return (
       <AppShell
         header={{ height: 60 }}
-        navbar={{ width: 260, breakpoint: 'sm', collapsed: { mobile: !opened } }}
+        navbar={{
+          width: rail ? NAVBAR_RAIL_WIDTH : NAVBAR_WIDTH,
+          breakpoint: 'sm',
+          collapsed: { mobile: !opened },
+        }}
         padding="lg"
       >
         <AppShell.Header bg="gray.0" withBorder={false}>
           <Group h="100%" px="md" justify="space-between">
             <Group gap="sm">
               <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
+              <Tooltip label={collapsed ? 'Expand menu' : 'Collapse menu'}>
+                <ActionIcon
+                  visibleFrom="sm"
+                  variant="subtle"
+                  color="gray"
+                  onClick={toggleCollapsed}
+                  aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
+                  aria-expanded={!collapsed}
+                  aria-controls="app-navbar"
+                >
+                  {collapsed ? (
+                    <IconLayoutSidebarLeftExpand size={20} stroke={1.6} />
+                  ) : (
+                    <IconLayoutSidebarLeftCollapse size={20} stroke={1.6} />
+                  )}
+                </ActionIcon>
+              </Tooltip>
               <Brand />
             </Group>
             {user && <UserMenu initials={user.initials} />}
           </Group>
         </AppShell.Header>
 
-        <AppShell.Navbar p="md" bg="gray.1" withBorder={false} className="app-navbar">
+        <AppShell.Navbar
+          p={rail ? 'xs' : 'md'}
+          bg="gray.1"
+          withBorder={false}
+          className="app-navbar"
+          id="app-navbar"
+          data-rail={rail || undefined}
+        >
           <Stack h="100%" justify="space-between" gap="md">
             <Stack gap={4}>
-              <Box
-                bg="white"
-                p="sm"
-                mb="sm"
-                style={{
-                  borderRadius: 'var(--mantine-radius-md)',
-                  boxShadow: 'var(--mantine-shadow-sm)',
-                }}
-              >
-                <Text size="sm" fw={800}>
-                  {activeSchool.name}
-                </Text>
-                <Badge mt="xs" variant="light" color="gray" radius="xl">
-                  Starter
-                </Badge>
-              </Box>
+              {!rail && (
+                <Box
+                  bg="white"
+                  p="sm"
+                  mb="sm"
+                  style={{
+                    borderRadius: 'var(--mantine-radius-md)',
+                    boxShadow: 'var(--mantine-shadow-sm)',
+                  }}
+                >
+                  <Text size="sm" fw={800}>
+                    {activeSchool.name}
+                  </Text>
+                  <Badge mt="xs" variant="light" color="gray" radius="xl">
+                    Starter
+                  </Badge>
+                </Box>
+              )}
               {SHOW_SCHOOL_SWITCHER && availableSchools.length > 1 && (
                 <Form route="active_schools.update">
                   {({ processing }) => (
@@ -203,8 +293,9 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                 </Form>
               )}
 
-              <SidebarSection label="School" />
+              <SidebarSection label="School" rail={rail} />
               <SidebarLink
+                rail={rail}
                 route="home"
                 label="Dashboard"
                 icon={<IconLayoutDashboard size={18} stroke={1.6} />}
@@ -212,6 +303,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               />
               <Guard for={['program.manage', 'lesson.generate']}>
                 <SidebarLink
+                  rail={rail}
                   route="programs.index"
                   label="Programs"
                   icon={<IconStack2 size={18} stroke={1.6} />}
@@ -220,6 +312,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Guard>
               <Guard for="class.view">
                 <SidebarLink
+                  rail={rail}
                   route="swimming_classes.index"
                   label="Classes"
                   icon={<IconCalendarEvent size={18} stroke={1.6} />}
@@ -228,14 +321,16 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Guard>
               <Guard for="class.view">
                 <SidebarLink
+                  rail={rail}
                   route="lessons.index"
                   label="Lessons"
-                  icon={<IconCalendarEvent size={18} stroke={1.6} />}
+                  icon={<IconCalendarTime size={18} stroke={1.6} />}
                   active={url.startsWith('/lessons')}
                 />
               </Guard>
               <Guard for="enrolment.view">
                 <SidebarLink
+                  rail={rail}
                   route="enrolment.index"
                   label="Enrolment"
                   icon={<IconUsersGroup size={18} stroke={1.6} />}
@@ -244,6 +339,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Guard>
               <Guard for="signup.view">
                 <SidebarLink
+                  rail={rail}
                   route="signups.index"
                   label="Sign-ups"
                   icon={<IconClipboardList size={18} stroke={1.6} />}
@@ -251,9 +347,10 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                 />
               </Guard>
 
-              <SidebarSection label="Skills" />
+              <SidebarSection label="Skills" rail={rail} />
               <Guard for="program.manage">
                 <SidebarLink
+                  rail={rail}
                   route="skill_bank.index"
                   label="Skills"
                   icon={<IconTargetArrow size={18} stroke={1.6} />}
@@ -262,6 +359,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Guard>
               <Guard for="program.manage">
                 <SidebarLink
+                  rail={rail}
                   route="activity_bank.index"
                   label="Activities"
                   icon={<IconListDetails size={18} stroke={1.6} />}
@@ -269,9 +367,10 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                 />
               </Guard>
 
-              <SidebarSection label="Accounts" />
+              <SidebarSection label="Accounts" rail={rail} />
               <Guard for="curriculum.manage">
                 <SidebarLink
+                  rail={rail}
                   route="curricula.index"
                   label="Curriculum"
                   icon={<IconRoute size={18} stroke={1.6} />}
@@ -280,15 +379,17 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Guard>
               <Guard for="invitation.create">
                 <SidebarLink
+                  rail={rail}
                   route="members.index"
                   label="Members"
-                  icon={<IconUsersGroup size={18} stroke={1.6} />}
+                  icon={<IconUser size={18} stroke={1.6} />}
                   active={url.startsWith('/members')}
                 />
               </Guard>
 
               <Guard for="program.manage">
                 <SidebarLink
+                  rail={rail}
                   route="bank_packs.index"
                   label="Bank packs"
                   icon={<IconPackage size={18} stroke={1.6} />}
@@ -296,11 +397,13 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                 />
               </Guard>
               <DisabledSidebarLink
+                rail={rail}
                 label="Billing"
                 icon={<IconCreditCard size={18} stroke={1.6} />}
               />
               <Guard for="settings.manage">
                 <SidebarLink
+                  rail={rail}
                   route="swim_years.index"
                   label="Settings"
                   icon={<IconSettings size={18} stroke={1.6} />}
@@ -308,6 +411,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                 />
               </Guard>
               <SidebarLink
+                rail={rail}
                 route="docs.index"
                 label="Guides"
                 icon={<IconBook size={18} stroke={1.6} />}
@@ -317,18 +421,32 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
 
             <Stack gap={4}>
               <Divider />
-              <Group gap="sm" wrap="nowrap" py="xs">
-                <Avatar radius="xl" size="md" color="aqua">
-                  {user?.initials}
-                </Avatar>
-                <Box style={{ flex: 1, minWidth: 0 }}>
-                  <Text size="sm" fw={800} truncate>
-                    {user?.fullName ?? user?.email}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {activeRole ?? 'Member'}
-                  </Text>
-                </Box>
+              <Group
+                gap="sm"
+                wrap={rail ? 'wrap' : 'nowrap'}
+                justify={rail ? 'center' : undefined}
+                py="xs"
+              >
+                <Tooltip
+                  label={user?.fullName ?? user?.email}
+                  position="right"
+                  withArrow
+                  disabled={!rail}
+                >
+                  <Avatar radius="xl" size="md" color="aqua">
+                    {user?.initials}
+                  </Avatar>
+                </Tooltip>
+                {!rail && (
+                  <Box style={{ flex: 1, minWidth: 0 }}>
+                    <Text size="sm" fw={800} truncate>
+                      {user?.fullName ?? user?.email}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {activeRole ?? 'Member'}
+                    </Text>
+                  </Box>
+                )}
                 <Form route="sessions.destroy">
                   <Button
                     type="submit"
@@ -344,6 +462,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               </Group>
               <Guard for="settings.manage">
                 <SidebarLink
+                  rail={rail}
                   route="schools.create"
                   label="Create a school"
                   icon={<IconSchool size={18} stroke={1.6} />}
