@@ -184,6 +184,39 @@ test.group('Placing learners: curriculum class prerequisites', (group) => {
     assert.equal(message, 'Learners must clear Water Confidence WTS001 before joining this class.')
   })
 
+  test('the enrolment being moved does not clear the prerequisite for its own move', async ({
+    assert,
+  }) => {
+    const { school, classA, instanceOfB, learner } = await context()
+    const instanceOfA = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: instanceOfB.termId,
+      levelId: instanceOfB.levelId,
+      levelStageId: instanceOfB.levelStageId,
+      curriculumClassId: classA.id,
+      name: classA.name,
+    }).create()
+    const service = new LearnerEnrolmentService()
+
+    // Placed in A this term, then the same enrolment row is moved into B.
+    await service.placeLearners(school, {
+      learnerIds: [learner.id],
+      swimmingClassId: instanceOfA.id,
+      startDate: DateTime.fromISO('2026-02-01'),
+    })
+    const message = await messageOf(
+      service.placeLearners(school, {
+        learnerIds: [learner.id],
+        swimmingClassId: instanceOfB.id,
+        startDate: DateTime.fromISO('2026-02-01'),
+      })
+    )
+
+    assert.equal(message, 'Learners must clear Water Confidence WTS001 before joining this class.')
+    const enrollment = await Enrollment.query().where('termId', instanceOfB.termId!).firstOrFail()
+    assert.equal(enrollment.swimmingClassId, instanceOfA.id)
+  })
+
   test('an enrolment in a cancelled instance of A does not count', async ({ assert }) => {
     const { school, classA, instanceOfB, learner } = await context()
     await enrolInPastInstance(school, learner, classA.id, school, true)

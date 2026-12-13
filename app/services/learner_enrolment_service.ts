@@ -33,32 +33,6 @@ export default class LearnerEnrolmentService {
       }
       const termId = swimmingClass.termId
 
-      // A learner meets a prerequisite with an active enrolment, at this school, in a class
-      // instance (not cancelled) that runs the prerequisite curriculum class.
-      const unmet: string[] = []
-      for (const prerequisite of swimmingClass.curriculumClass.prerequisites) {
-        const clearedLearnerIds = await Enrollment.query({ client: trx })
-          .where('schoolId', school.id)
-          .whereIn('learnerId', input.learnerIds)
-          .where('status', EnrollmentStatus.ACTIVE)
-          .whereHas('swimmingClass', (classQuery) =>
-            classQuery
-              .where('schoolId', school.id)
-              .where('curriculumClassId', prerequisite.id)
-              .whereNull('cancelledAt')
-          )
-          .distinct('learnerId')
-
-        if (clearedLearnerIds.length !== input.learnerIds.length) {
-          unmet.push(prerequisite.name)
-        }
-      }
-      if (unmet.length > 0) {
-        throw new EnrollmentException(
-          `Learners must clear ${listNames(unmet)} before joining this class.`
-        )
-      }
-
       const enrollments = await Enrollment.query({ client: trx })
         .where('schoolId', school.id)
         .where('swimYearId', swimmingClass.term.swimYearId)
@@ -85,6 +59,37 @@ export default class LearnerEnrolmentService {
 
       if (enrollments.length !== input.learnerIds.length) {
         throw new EnrollmentException('Select only paid or part-paid learners awaiting placement.')
+      }
+
+      // A learner meets a prerequisite with an active enrolment, at this school, in a class
+      // instance (not cancelled) that runs the prerequisite curriculum class. The enrolments
+      // being placed now do not count: moving one out of A must not clear A for its own move.
+      const unmet: string[] = []
+      for (const prerequisite of swimmingClass.curriculumClass.prerequisites) {
+        const clearedLearnerIds = await Enrollment.query({ client: trx })
+          .where('schoolId', school.id)
+          .whereIn('learnerId', input.learnerIds)
+          .whereNotIn(
+            'id',
+            enrollments.map((enrollment) => enrollment.id)
+          )
+          .where('status', EnrollmentStatus.ACTIVE)
+          .whereHas('swimmingClass', (classQuery) =>
+            classQuery
+              .where('schoolId', school.id)
+              .where('curriculumClassId', prerequisite.id)
+              .whereNull('cancelledAt')
+          )
+          .distinct('learnerId')
+
+        if (clearedLearnerIds.length !== input.learnerIds.length) {
+          unmet.push(prerequisite.name)
+        }
+      }
+      if (unmet.length > 0) {
+        throw new EnrollmentException(
+          `Learners must clear ${listNames(unmet)} before joining this class.`
+        )
       }
 
       const occupied = await Enrollment.query({ client: trx })
