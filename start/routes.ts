@@ -295,13 +295,6 @@ router
 router
   .group(() => {
     router
-      .get('curriculum/import', [controllers.CurriculumImports, 'create'])
-      .as('curriculum_imports.create')
-    router
-      .post('curriculum/import', [controllers.CurriculumImports, 'store'])
-      .as('curriculum_imports.store')
-
-    router
       .resource('curriculum', controllers.Curricula)
       .only(['index', 'store', 'show', 'update', 'destroy'])
       .as('curricula')

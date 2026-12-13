@@ -3,7 +3,6 @@ import { UnstyledButton } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
-import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   classes,
   IconTile,
@@ -11,6 +10,7 @@ import {
   paths,
   plural,
   stageIcon,
+  stageTone,
   ui,
 } from '~/components/curriculum/curriculum_ui'
 
@@ -52,18 +52,14 @@ function EndRow({
 
 function StageStep({
   stage,
-  previous,
   next,
   warned,
 }: {
   stage: Stage
-  previous: Stage | null
   next: Stage | null
   warned: Set<number>
 }) {
-  const accent = stageAccent(stage.num)
-  const before = stageAccent(previous?.num ?? stage.num)
-  const after = next ? stageAccent(next.num) : null
+  const accent = stageTone
 
   return (
     <div style={{ display: 'flex', gap: 16 }}>
@@ -82,10 +78,11 @@ function StageStep({
             width: 3,
             height: 16,
             borderRadius: 2,
-            background: `linear-gradient(${before.color}55, ${accent.color}88)`,
+            background: `linear-gradient(${accent.color}55, ${accent.color}88)`,
           }}
         />
         <span
+          data-stage-circle
           style={{
             width: 40,
             height: 40,
@@ -109,8 +106,8 @@ function StageStep({
             width: 3,
             minHeight: 16,
             borderRadius: 2,
-            background: after
-              ? `linear-gradient(${accent.color}88, ${after.color}55)`
+            background: next
+              ? `linear-gradient(${accent.color}88, ${accent.color}55)`
               : `${accent.color}44`,
           }}
         />
@@ -318,8 +315,6 @@ export default function ProgressionLadder({
   warned: Set<number>
   onAddStage: () => void
 }) {
-  const first = stageAccent(1)
-  const last = stages.length > 0 ? stageAccent(stages[stages.length - 1].num) : null
   const nextNum = stages.length + 1
 
   return (
@@ -332,7 +327,7 @@ export default function ProgressionLadder({
               height: 14,
               borderRadius: '50%',
               background: '#fff',
-              border: `3px solid ${first.color}`,
+              border: `3px solid ${stageTone.color}`,
               boxSizing: 'border-box',
             }}
           />
@@ -343,13 +338,7 @@ export default function ProgressionLadder({
       />
 
       {stages.map((stage, index) => (
-        <StageStep
-          key={stage.id}
-          stage={stage}
-          previous={stages[index - 1] ?? null}
-          next={stages[index + 1] ?? null}
-          warned={warned}
-        />
+        <StageStep key={stage.id} stage={stage} next={stages[index + 1] ?? null} warned={warned} />
       ))}
 
       <div style={{ display: 'flex', gap: 16 }}>
@@ -368,7 +357,7 @@ export default function ProgressionLadder({
               width: 3,
               height: 16,
               borderRadius: 2,
-              background: last ? `${last.color}44` : '#dde6f0',
+              background: stages.length > 0 ? `${stageTone.color}44` : '#dde6f0',
             }}
           />
           <span

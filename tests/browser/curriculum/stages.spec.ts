@@ -83,6 +83,58 @@ test.group('Curriculum stages', (group) => {
     await page.assertVisible(crumbs.getByText('Stage 2 · Floating', { exact: true }))
   })
 
+  test('every stage shares one neutral style', async ({ assert, visit, route, browserContext }) => {
+    const { user, school } = await administrator()
+    const { curriculum, stages } = await curriculumWithStages(school.organisationId, [
+      'Water confidence',
+      'Floating',
+      'Kicking',
+    ])
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curricula.show', { id: curriculum.id }))
+    await page.assertVisible(page.getByText('STAGE 3', { exact: true }))
+    const circles = await page
+      .locator('[data-stage-circle]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => (globalThis as any).getComputedStyle(node).backgroundColor)
+      )
+    assert.lengthOf(circles, 3)
+    assert.lengthOf(new Set(circles), 1)
+    // ui.faint, #627087: a grey, not a stage colour
+    assert.equal(circles[0], 'rgb(98, 112, 135)')
+
+    const labels = await Promise.all(
+      ['STAGE 1', 'STAGE 2', 'STAGE 3'].map((text) =>
+        page
+          .getByText(text, { exact: true })
+          .evaluate((node) => (globalThis as any).getComputedStyle(node).color)
+      )
+    )
+    assert.deepEqual(labels, [circles[0], circles[0], circles[0]])
+
+    // The tree shows each stage number as plain text, as the Programs tree does.
+    const numbers = await page
+      .locator('nav[aria-label="Curricula"] [data-stage-number]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const style = (globalThis as any).getComputedStyle(node)
+          return [(node as any).textContent, style.color, style.backgroundColor]
+        })
+      )
+    assert.deepEqual(numbers, [
+      ['1', 'rgb(98, 112, 135)', 'rgba(0, 0, 0, 0)'],
+      ['2', 'rgb(98, 112, 135)', 'rgba(0, 0, 0, 0)'],
+      ['3', 'rgb(98, 112, 135)', 'rgba(0, 0, 0, 0)'],
+    ])
+
+    await page.goto(route('curriculum_stages.show', { id: stages[1].id }))
+    const stageLabel = await page
+      .getByText('Stage 2', { exact: true })
+      .evaluate((node) => (globalThis as any).getComputedStyle(node).color)
+    assert.equal(stageLabel, circles[0])
+  })
+
   test('move a stage earlier', async ({ assert, visit, route, browserContext }) => {
     const { user, school } = await administrator()
     const { stages } = await curriculumWithStages(school.organisationId, ['Water', 'Floating'])

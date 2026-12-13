@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { Link } from '@adonisjs/inertia/react'
 import { Button, Group } from '@mantine/core'
-import { IconDownload, IconPlus } from '@tabler/icons-react'
-import { urlFor } from '~/client'
+import { IconPlus } from '@tabler/icons-react'
 import type { InertiaProps } from '~/types'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import NewCurriculumModal from '~/components/curriculum/new_curriculum_modal'
@@ -33,7 +31,7 @@ export default function CurriculumIndex({ tree }: PageProps) {
           </h2>
           <p style={{ margin: 0, maxWidth: 420, fontSize: 13.5, lineHeight: 1.5, color: ui.muted }}>
             A curriculum is an ordered ladder of stages, each made of classes from your library.
-            Start with your first one, or import one from a Program Level.
+            Start with your first one.
           </p>
           <Group mt={4} gap="xs" justify="center">
             <Button
@@ -42,15 +40,6 @@ export default function CurriculumIndex({ tree }: PageProps) {
               onClick={() => setCreating(true)}
             >
               New curriculum
-            </Button>
-            <Button
-              component={Link}
-              href={urlFor('curriculum_imports.create')}
-              variant="default"
-              radius="md"
-              leftSection={<IconDownload size={16} />}
-            >
-              Import from a Program
             </Button>
           </Group>
         </div>

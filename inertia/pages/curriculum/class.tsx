@@ -21,7 +21,6 @@ import SkillSearch, {
   MatchList,
   type SkillOption,
 } from '~/components/curriculum/skill_search'
-import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   addAction,
   classes,
@@ -34,6 +33,7 @@ import {
   quietInput,
   SmallLabel,
   textAction,
+  stageTone,
   ui,
 } from '~/components/curriculum/curriculum_ui'
 
@@ -243,7 +243,7 @@ export default function CurriculumClassPage({
   deleteBlock,
 }: PageProps) {
   const inLibrary = placement === null
-  const accent = stageAccent(stage?.num ?? 1)
+  const accent = stageTone
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [deleting, setDeleting] = useState(false)

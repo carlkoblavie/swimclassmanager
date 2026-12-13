@@ -80,6 +80,19 @@ test.group('Curricula', (group) => {
     await page.assertVisible(page.getByRole('button', { name: 'Add stage 1' }))
   })
 
+  test('there is no Import from a Program', async ({ assert, visit, route, browserContext }) => {
+    const { user } = await administrator()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curricula.index'))
+    await page.assertVisible('text=No curricula yet')
+    await page.assertNotVisible(page.getByRole('link', { name: /import/i }))
+    await page.assertNotVisible(page.getByRole('button', { name: /import/i }))
+
+    const response = await page.goto('/curriculum/import')
+    assert.equal(response?.status(), 404)
+  })
+
   test('curriculum names are unique per organisation', async ({
     assert,
     visit,

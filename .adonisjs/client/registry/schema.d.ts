@@ -907,30 +907,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/activity_bank_tags_controller').default['destroy']>>>
     }
   }
-  'curriculum_imports.create': {
-    methods: ["GET","HEAD"]
-    pattern: '/curriculum/import'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['create']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['create']>>>
-    }
-  }
-  'curriculum_imports.store': {
-    methods: ["POST"]
-    pattern: '/curriculum/import'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/curriculum').storeCurriculumImportValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/curriculum').storeCurriculumImportValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curriculum_imports_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'curricula.index': {
     methods: ["GET","HEAD"]
     pattern: '/curriculum'

@@ -456,18 +456,6 @@ const routes = {
     tokens: [{"old":"/activity-bank-tags/:id","type":0,"val":"activity-bank-tags","end":""},{"old":"/activity-bank-tags/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['activity_bank_tags.destroy']['types'],
   },
-  'curriculum_imports.create': {
-    methods: ["GET","HEAD"],
-    pattern: '/curriculum/import',
-    tokens: [{"old":"/curriculum/import","type":0,"val":"curriculum","end":""},{"old":"/curriculum/import","type":0,"val":"import","end":""}],
-    types: placeholder as Registry['curriculum_imports.create']['types'],
-  },
-  'curriculum_imports.store': {
-    methods: ["POST"],
-    pattern: '/curriculum/import',
-    tokens: [{"old":"/curriculum/import","type":0,"val":"curriculum","end":""},{"old":"/curriculum/import","type":0,"val":"import","end":""}],
-    types: placeholder as Registry['curriculum_imports.store']['types'],
-  },
   'curricula.index': {
     methods: ["GET","HEAD"],
     pattern: '/curriculum',

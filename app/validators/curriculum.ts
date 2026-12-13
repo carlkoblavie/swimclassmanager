@@ -53,10 +53,6 @@ export const storeCurriculumStageSkillValidator = vine.create({
   skillBankSkillId: vine.number().positive(),
 })
 
-export const storeCurriculumImportValidator = vine.create({
-  levelId: vine.number().positive(),
-})
-
 export const storeCurriculumClassPrerequisiteValidator = vine.create({
   prerequisiteClassId: vine.number().positive(),
 })

@@ -22,7 +22,6 @@ declare module '@adonisjs/inertia/types' {
     'classes/index': ExtractProps<(typeof import('../../inertia/pages/classes/index.tsx'))['default']>
     'classes/show': ExtractProps<(typeof import('../../inertia/pages/classes/show.tsx'))['default']>
     'curriculum/class': ExtractProps<(typeof import('../../inertia/pages/curriculum/class.tsx'))['default']>
-    'curriculum/import': ExtractProps<(typeof import('../../inertia/pages/curriculum/import.tsx'))['default']>
     'curriculum/index': ExtractProps<(typeof import('../../inertia/pages/curriculum/index.tsx'))['default']>
     'curriculum/library': ExtractProps<(typeof import('../../inertia/pages/curriculum/library.tsx'))['default']>
     'curriculum/show': ExtractProps<(typeof import('../../inertia/pages/curriculum/show.tsx'))['default']>

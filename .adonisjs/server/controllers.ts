@@ -19,7 +19,6 @@ export const controllers = {
   CurriculumClassPrerequisites: () => import('#controllers/curriculum_class_prerequisites_controller'),
   CurriculumClassSkills: () => import('#controllers/curriculum_class_skills_controller'),
   CurriculumClasses: () => import('#controllers/curriculum_classes_controller'),
-  CurriculumImports: () => import('#controllers/curriculum_imports_controller'),
   CurriculumPlacements: () => import('#controllers/curriculum_placements_controller'),
   CurriculumStageSkills: () => import('#controllers/curriculum_stage_skills_controller'),
   CurriculumStages: () => import('#controllers/curriculum_stages_controller'),

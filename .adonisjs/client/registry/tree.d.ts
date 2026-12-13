@@ -143,10 +143,6 @@ export interface ApiDefinition {
     update: typeof routes['activity_bank_tags.update']
     destroy: typeof routes['activity_bank_tags.destroy']
   }
-  curriculumImports: {
-    create: typeof routes['curriculum_imports.create']
-    store: typeof routes['curriculum_imports.store']
-  }
   curricula: {
     index: typeof routes['curricula.index']
     store: typeof routes['curricula.store']

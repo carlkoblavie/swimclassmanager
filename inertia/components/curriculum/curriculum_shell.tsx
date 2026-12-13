@@ -6,7 +6,6 @@ import { urlFor } from '~/client'
 import NewCurriculumModal from '~/components/curriculum/new_curriculum_modal'
 import ShellCrumbs, { type Breadcrumb } from '~/components/curriculum/shell_crumbs'
 import ShellHeader from '~/components/curriculum/shell_header'
-import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   classes,
   curriculumIcon,
@@ -14,6 +13,7 @@ import {
   PathIcon,
   paths,
   SmallLabel,
+  stageTone,
   truncate,
   ui,
 } from '~/components/curriculum/curriculum_ui'
@@ -91,26 +91,6 @@ function TreePanel({
           <PathIcon d={paths.plus} size={12} strokeWidth={2.6} />
           New
         </UnstyledButton>
-        <UnstyledButton
-          component={Link}
-          href={urlFor('curriculum_imports.create')}
-          aria-label="Import from a Program"
-          title="Import from a Program"
-          className={classes.row}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            fontSize: 12.5,
-            fontWeight: 700,
-            color: ui.link,
-            padding: '4px 8px',
-            borderRadius: 7,
-          }}
-        >
-          <PathIcon d={paths.import} size={12} strokeWidth={2.6} />
-          Import
-        </UnstyledButton>
       </div>
       <div style={{ padding: '8px 8px 0' }}>
         <UnstyledButton
@@ -183,7 +163,6 @@ function TreePanel({
                   }}
                 >
                   {node.stages.map((stage) => {
-                    const accent = stageAccent(stage.num)
                     const stageOn = stage.id === selected.stageId
                     return (
                       <div key={stage.id}>
@@ -200,16 +179,20 @@ function TreePanel({
                             background: stageOn && !selected.placementId ? ui.tile : 'transparent',
                           }}
                         >
-                          <IconTile
-                            size={18}
-                            radius={9}
-                            bg={accent.tint}
-                            fg={accent.text}
-                            fontSize={10}
-                            hidden
+                          <span
+                            aria-hidden="true"
+                            data-stage-number
+                            style={{
+                              flex: 'none',
+                              minWidth: 12,
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              color: ui.faint,
+                              textAlign: 'right',
+                            }}
                           >
                             {stage.num}
-                          </IconTile>
+                          </span>
                           <span
                             style={{
                               ...truncate,
@@ -259,7 +242,7 @@ function TreePanel({
                                     height: 14,
                                     borderRadius: 2,
                                     marginTop: 2,
-                                    background: classOn ? accent.color : 'transparent',
+                                    background: classOn ? stageTone.color : 'transparent',
                                   }}
                                 />
                                 <span

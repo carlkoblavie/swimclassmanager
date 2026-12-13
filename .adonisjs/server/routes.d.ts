@@ -79,8 +79,6 @@ export type ScannedRoutes = {
     'activity_bank_tags.store': { paramsTuple?: []; params?: {} }
     'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_tags.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_imports.create': { paramsTuple?: []; params?: {} }
-    'curriculum_imports.store': { paramsTuple?: []; params?: {} }
     'curricula.index': { paramsTuple?: []; params?: {} }
     'curricula.store': { paramsTuple?: []; params?: {} }
     'curricula.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -152,7 +150,6 @@ export type ScannedRoutes = {
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
     'activity_bank.index': { paramsTuple?: []; params?: {} }
-    'curriculum_imports.create': { paramsTuple?: []; params?: {} }
     'curricula.index': { paramsTuple?: []; params?: {} }
     'curricula.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -194,7 +191,6 @@ export type ScannedRoutes = {
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
     'activity_bank.index': { paramsTuple?: []; params?: {} }
-    'curriculum_imports.create': { paramsTuple?: []; params?: {} }
     'curricula.index': { paramsTuple?: []; params?: {} }
     'curricula.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -230,7 +226,6 @@ export type ScannedRoutes = {
     'activity_bank.store': { paramsTuple?: []; params?: {} }
     'activity_bank_categories.store': { paramsTuple?: []; params?: {} }
     'activity_bank_tags.store': { paramsTuple?: []; params?: {} }
-    'curriculum_imports.store': { paramsTuple?: []; params?: {} }
     'curricula.store': { paramsTuple?: []; params?: {} }
     'curriculum_stages.store': { paramsTuple: [ParamValue]; params: {'curriculumId': ParamValue} }
     'curriculum_stage_skills.store': { paramsTuple: [ParamValue]; params: {'stageId': ParamValue} }

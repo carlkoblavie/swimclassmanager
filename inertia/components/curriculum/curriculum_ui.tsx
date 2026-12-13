@@ -22,6 +22,13 @@ export const ui = {
   shadow: '0 1px 2px rgba(16,32,56,0.04)',
 }
 
+/**
+ * The one style every stage shares; stages are told apart by number, not
+ * colour. `color` fills shapes (bars, rings, borders), `text` is for numbers
+ * and labels (also white text on a filled circle), `tint` the pale background.
+ */
+export const stageTone = { color: ui.faint, text: ui.faint, tint: ui.tile }
+
 /** SVG paths from the design for the curriculum, stage and stat icons. */
 export const paths = {
   waves:
@@ -47,7 +54,6 @@ export const paths = {
   },
   flag: 'M4 21V4M4 4h11l-2 4 2 4H4',
   plus: 'M12 5v14M5 12h14',
-  import: 'M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
   close: 'M6 6l12 12M18 6L6 18',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
   chevronRight: 'M9 6l6 6-6 6',

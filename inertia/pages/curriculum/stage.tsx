@@ -8,7 +8,6 @@ import type { InertiaProps } from '~/types'
 import AddClassModal, { type LibraryClass } from '~/components/curriculum/add_class_modal'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import SkillSearch, { MatchButton, type SkillOption } from '~/components/curriculum/skill_search'
-import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   classes,
   iconButton,
@@ -21,6 +20,7 @@ import {
   stageIcon,
   textAction,
   truncate,
+  stageTone,
   ui,
 } from '~/components/curriculum/curriculum_ui'
 
@@ -208,7 +208,7 @@ export default function CurriculumStagePage({
 }: PageProps) {
   const coveredCount = stageSkills.filter((skill) => skill.covered).length
   const warned = new Set(warnings.map((warning) => warning.placementId))
-  const accent = stageAccent(stage.num)
+  const accent = stageTone
   const [deleting, setDeleting] = useState(false)
   const [adding, setAdding] = useState(false)
 
