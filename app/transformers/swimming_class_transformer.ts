@@ -101,7 +101,10 @@ export function parseSkillIds(value: string | null): number[] {
   return []
 }
 
-function transformInstructor(instructor: StageInstructor): TransformedInstructor {
+function transformInstructor(
+  instructor: StageInstructor,
+  withEmails: boolean
+): TransformedInstructor {
   const instructorPreloaded = instructor.$preloaded as {
     membership?: Membership
     invitation?: Invitation
@@ -117,7 +120,10 @@ function transformInstructor(instructor: StageInstructor): TransformedInstructor
       id: membership.id,
       role: instructor.role,
       status: 'active',
-      label: user?.fullName?.trim() || user?.email || 'Assigned instructor',
+      label:
+        user?.fullName?.trim() ||
+        (withEmails ? user?.email : undefined) ||
+        (withEmails ? 'Assigned instructor' : 'Instructor'),
     }
   }
 
@@ -126,22 +132,27 @@ function transformInstructor(instructor: StageInstructor): TransformedInstructor
     id: invitation?.id ?? instructor.invitationId ?? 0,
     role: instructor.role,
     status: 'pending',
-    label: invitation?.inviteeFullName || invitation?.email || 'Pending instructor',
+    label:
+      invitation?.inviteeFullName?.trim() ||
+      (withEmails ? invitation?.email : undefined) ||
+      (withEmails ? 'Pending instructor' : 'Invited instructor'),
   }
 }
 
 /**
  * Build a levelStageId → instructors map from a school's stage-instructor rows
  * (each preloaded with membership.user and invitation). Pass the result to the
- * transformer so classes and lessons show their stage's staffing.
+ * transformer so classes and lessons show their stage's staffing. Without `withEmails`
+ * a member or invitee with no name gets a neutral label instead of their email.
  */
 export function buildStageInstructorMap(
-  stageInstructors: StageInstructor[]
+  stageInstructors: StageInstructor[],
+  withEmails = true
 ): Map<number, TransformedInstructor[]> {
   const map = new Map<number, TransformedInstructor[]>()
   for (const stageInstructor of stageInstructors) {
     const list = map.get(stageInstructor.levelStageId) ?? []
-    list.push(transformInstructor(stageInstructor))
+    list.push(transformInstructor(stageInstructor, withEmails))
     map.set(stageInstructor.levelStageId, list)
   }
   return map

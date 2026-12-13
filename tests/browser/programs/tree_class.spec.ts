@@ -2,6 +2,9 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
+import { InvitationFactory } from '#database/factories/invitation_factory'
+import Role from '#models/role'
+import SwimYear from '#models/swim_year'
 import { SchoolFactory } from '#database/factories/school_factory'
 import ClassLesson from '#models/class_lesson'
 import CurriculumClassGoal from '#models/curriculum_class_goal'
@@ -307,8 +310,9 @@ test.group('Programs tree class selection', (group) => {
       objectives: 'Secret lesson plan',
     })
     const colleague = await UserFactory.apply('completed')
-      .merge({ email: 'starter.lead@example.com', fullName: null })
+      .merge({ email: 'starter.lead@example.com' })
       .create()
+    await colleague.merge({ fullName: null }).save()
     const colleagueMembership = await joinSchool(colleague, school, RoleName.TEACHER)
     await StageInstructor.create({
       schoolId: school.id,
@@ -342,5 +346,115 @@ test.group('Programs tree class selection', (group) => {
     const html = await page.content()
     assert.notInclude(html, 'Secret lesson plan')
     assert.notInclude(html, 'starter.lead@example.com')
+  })
+
+  test('a class from a past swim year opens its standalone page, lesson links included', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const seeded = await managerSchool()
+    const { manager, school } = seeded
+    const startsOn = DateTime.now().minus({ years: 2 }).startOf('year')
+    const pastYear = await SwimYear.create({
+      schoolId: school.id,
+      name: String(startsOn.year),
+      startsOn,
+      endsOn: startsOn.endOf('year'),
+    })
+    const pastTerm = await pastYear.related('terms').create({
+      name: 'Old Term',
+      position: 1,
+      startsOn,
+      endsOn: startsOn.endOf('year'),
+    })
+    const swimmingClass = await instance(school, seeded, pastTerm.id)
+    const first = startsOn.plus({ weeks: 2 }).startOf('week')
+    await ClassLesson.create({ swimmingClassId: swimmingClass.id, date: first })
+    const second = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: first.plus({ weeks: 1 }),
+      objectives: 'Kick on the back',
+    })
+    await browserContext.loginAs(manager)
+
+    const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
+    await page.assertPath(route('swimming_classes.show', { id: swimmingClass.id }))
+    await page.assertVisible(
+      page.getByRole('heading', { name: 'Water Confidence WTS001', level: 1 })
+    )
+    await page.assertVisible(page.getByText(lessonDay(first)).first())
+    await page.assertVisible(page.getByText(lessonDay(second.date)).first())
+
+    // A lesson link focuses that lesson on the same page.
+    const focused = await visit(
+      `${route('swimming_classes.show', { id: swimmingClass.id })}?lessonId=${second.id}`
+    )
+    await focused.assertPath(route('swimming_classes.show', { id: swimmingClass.id }))
+    await focused.assertNotExists(
+      focused.getByRole('heading', { name: 'Water Confidence WTS001', level: 1 })
+    )
+    await focused.assertVisible(focused.getByText(lessonDay(second.date)).first())
+    await focused.assertVisible(focused.getByText(/1 remaining/))
+  })
+
+  test('a teacher sees their stage instructors by name, never by email', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const seeded = await managerSchool()
+    const { school, term, levelStages } = seeded
+    const swimmingClass = await instance(school, seeded, term.id)
+    await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: DateTime.now().plus({ weeks: 1 }).startOf('week'),
+    })
+    // The completed state names users: set the names after creating them.
+    const lead = await UserFactory.apply('completed').create()
+    await lead.merge({ fullName: 'Ama Mensah' }).save()
+    const leadMembership = await joinSchool(lead, school, RoleName.TEACHER)
+    const nameless = await UserFactory.apply('completed')
+      .merge({ email: 'nameless.colleague@example.com' })
+      .create()
+    await nameless.merge({ fullName: null }).save()
+    const namelessMembership = await joinSchool(nameless, school, RoleName.TEACHER)
+    const teacherRole = await Role.findByOrFail('name', RoleName.TEACHER)
+    const invitation = await InvitationFactory.merge({
+      schoolId: school.id,
+      roleId: teacherRole.id,
+      email: 'pending.invitee@example.com',
+      inviteeFirstName: null,
+      inviteeLastName: null,
+    }).create()
+    const teacher = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    for (const [membershipId, invitationId, role] of [
+      [leadMembership.id, null, ClassInstructorRole.LEAD],
+      [namelessMembership.id, null, ClassInstructorRole.SUPPORTING],
+      [null, invitation.id, ClassInstructorRole.SUPPORTING],
+      [membership.id, null, ClassInstructorRole.SUPPORTING],
+    ] as const) {
+      await StageInstructor.create({
+        schoolId: school.id,
+        levelStageId: levelStages[0].id,
+        membershipId,
+        invitationId,
+        role,
+      })
+    }
+    await browserContext.loginAs(teacher)
+
+    const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
+    await page.assertPath(route('programs.index'))
+    const details = page.getByRole('region', { name: 'Details', exact: true })
+    await page.assertVisible(details.getByText('Ama Mensah').first())
+    await page.assertVisible(details.getByText('Invited instructor').first())
+    await page.assertVisible(details.getByText('Instructor', { exact: true }).first())
+    await page.waitForLoadState('networkidle')
+    const html = await page.content()
+    assert.notInclude(html, 'nameless.colleague@example.com')
+    assert.notInclude(html, 'pending.invitee@example.com')
   })
 })

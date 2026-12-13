@@ -27,12 +27,13 @@ export default class ClassPageService {
   /**
    * The page for one of the school's classes. Instructors (`instructorMembershipId`) get no
    * lessons on a stage they don't staff, and only the stage's LEAD manages its lessons
-   * (assistants read-only). Stage instructor labels only with `withInstructorLabels`.
+   * (assistants read-only). Stage instructors show by name; their emails stand in for a
+   * missing name only with `withInstructorEmails` (staffing managers).
    */
   async forMember(
     user: User,
     swimmingClassId: number,
-    options: { instructorMembershipId: number | null; withInstructorLabels: boolean }
+    options: { instructorMembershipId: number | null; withInstructorEmails: boolean }
   ) {
     const schoolId = user.activeSchoolId!
     const swimmingClass = await SwimmingClass.query()
@@ -87,9 +88,11 @@ export default class ClassPageService {
     const levelLessonCounts = await this.capacity.countByLevelAndTerm(schoolId, [
       swimmingClass.levelId,
     ])
-    const stageInstructors = options.withInstructorLabels
-      ? await this.staffing.mapForSchool(schoolId, [swimmingClass.levelStageId])
-      : new Map()
+    const stageInstructors = await this.staffing.mapForSchool(
+      schoolId,
+      [swimmingClass.levelStageId],
+      options.withInstructorEmails
+    )
     // The Activity Bank is scoped by the curriculum class's skills (untagged activities too).
     const bank = await this.activityBank.forOrganisation(
       user.activeOrganisationId!,

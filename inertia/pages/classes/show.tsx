@@ -3,7 +3,12 @@ import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import ClassPageBody, { type ClassPage } from '~/components/classes/class_page_body'
 
-type PageProps = InertiaProps<ClassPage>
+type PageProps = InertiaProps<
+  ClassPage & {
+    // Whether the program and Level open in the Programs tree for this member.
+    linksToTree: boolean
+  }
+>
 
 /**
  * A class on its own page: for members who can't open Programs (parents, class.view only),
@@ -14,11 +19,13 @@ export default function ClassShow({
   activityBank,
   lessonSkillBank,
   canManageLessons,
+  linksToTree,
 }: PageProps) {
   return (
     <Container className="lesson-print-page" size="lg" py="xl">
       <ClassPageBody
         standalone
+        linksToTree={linksToTree}
         swimmingClass={swimmingClass}
         activityBank={activityBank}
         lessonSkillBank={lessonSkillBank}

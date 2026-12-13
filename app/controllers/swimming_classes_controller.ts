@@ -115,12 +115,14 @@ export default class SwimmingClassesController {
       )
     }
 
-    return inertia.render(
-      'classes/show',
-      await classPages.forMember(user, swimmingClass.id, {
+    return inertia.render('classes/show', {
+      ...(await classPages.forMember(user, swimmingClass.id, {
         instructorMembershipId: access.instructorMembershipId,
-        withInstructorLabels: true,
-      })
-    )
+        // Instructor labels fall back to emails for staffing managers only.
+        withInstructorEmails: access.canStaff,
+      })),
+      // The program and Level link into the tree only when this member may open them there.
+      linksToTree: (await programTree.treeLevel(access, swimmingClass.levelId)) !== null,
+    })
   }
 }

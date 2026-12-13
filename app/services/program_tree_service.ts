@@ -277,9 +277,26 @@ export default class ProgramTreeService {
   }
 
   /**
+   * The class's Level, when the member may open it in the tree (drafts only with
+   * program.manage), with its stages; else null.
+   */
+  async treeLevel(access: ProgramAccess, levelId: number) {
+    if (!access.canOpenTree) {
+      return null
+    }
+    return Level.query()
+      .where('id', levelId)
+      .if(!access.canManage, (query) =>
+        query.whereHas('program', (programQuery) => programQuery.whereNotNull('activatedAt'))
+      )
+      .preload('stages')
+      .first()
+  }
+
+  /**
    * Whether the class opens as a class selection in the tree: for members who can open the
-   * tree, a live (not cancelled) class of a term, in a Level they may see whose stages place
-   * its curriculum class.
+   * tree, a live (not cancelled) class of a term the term picker offers (past swim years
+   * are not), in a Level they may see whose stages place its curriculum class.
    */
   async opensInTree(access: ProgramAccess, swimmingClass: SwimmingClass) {
     if (
@@ -290,13 +307,11 @@ export default class ProgramTreeService {
     ) {
       return false
     }
-    const level = await Level.query()
-      .where('id', swimmingClass.levelId)
-      .if(!access.canManage, (query) =>
-        query.whereHas('program', (programQuery) => programQuery.whereNotNull('activatedAt'))
-      )
-      .preload('stages')
-      .first()
+    const { selectedTerm } = await this.termPicker(swimmingClass.schoolId, swimmingClass.termId)
+    if (selectedTerm?.id !== swimmingClass.termId) {
+      return false
+    }
+    const level = await this.treeLevel(access, swimmingClass.levelId)
     if (!level) {
       return false
     }

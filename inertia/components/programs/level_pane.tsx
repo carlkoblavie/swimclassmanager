@@ -154,7 +154,7 @@ export default function LevelPane({
     if (classPage) {
       const curriculumClassId = classPage.swimmingClass.curriculumClassId
       return (
-        // Keyed by class: a term switch keeps the page's state but shows another instance.
+        // Keyed by class instance: another term's instance starts with fresh page state.
         <ClassPageBody
           key={classPage.swimmingClass.id}
           {...classPage}

@@ -85,11 +85,11 @@ export default class ProgramsController {
           access.canStaff ? node.stageInstructors : new Map()
         ).useVariant('forClassOption'),
         // The class's page for this term's live instance, under the class page's rules.
-        // Instructor labels can fall back to emails: staffing managers only.
+        // Instructor labels fall back to emails for staffing managers only.
         ...(node.instanceId !== null
           ? await classPages.forMember(user, node.instanceId, {
               instructorMembershipId: access.instructorMembershipId,
-              withInstructorLabels: access.canStaff,
+              withInstructorEmails: access.canStaff,
             })
           : {}),
         stageRows: node.stageRows,

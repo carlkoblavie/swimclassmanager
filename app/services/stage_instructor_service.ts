@@ -15,7 +15,10 @@ import {
   buildStageInstructorMap,
   type TransformedInstructor,
 } from '#transformers/swimming_class_transformer'
-import { ClassInstructorRole, type ClassInstructorRole as RoleValue } from '#values/class_instructor_role'
+import {
+  ClassInstructorRole,
+  type ClassInstructorRole as RoleValue,
+} from '#values/class_instructor_role'
 import { RoleName } from '#values/role'
 import type { AssignStageInstructorsInput } from '#validators/swimming_class'
 
@@ -47,11 +50,13 @@ type ResolvedInstructors = {
 export default class StageInstructorService {
   /**
    * A school's stage instructors keyed by levelStageId, ready for the swimming
-   * class transformer. Pass the stage ids in view to keep the query small.
+   * class transformer. Pass the stage ids in view to keep the query small. Without
+   * `withEmails` the labels never fall back to an email (for members who may not see them).
    */
   async mapForSchool(
     schoolId: number,
-    levelStageIds: number[]
+    levelStageIds: number[],
+    withEmails = true
   ): Promise<Map<number, TransformedInstructor[]>> {
     if (levelStageIds.length === 0) {
       return new Map()
@@ -62,7 +67,7 @@ export default class StageInstructorService {
       .preload('membership', (membershipQuery) => membershipQuery.preload('user'))
       .preload('invitation')
       .orderBy('role')
-    return buildStageInstructorMap(rows)
+    return buildStageInstructorMap(rows, withEmails)
   }
 
   /**

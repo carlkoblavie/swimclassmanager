@@ -20,7 +20,7 @@ import { router, usePage } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
-import { Guard, useCan } from '~/utils/permissions'
+import { Guard } from '~/utils/permissions'
 import EditLessonForm from '~/components/edit_lesson_form'
 import EditLessonActivitiesForm from '~/components/edit_lesson_activities_form'
 import EditLessonInstructorsDrawer from '~/components/edit_lesson_instructors_drawer'
@@ -194,18 +194,20 @@ export default function ClassPageBody({
   lessonHref: hrefFor,
   schedule,
   standalone = false,
+  linksToTree = true,
 }: ClassPage & {
   lessonHref: ClassLessonHref
   // The tree's selected term: Schedule lessons opens its form in place.
   schedule?: { term: Term | null }
   // The page of its own (Lessons back link, class code); the tree has its breadcrumbs.
   standalone?: boolean
+  // Whether the program and Level open in the Programs tree for this member (always, in it).
+  linksToTree?: boolean
 }) {
   const { url, props } = usePage()
   const [drawerLessonId, setDrawerLessonId] = useState<number | null>(null)
   const [attendanceLessonId, setAttendanceLessonId] = useState<number | null>(null)
   const [scheduling, setScheduling] = useState(false)
-  const canOpenPrograms = useCan(['program.manage', 'lesson.generate'])
   const classNode =
     swimmingClass.curriculumClassId !== null
       ? { levelId: swimmingClass.levelId, classId: swimmingClass.curriculumClassId }
@@ -313,7 +315,7 @@ export default function ClassPageBody({
                   </Group>
                   <Text size="sm" c="dimmed" mt={4}>
                     Program:{' '}
-                    {swimmingClass.level && canOpenPrograms ? (
+                    {swimmingClass.level && linksToTree ? (
                       // The program and Level selections in the Programs tree, this class's term.
                       <>
                         <Anchor
@@ -426,7 +428,8 @@ export default function ClassPageBody({
                         .join(', ')
                     : 'No prerequisite'}
                 </Text>
-                {swimmingClass.skills.length > 0 && (
+                {/* In the tree the class details are always open, skills included. */}
+                {!standalone && swimmingClass.skills.length > 0 && (
                   <Text size="sm" c="dimmed">
                     Skills: {swimmingClass.skills.map((skill) => skill.name).join(', ')}
                   </Text>
