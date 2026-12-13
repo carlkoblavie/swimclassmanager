@@ -1,9 +1,11 @@
-import { Fragment, useState, type ReactNode } from 'react'
-import { Link, usePage } from '@inertiajs/react'
+import { useState, type ReactNode } from 'react'
+import { Link } from '@adonisjs/inertia/react'
 import { Box, Collapse, UnstyledButton, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { urlFor } from '~/client'
 import NewCurriculumModal from '~/components/curriculum/new_curriculum_modal'
+import ShellCrumbs, { type Breadcrumb } from '~/components/curriculum/shell_crumbs'
+import ShellHeader from '~/components/curriculum/shell_header'
 import { stageAccent } from '~/components/curriculum/stage_accent'
 import {
   classes,
@@ -33,7 +35,7 @@ export type CurriculumTreeNode = {
 export type CurriculumShellProps = {
   tree: CurriculumTreeNode[]
   selected: { curriculumId?: number; stageId?: number; placementId?: number; library?: boolean }
-  breadcrumbs: { label: string; href?: string }[]
+  breadcrumbs: Breadcrumb[]
   children: ReactNode
 }
 
@@ -288,97 +290,6 @@ function TreePanel({
   )
 }
 
-function PageHeader() {
-  const { activeOrganisation, activeSchool } = usePage().props as {
-    activeOrganisation?: { name: string }
-    activeSchool?: { name: string }
-  }
-  const owner = activeOrganisation?.name ?? activeSchool?.name
-
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-      <IconTile size={44} radius={13} bg="#eef3f9" fg="#3d6ea5">
-        <PathIcon d={paths.waves} size={21} />
-      </IconTile>
-      <div style={{ minWidth: 0 }}>
-        {owner && (
-          <SmallLabel size={11} style={{ letterSpacing: '0.16em', display: 'block' }}>
-            {owner}
-          </SmallLabel>
-        )}
-        <h1
-          style={{
-            margin: '1px 0 0',
-            fontSize: 26,
-            fontWeight: 800,
-            letterSpacing: '-0.025em',
-            lineHeight: 1.2,
-            color: ui.ink,
-          }}
-        >
-          Curriculum
-        </h1>
-      </div>
-    </div>
-  )
-}
-
-function Crumbs({ breadcrumbs }: { breadcrumbs: CurriculumShellProps['breadcrumbs'] }) {
-  if (breadcrumbs.length === 0) {
-    return null
-  }
-  return (
-    <nav aria-label="Breadcrumb" style={{ marginBottom: 12 }}>
-      <ol
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          fontSize: 12.5,
-        }}
-      >
-        {breadcrumbs.map((crumb, index) => {
-          const last = index === breadcrumbs.length - 1
-          const text = { ...truncate, maxWidth: 320, display: 'inline-block' }
-          return (
-            <Fragment key={`${index}-${crumb.label}`}>
-              <li style={{ display: 'inline-flex', minWidth: 0 }}>
-                {crumb.href ? (
-                  <Link
-                    href={crumb.href}
-                    title={crumb.label}
-                    className={classes.link}
-                    style={{ ...text, fontWeight: 600, color: ui.muted, textDecoration: 'none' }}
-                  >
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <span
-                    title={crumb.label}
-                    aria-current={last ? 'page' : undefined}
-                    style={{ ...text, fontWeight: 700, color: ui.ink }}
-                  >
-                    {crumb.label}
-                  </span>
-                )}
-              </li>
-              {!last && (
-                <li aria-hidden="true" style={{ display: 'inline-flex' }}>
-                  <PathIcon d={paths.chevronRight} size={11} strokeWidth={2.6} color="#aab6c7" />
-                </li>
-              )}
-            </Fragment>
-          )
-        })}
-      </ol>
-    </nav>
-  )
-}
-
 /**
  * Layout for every curriculum page: the page header, the curricula tree on the
  * left and the page content on the right. Under the `sm` breakpoint the tree
@@ -399,7 +310,7 @@ export default function CurriculumShell({
   return (
     <Box px={{ base: 'md', sm: 'xl' }} py="xl" style={{ color: ui.ink }}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-        <PageHeader />
+        <ShellHeader title="Curriculum" />
 
         <div
           style={{
@@ -440,7 +351,7 @@ export default function CurriculumShell({
             </div>
           )}
           <div style={{ minWidth: 0 }}>
-            <Crumbs breadcrumbs={breadcrumbs} />
+            <ShellCrumbs breadcrumbs={breadcrumbs} />
             {children}
           </div>
         </div>

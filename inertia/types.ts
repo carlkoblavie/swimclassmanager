@@ -23,3 +23,29 @@ export type LevelClassRow = {
 
 /** A Level's curriculum classes keyed levelId → levelStageId. */
 export type LevelClasses = Record<number, Record<number, LevelClassRow[]>>
+
+/** One program in the Programs tree: Program → Level → Level stage → curriculum class. */
+export type ProgramTreeNode = {
+  id: number
+  name: string
+  active: boolean
+  levels: {
+    id: number
+    name: string
+    stages: {
+      /** The Level stage id. */
+      id: number
+      position: number
+      name: string
+      classes: { curriculumClassId: number; name: string; hasLessons: boolean }[]
+    }[]
+  }[]
+}
+
+/** The node a Programs page shows; the tree expands the path to it. */
+export type ProgramTreeSelection = {
+  programId?: number
+  levelId?: number
+  stageId?: number
+  curriculumClassId?: number
+}

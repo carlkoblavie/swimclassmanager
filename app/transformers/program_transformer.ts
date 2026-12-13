@@ -24,6 +24,15 @@ export default class ProgramTransformer extends BaseTransformer<Program> {
     }
   }
 
+  /** A program card on the Programs landing pane; needs `withCount('levels')`. */
+  forCard() {
+    return {
+      ...this.pick(this.resource, ['id', 'name', 'description']),
+      isActive: this.resource.isActive,
+      levelCount: Number(this.resource.$extras.levels_count ?? 0),
+    }
+  }
+
   forEdit() {
     const preloaded = this.resource.$preloaded as { levels?: Level[] }
     const levels = preloaded.levels ?? this.resource.levels ?? []
