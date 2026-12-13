@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Box, Button, Checkbox, Group, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { IconCalendar, IconClock } from '@tabler/icons-react'
@@ -15,6 +16,35 @@ const WEEKDAYS = [
 
 type Term = Data.SwimYear['terms'][number]
 
+/** Today in the browser's timezone, as YYYY-MM-DD. */
+function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+/**
+ * How many dates from `startDate` to `endDate` (inclusive, YYYY-MM-DD) fall on the ISO
+ * weekdays (1 = Mon … 7 = Sun); mirrors the server's `lessonDatesInWindow`.
+ */
+export function countLessonDates(startDate: string, endDate: string, weekdays: string[]): number {
+  const start = Date.parse(`${startDate}T00:00:00Z`)
+  const end = Date.parse(`${endDate}T00:00:00Z`)
+  if (Number.isNaN(start) || Number.isNaN(end) || weekdays.length === 0) {
+    return 0
+  }
+  const allowed = new Set(weekdays.map(Number))
+  let count = 0
+  for (let day = start; day <= end; day += 86_400_000) {
+    const isoWeekday = ((new Date(day).getUTCDay() + 6) % 7) + 1
+    if (allowed.has(isoWeekday)) {
+      count += 1
+    }
+  }
+  return count
+}
+
 /**
  * Inline form under a stage's curriculum class row: schedules the class's lessons for the
  * page's term. The class instance is found or created by the server.
@@ -30,6 +60,15 @@ export default function ScheduleLessonsForm({
   curriculumClassId: number
   onClose: () => void
 }) {
+  // Lessons are not scheduled in the past: start at the later of today and the term's start
+  // (a term that has ended keeps its own start, and the server refuses its dates anyway).
+  const today = todayIso()
+  const earliest = today > term.startsOn.raw && today <= term.endsOn.raw ? today : term.startsOn.raw
+  const [startDate, setStartDate] = useState(earliest)
+  const [endDate, setEndDate] = useState(term.endsOn.raw)
+  const [weekdays, setWeekdays] = useState<string[]>([])
+  const lessonCount = countLessonDates(startDate, endDate, weekdays)
+
   return (
     <Form
       route="lessons.store"
@@ -70,8 +109,9 @@ export default function ScheduleLessonsForm({
                 type="date"
                 name="startDate"
                 label="Start date"
-                defaultValue={term.startsOn.raw}
-                min={term.startsOn.raw}
+                value={startDate}
+                onChange={(event) => setStartDate(event.currentTarget.value)}
+                min={earliest}
                 max={term.endsOn.raw}
                 leftSection={<IconCalendar size={16} />}
                 error={errors.startDate}
@@ -81,8 +121,9 @@ export default function ScheduleLessonsForm({
                 type="date"
                 name="endDate"
                 label="End date"
-                defaultValue={term.endsOn.raw}
-                min={term.startsOn.raw}
+                value={endDate}
+                onChange={(event) => setEndDate(event.currentTarget.value)}
+                min={earliest}
                 max={term.endsOn.raw}
                 leftSection={<IconCalendar size={16} />}
                 error={errors.endDate}
@@ -98,7 +139,12 @@ export default function ScheduleLessonsForm({
                 required
               />
             </SimpleGrid>
-            <Checkbox.Group label="Weekdays" error={errors.weekdays}>
+            <Checkbox.Group
+              label="Weekdays"
+              error={errors.weekdays}
+              value={weekdays}
+              onChange={setWeekdays}
+            >
               <Group gap="md" mt={6}>
                 {WEEKDAYS.map((weekday) => (
                   <Checkbox
@@ -116,13 +162,18 @@ export default function ScheduleLessonsForm({
               placeholder="Optional"
               error={errors.location}
             />
-            <Group justify="flex-end" gap="sm">
-              <Button type="button" variant="default" size="xs" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" size="xs" loading={processing}>
-                Save
-              </Button>
+            <Group justify="space-between" gap="sm">
+              <Text size="sm" c="dimmed" aria-live="polite">
+                Creates {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}
+              </Text>
+              <Group gap="sm">
+                <Button type="button" variant="default" size="xs" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="xs" loading={processing}>
+                  Save
+                </Button>
+              </Group>
             </Group>
           </Stack>
         </Box>

@@ -73,6 +73,53 @@ test.group('Programs page scheduling', (group) => {
     await page.assertVisible(page.getByText(/2 lessons ·/))
   })
 
+  test('the schedule form starts today (or at a later term start) and counts the lessons', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const { swimYear, term } = await seedSwimYear(school)
+    const termTwoStart = DateTime.now().plus({ months: 6 }).startOf('month')
+    await swimYear.related('terms').create({
+      name: 'Term 2',
+      position: 2,
+      startsOn: termTwoStart,
+      endsOn: DateTime.now().plus({ months: 8 }).endOf('month'),
+    })
+    await seedLinkedLevel(school)
+    await browserContext.loginAs(manager)
+    const today = DateTime.now().toISODate()!
+    const monday = DateTime.now().plus({ weeks: 1 }).startOf('week')
+
+    const page = await visit(route('programs.index'))
+    await page.getByRole('button', { name: /Starter/ }).click()
+    await page.getByRole('button', { name: 'Schedule lessons' }).first().click()
+
+    // The running term started last month: the form starts today, not in the past.
+    assert.isTrue(term.startsOn.toISODate()! < today)
+    const start = page.getByLabel('Start date')
+    assert.equal(await start.inputValue(), today)
+    assert.equal(await start.getAttribute('min'), today)
+
+    await page.assertVisible(page.getByText('Creates 0 lessons'))
+    await start.fill(monday.toISODate()!)
+    await page.getByLabel('End date').fill(monday.plus({ days: 13 }).toISODate()!)
+    await page.getByRole('checkbox', { name: 'Mon', exact: true }).check()
+    await page.assertVisible(page.getByText('Creates 2 lessons'))
+    await page.getByRole('checkbox', { name: 'Wed', exact: true }).check()
+    await page.assertVisible(page.getByText('Creates 4 lessons'))
+
+    // A term that starts later: the open form restarts on that term's first day.
+    await page.getByLabel('Term', { exact: true }).first().click()
+    await page.getByRole('option', { name: 'Term 2' }).click()
+    await page.assertVisible(page.getByText(/^Term 2 ·/))
+    assert.equal(await page.getByLabel('Start date').inputValue(), termTwoStart.toISODate())
+  })
+
   test('the term picker shows only that term’s lessons', async ({
     visit,
     route,

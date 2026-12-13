@@ -65,7 +65,9 @@ export default function StageClassRow({
       )}
 
       {scheduling && term && (
+        // Keyed by term: switching the page's term restarts the form on that term's dates.
         <ScheduleLessonsForm
+          key={term.id}
           term={term}
           levelId={levelId}
           curriculumClassId={row.curriculumClassId}
