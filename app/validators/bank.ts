@@ -5,6 +5,7 @@ import { ACTIVITY_TAG_COLORS } from '#values/activity_tag_color'
 export const storeSkillBankSkillValidator = vine.create({
   familyKey: vine.string().trim().minLength(1).maxLength(120),
   name: vine.string().trim().minLength(1).maxLength(120),
+  concept: vine.string().trim().maxLength(120).nullable().optional(),
   description: vine.string().trim().maxLength(2000).nullable().optional(),
   passCriteria: vine.string().trim().maxLength(255).nullable().optional(),
 })
@@ -12,6 +13,7 @@ export const storeSkillBankSkillValidator = vine.create({
 export const updateSkillBankSkillValidator = vine.create({
   familyKey: vine.string().trim().minLength(1).maxLength(120),
   name: vine.string().trim().minLength(1).maxLength(120),
+  concept: vine.string().trim().maxLength(120).nullable().optional(),
   description: vine.string().trim().maxLength(2000).nullable().optional(),
   passCriteria: vine.string().trim().maxLength(255).nullable().optional(),
 })

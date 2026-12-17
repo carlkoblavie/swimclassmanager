@@ -8,7 +8,7 @@ const defaultFamilyByKey = new Map(
   DEFAULT_SKILL_BANK_FAMILIES.map((family) => [family.familyKey, family])
 )
 
-function familyKeyFromName(name: string): string {
+export function familyKeyFromName(name: string): string {
   return (
     name
       .trim()

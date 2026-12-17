@@ -29,8 +29,6 @@ export const LEGACY_SKILL_BANK_FAMILY_KEYS = new Map([
   ['water confidence', SkillBankFamilyKey.WATER_COMFORT_ORIENTATION],
   ['water_confidence', SkillBankFamilyKey.WATER_COMFORT_ORIENTATION],
   ['breathing', SkillBankFamilyKey.WATER_COMFORT_ORIENTATION],
-  ['body position', SkillBankFamilyKey.WATER_SAFETY_SURVIVAL],
-  ['body_position', SkillBankFamilyKey.WATER_SAFETY_SURVIVAL],
   ['water safety survival', SkillBankFamilyKey.WATER_SAFETY_SURVIVAL],
   ['water_safety_survival', SkillBankFamilyKey.WATER_SAFETY_SURVIVAL],
   ['safety', SkillBankFamilyKey.WATER_SAFETY_SURVIVAL],

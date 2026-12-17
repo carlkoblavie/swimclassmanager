@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import {
   ActionIcon,
+  Badge,
   Box,
   Button,
   Card,
@@ -28,6 +29,7 @@ type Skill = {
   sourceKey: string | null
   familyKey: string
   name: string
+  concept: string | null
   description: string | null
   passCriteria: string | null
   position: number
@@ -47,7 +49,10 @@ type PageProps = InertiaProps<{
   skills: Skill[]
 }>
 
-type SkillFormValues = Pick<Skill, 'familyKey' | 'name' | 'description' | 'passCriteria'>
+type SkillFormValues = Pick<
+  Skill,
+  'familyKey' | 'name' | 'concept' | 'description' | 'passCriteria'
+>
 
 type SkillFormMode =
   | { type: 'new'; key: number }
@@ -119,6 +124,13 @@ function SkillForm({
               />
             </Group>
             <TextInput
+              name="concept"
+              label="Concept"
+              placeholder="e.g. Leg work - Front Crawl"
+              defaultValue={values?.concept ?? ''}
+              error={errors.concept}
+            />
+            <TextInput
               name="passCriteria"
               label="Pass criteria"
               placeholder="What does success look like?"
@@ -177,7 +189,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
     const matchesFamily = activeFamilyKey === 'all' || skill.familyKey === activeFamilyKey
     const matchesSearch =
       normalizedSearch.length === 0 ||
-      [skill.name, familyDisplayName, skill.description, skill.passCriteria]
+      [skill.name, familyDisplayName, skill.concept, skill.description, skill.passCriteria]
         .filter(Boolean)
         .some((value) => value!.toLowerCase().includes(normalizedSearch))
 
@@ -495,6 +507,11 @@ export default function SkillsBank({ families, skills }: PageProps) {
                             <div>
                               <Group gap="xs">
                                 <Text fw={800}>{skill.name}</Text>
+                                {skill.concept && (
+                                  <Badge variant="light" color="gray" size="sm" tt="none">
+                                    {skill.concept}
+                                  </Badge>
+                                )}
                               </Group>
                               <Text c="dimmed" size="sm" mt={4}>
                                 {skill.description || 'No description yet.'}
@@ -522,6 +539,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
                                         skill.name,
                                         skills.map((candidate) => candidate.name)
                                       ),
+                                      concept: skill.concept,
                                       description: skill.description,
                                       passCriteria: skill.passCriteria,
                                     },

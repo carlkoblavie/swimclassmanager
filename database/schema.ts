@@ -939,8 +939,10 @@ export class SignupSchema extends BaseModel {
 }
 
 export class SkillBankSkillSchema extends BaseModel {
-  static $columns = ['createdAt', 'createdByUserId', 'description', 'family', 'id', 'isActive', 'name', 'organisationId', 'passCriteria', 'position', 'sourceKey', 'sourceType', 'sourceVersion', 'updatedAt'] as const
+  static $columns = ['concept', 'createdAt', 'createdByUserId', 'description', 'family', 'id', 'isActive', 'name', 'organisationId', 'passCriteria', 'position', 'sourceKey', 'sourceType', 'sourceVersion', 'updatedAt'] as const
   $columns = SkillBankSkillSchema.$columns
+  @column()
+  declare concept: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
