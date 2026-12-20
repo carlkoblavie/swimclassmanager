@@ -232,6 +232,31 @@ export class EnrollmentLessonSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class EnrollmentPlanSchema extends BaseModel {
+  static $columns = ['createdAt', 'currency', 'enrollmentId', 'id', 'lessonsAllowed', 'planId', 'price', 'purchaseItemId', 'termId', 'updatedAt'] as const
+  $columns = EnrollmentPlanSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string
+  @column()
+  declare enrollmentId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare lessonsAllowed: number
+  @column()
+  declare planId: number
+  @column()
+  declare price: number
+  @column()
+  declare purchaseItemId: number | null
+  @column()
+  declare termId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class EnrollmentStageSchema extends BaseModel {
   static $columns = ['completedAt', 'createdAt', 'enrollmentId', 'id', 'levelStageId', 'position', 'startedAt', 'status', 'updatedAt'] as const
   $columns = EnrollmentStageSchema.$columns
@@ -599,6 +624,37 @@ export class PaymentTransactionSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class PlanSchema extends BaseModel {
+  static $columns = ['createdAt', 'defaultFee', 'description', 'id', 'isActive', 'legacyLevelPublicId', 'lessonsPerCycle', 'levelId', 'name', 'organisationId', 'position', 'publicId', 'updatedAt'] as const
+  $columns = PlanSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare defaultFee: number
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare legacyLevelPublicId: string | null
+  @column()
+  declare lessonsPerCycle: number
+  @column()
+  declare levelId: number
+  @column()
+  declare name: string
+  @column()
+  declare organisationId: number
+  @column()
+  declare position: number
+  @column()
+  declare publicId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class ProgramSchema extends BaseModel {
   static $columns = ['activatedAt', 'code', 'createdAt', 'description', 'id', 'name', 'organisationId', 'publicId', 'updatedAt'] as const
   $columns = ProgramSchema.$columns
@@ -863,6 +919,25 @@ export class SchoolLevelSettingSchema extends BaseModel {
   declare levelId: number
   @column()
   declare publicId: string | null
+  @column()
+  declare schoolId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class SchoolPlanSettingSchema extends BaseModel {
+  static $columns = ['available', 'createdAt', 'fee', 'id', 'planId', 'schoolId', 'updatedAt'] as const
+  $columns = SchoolPlanSettingSchema.$columns
+  @column()
+  declare available: boolean
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare fee: number | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare planId: number
   @column()
   declare schoolId: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
