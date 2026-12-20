@@ -147,6 +147,8 @@ router
 router
   .group(() => {
     router.get('signups', [controllers.Signups, 'index'])
+    router.get('signups/import', [controllers.SignupImports, 'create']).as('signup_imports.create')
+    router.post('signups/import', [controllers.SignupImports, 'store']).as('signup_imports.store')
     router
       .patch('signups/:id', [controllers.Signups, 'update'])
       .where('id', router.matchers.number())

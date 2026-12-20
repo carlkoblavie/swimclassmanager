@@ -379,6 +379,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['index']>>>
     }
   }
+  'signup_imports.create': {
+    methods: ["GET","HEAD"]
+    pattern: '/signups/import'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/signup_imports_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signup_imports_controller').default['create']>>>
+    }
+  }
+  'signup_imports.store': {
+    methods: ["POST"]
+    pattern: '/signups/import'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/signup').signupImportFileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/signup').signupImportFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/signup_imports_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signup_imports_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'signups.update': {
     methods: ["PATCH"]
     pattern: '/signups/:id'

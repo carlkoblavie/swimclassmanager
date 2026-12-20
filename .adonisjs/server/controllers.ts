@@ -42,6 +42,7 @@ export const controllers = {
   Schools: () => import('#controllers/schools_controller'),
   Sessions: () => import('#controllers/sessions_controller'),
   SignInLinks: () => import('#controllers/sign_in_links_controller'),
+  SignupImports: () => import('#controllers/signup_imports_controller'),
   Signups: () => import('#controllers/signups_controller'),
   SkillBankFamilies: () => import('#controllers/skill_bank_families_controller'),
   SkillBankSkills: () => import('#controllers/skill_bank_skills_controller'),

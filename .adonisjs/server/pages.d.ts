@@ -43,6 +43,7 @@ declare module '@adonisjs/inertia/types' {
     'schools/create': ExtractProps<(typeof import('../../inertia/pages/schools/create.tsx'))['default']>
     'settings/swim_years': ExtractProps<(typeof import('../../inertia/pages/settings/swim_years.tsx'))['default']>
     'signups/create': ExtractProps<(typeof import('../../inertia/pages/signups/create.tsx'))['default']>
+    'signups/import': ExtractProps<(typeof import('../../inertia/pages/signups/import.tsx'))['default']>
     'signups/index': ExtractProps<(typeof import('../../inertia/pages/signups/index.tsx'))['default']>
   }
 }

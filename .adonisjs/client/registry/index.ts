@@ -192,6 +192,18 @@ const routes = {
     tokens: [{"old":"/signups","type":0,"val":"signups","end":""}],
     types: placeholder as Registry['signups.index']['types'],
   },
+  'signup_imports.create': {
+    methods: ["GET","HEAD"],
+    pattern: '/signups/import',
+    tokens: [{"old":"/signups/import","type":0,"val":"signups","end":""},{"old":"/signups/import","type":0,"val":"import","end":""}],
+    types: placeholder as Registry['signup_imports.create']['types'],
+  },
+  'signup_imports.store': {
+    methods: ["POST"],
+    pattern: '/signups/import',
+    tokens: [{"old":"/signups/import","type":0,"val":"signups","end":""},{"old":"/signups/import","type":0,"val":"import","end":""}],
+    types: placeholder as Registry['signup_imports.store']['types'],
+  },
   'signups.update': {
     methods: ["PATCH"],
     pattern: '/signups/:id',

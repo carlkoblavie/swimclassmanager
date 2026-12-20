@@ -59,3 +59,40 @@ export const recordPartPaymentValidator = vine.create({
   termId: vine.number().withoutDecimals().positive(),
   amount: vine.number().min(0.01).decimal([0, 2]),
 })
+
+/** The uploaded sign-ups spreadsheet: a CSV, or an Excel / Google Sheets .xlsx. */
+export const signupImportFileValidator = vine.create({
+  file: vine.file({ size: '2mb', extnames: ['csv', 'xlsx'] }),
+})
+
+/**
+ * One row of the sign-ups upload template: a learner and their parent's
+ * details. The same rules as `storeSignupValidator`, flattened to the
+ * template's column names.
+ */
+export const signupImportRowValidator = vine.create({
+  parent_name: vine.string().trim().minLength(1).maxLength(120),
+  parent_email: vine.string().trim().normalizeEmail().email().maxLength(254),
+  parent_phone: vine.string().trim().minLength(1).maxLength(40),
+  parent_whatsapp: vine.string().trim().minLength(1).maxLength(40),
+  registrant_role: vine.enum([RegistrantRole.GUARDIAN, RegistrantRole.ADULT_LEARNER]).optional(),
+  message: vine.string().trim().maxLength(2000).optional(),
+  learner_first_name: vine.string().trim().minLength(1).maxLength(80),
+  learner_last_name: vine.string().trim().minLength(1).maxLength(80),
+  date_of_birth: vine.date({ formats: ['YYYY-MM-DD'] }).beforeOrEqual('today'),
+  gender: vine.enum([Gender.MALE, Gender.FEMALE]),
+  relation_to_learner: vine
+    .enum([
+      LearnerRelation.MOTHER,
+      LearnerRelation.FATHER,
+      LearnerRelation.GUARDIAN,
+      LearnerRelation.GRANDPARENT,
+      LearnerRelation.SIBLING,
+      LearnerRelation.SELF,
+    ])
+    .optional(),
+  nationality: vine.string().trim().minLength(1).maxLength(80),
+  residential_location: vine.string().trim().minLength(1).maxLength(200),
+  medical_info: vine.string().trim().minLength(1).maxLength(2000),
+  swimming_experience: vine.string().trim().maxLength(2000).optional(),
+})

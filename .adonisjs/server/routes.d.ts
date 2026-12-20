@@ -35,6 +35,8 @@ export type ScannedRoutes = {
     'api.accounts.store': { paramsTuple?: []; params?: {} }
     'paystack_webhooks.store': { paramsTuple?: []; params?: {} }
     'signups.index': { paramsTuple?: []; params?: {} }
+    'signup_imports.create': { paramsTuple?: []; params?: {} }
+    'signup_imports.store': { paramsTuple?: []; params?: {} }
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -139,6 +141,7 @@ export type ScannedRoutes = {
     'customer_purchases.verify': { paramsTuple: [ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue} }
     'customer_plans.show': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue,'programId': ParamValue} }
     'signups.index': { paramsTuple?: []; params?: {} }
+    'signup_imports.create': { paramsTuple?: []; params?: {} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.index': { paramsTuple?: []; params?: {} }
@@ -180,6 +183,7 @@ export type ScannedRoutes = {
     'customer_purchases.verify': { paramsTuple: [ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue} }
     'customer_plans.show': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue,'programId': ParamValue} }
     'signups.index': { paramsTuple?: []; params?: {} }
+    'signup_imports.create': { paramsTuple?: []; params?: {} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.index': { paramsTuple?: []; params?: {} }
@@ -213,6 +217,7 @@ export type ScannedRoutes = {
     'customer_purchases.store': { paramsTuple: [ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue} }
     'api.accounts.store': { paramsTuple?: []; params?: {} }
     'paystack_webhooks.store': { paramsTuple?: []; params?: {} }
+    'signup_imports.store': { paramsTuple?: []; params?: {} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
     'enrolment.withdraw': { paramsTuple?: []; params?: {} }
     'enrolment.assign_stages': { paramsTuple?: []; params?: {} }

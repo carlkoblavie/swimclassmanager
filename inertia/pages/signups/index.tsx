@@ -1,4 +1,4 @@
-import { Form } from '@adonisjs/inertia/react'
+import { Form, Link } from '@adonisjs/inertia/react'
 import {
   Badge,
   Box,
@@ -21,7 +21,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconChevronRight, IconSearch } from '@tabler/icons-react'
+import { IconChevronRight, IconSearch, IconUpload } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
@@ -787,17 +787,27 @@ export default function SignupsIndex({ signups }: PageProps) {
   return (
     <Container size="xl" py="xl">
       <Stack gap="lg">
-        <div>
-          <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 0.6 }}>
-            Enrolment
-          </Text>
-          <Title order={1}>Sign-ups</Title>
-          <Text c="dimmed" maw={720} mt={4}>
-            Every learner registered through your public page — wards signed up by a parent or
-            guardian, adults registering themselves, and Compete applicants. Open a sign-up to see
-            who registered them and where the invoice stands.
-          </Text>
-        </div>
+        <Group justify="space-between" align="flex-start">
+          <div>
+            <Text size="xs" tt="uppercase" fw={800} c="dimmed" style={{ letterSpacing: 0.6 }}>
+              Enrolment
+            </Text>
+            <Title order={1}>Sign-ups</Title>
+            <Text c="dimmed" maw={720} mt={4}>
+              Every learner registered through your public page — wards signed up by a parent or
+              guardian, adults registering themselves, and Compete applicants. Open a sign-up to see
+              who registered them and where the invoice stands.
+            </Text>
+          </div>
+          <Button
+            component={Link}
+            route="signup_imports.create"
+            variant="default"
+            leftSection={<IconUpload size={16} />}
+          >
+            Upload sign-ups
+          </Button>
+        </Group>
 
         <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
           <StatCard label="Learners" value={stats.learners} color="aqua.7" />

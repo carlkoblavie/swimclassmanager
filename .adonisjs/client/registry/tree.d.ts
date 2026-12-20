@@ -72,6 +72,10 @@ export interface ApiDefinition {
   paystackWebhooks: {
     store: typeof routes['paystack_webhooks.store']
   }
+  signupImports: {
+    create: typeof routes['signup_imports.create']
+    store: typeof routes['signup_imports.store']
+  }
   enrolment: {
     index: typeof routes['enrolment.index']
     place: typeof routes['enrolment.place']
