@@ -1,4 +1,4 @@
-import { belongsTo, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import { beforeCreate, belongsTo, hasMany, manyToMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { ClassLessonSchema } from '#database/schema'
 import SwimmingClass from '#models/swimming_class'
@@ -8,6 +8,27 @@ import Membership from '#models/membership'
 import Term from '#models/term'
 
 export default class ClassLesson extends ClassLessonSchema {
+  /**
+   * A lesson saved without its cycle takes the school's cycle covering its date (else its
+   * class's old cycle), the rule the 1795800000022 backfill applied to existing lessons.
+   */
+  @beforeCreate()
+  static async fillCycle(lesson: ClassLesson) {
+    if (lesson.termId) {
+      return
+    }
+    const day = lesson.date.toISODate()!
+    const client = lesson.$trx ? { client: lesson.$trx } : {}
+    const swimmingClass = await SwimmingClass.findOrFail(lesson.swimmingClassId, client)
+    const term = await Term.query(client)
+      .whereHas('swimYear', (yearQuery) => yearQuery.where('schoolId', swimmingClass.schoolId))
+      .where('startsOn', '<=', day)
+      .where('endsOn', '>=', day)
+      .orderBy('startsOn')
+      .first()
+    lesson.termId = term?.id ?? swimmingClass.termId
+  }
+
   @belongsTo(() => SwimmingClass)
   declare swimmingClass: BelongsTo<typeof SwimmingClass>
 

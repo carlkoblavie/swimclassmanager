@@ -12,6 +12,7 @@ import SwimmingClass from '#models/swimming_class'
 import SchoolActivity from '#models/school_activity'
 import SkillBankSkill from '#models/skill_bank_skill'
 import ClassSeriesAuthoringService from '#services/class_series_authoring_service'
+import LessonSlotService from '#services/lesson_slot_service'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
 import { storeClassLessonValidator } from '#validators/swimming_class'
 import { seedRoles, joinSchool, seedCurriculum } from '#tests/helpers'
@@ -62,17 +63,20 @@ async function setupContext() {
     createdByUserId: null,
   })
 
+  // From the fixed 2026 dates the window tests use through a year past today, so lessons
+  // planned after today still fall in the term.
+  const endsOn = DateTime.now().plus({ years: 1 }).endOf('year').startOf('day')
   const swimYear = await SwimYear.create({
     schoolId: school.id,
     name: '2026',
     startsOn: DateTime.fromISO('2026-01-01'),
-    endsOn: DateTime.fromISO('2026-12-31'),
+    endsOn,
   })
   const term = await swimYear.related('terms').create({
     name: 'Term 1',
     position: 1,
     startsOn: DateTime.fromISO('2026-01-01'),
-    endsOn: DateTime.fromISO('2026-12-31'),
+    endsOn,
   })
 
   // A class instance on the curriculum stage with the bank skill, and no schedule yet.
@@ -141,7 +145,8 @@ test.group('Class series authoring service', (group) => {
       concludedAt: null,
     })
 
-    const lessons = await new ClassSeriesAuthoringService().generateLessons(created, {
+    const lessons = await new LessonSlotService().generate(created, {
+      termId: created.termId!,
       startDate: DateTime.fromISO('2026-09-14'),
       endDate: DateTime.fromISO('2026-09-21'),
       startTime: '17:00',
@@ -174,11 +179,12 @@ test.group('Class series authoring service', (group) => {
       startsOn: DateTime.fromISO('2027-01-01'),
       endsOn: DateTime.fromISO('2027-06-30'),
     })
-    const service = new ClassSeriesAuthoringService()
+    const service = new LessonSlotService()
 
     // Term 1 fills the Level's two lessons.
     const first = await createClass('Term one squad')
-    await service.generateLessons(first, {
+    await service.generate(first, {
+      termId: first.termId!,
       startDate: DateTime.fromISO('2026-09-14'),
       endDate: DateTime.fromISO('2026-09-15'),
       startTime: '17:00',
@@ -187,9 +193,8 @@ test.group('Class series authoring service', (group) => {
 
     // Term 2 starts its own count of two.
     const second = await createClass('Term two squad')
-    second.termId = termTwo.id
-    await second.save()
-    const lessons = await service.generateLessons(second, {
+    const lessons = await service.generate(second, {
+      termId: termTwo.id,
       startDate: DateTime.fromISO('2027-01-04'),
       endDate: DateTime.fromISO('2027-01-05'),
       startTime: '17:00',
@@ -200,7 +205,8 @@ test.group('Class series authoring service', (group) => {
     await expectAuthoringError(
       assert,
       () =>
-        service.generateLessons(second, {
+        service.generate(second, {
+          termId: termTwo.id,
           startDate: DateTime.fromISO('2027-01-11'),
           endDate: DateTime.fromISO('2027-01-11'),
           startTime: '17:00',

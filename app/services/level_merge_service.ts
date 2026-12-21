@@ -329,13 +329,14 @@ export default class LevelMergeService {
       .orderBy('id')) as ClassRow[]
 
     for (const swimmingClass of classes) {
+      // One live class per (school, Level, curriculum class), whatever the cycle: lessons
+      // carry their own cycle.
       const keeper =
-        swimmingClass.cancelled_at === null && swimmingClass.term_id !== null
+        swimmingClass.cancelled_at === null
           ? ((await trx
               .from('swimming_classes')
               .where('level_id', into.id)
               .where('school_id', swimmingClass.school_id)
-              .where('term_id', swimmingClass.term_id)
               .where('curriculum_class_id', swimmingClass.curriculum_class_id)
               .whereNull('cancelled_at')
               .first()) as ClassRow | undefined)

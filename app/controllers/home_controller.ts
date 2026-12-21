@@ -128,15 +128,16 @@ export default class HomeController {
     const [classes, lessons, enrollments] = await Promise.all([
       SwimmingClass.query()
         .where('schoolId', schoolId)
-        .where('termId', term.id)
+        .whereHas('lessons', (lessonsQuery) => lessonsQuery.where('termId', term.id))
         .whereNull('cancelledAt')
         .preload('level')
         .preload('levelStage')
         .orderBy('startTime')
         .orderBy('name'),
       ClassLesson.query()
+        .where('termId', term.id)
         .whereHas('swimmingClass', (classQuery) =>
-          classQuery.where('schoolId', schoolId).where('termId', term.id).whereNull('cancelledAt')
+          classQuery.where('schoolId', schoolId).whereNull('cancelledAt')
         )
         .if(isInstructor, (query) =>
           query.whereHas('swimmingClass', (classQuery) =>

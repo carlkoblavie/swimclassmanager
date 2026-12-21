@@ -70,6 +70,11 @@ test.group('Class content from the curriculum', (group) => {
       position: 1,
       text: 'Push and glide unaided',
     })
+    // A scheduled lesson, so the class page (not the unscheduled curriculum card) opens.
+    await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: DateTime.now().plus({ weeks: 1 }).startOf('week'),
+    })
     await browserContext.loginAs(manager)
 
     const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))

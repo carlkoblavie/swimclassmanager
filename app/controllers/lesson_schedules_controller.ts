@@ -46,7 +46,6 @@ export default class LessonSchedulesController {
 
     const classes = await classesQuery
       .preload('level', (levelQuery) => levelQuery.preload('program'))
-      .preload('term', (termQuery) => termQuery.preload('swimYear'))
       .preload('levelStage')
       .withScopes((scopes) => scopes.withCurriculumContent())
       .preload('lessons', (lessonsQuery) =>

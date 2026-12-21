@@ -266,11 +266,13 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
             programName: program?.name ?? '',
           }
         : undefined,
-      // The level's lesson cap is shared by all its classes in a term; the count is this class's term.
+      // The level's lesson cap is shared by all its classes in a term; the count is for the
+      // cycle the page shows (`term`), when it shows one.
       lessonAllowance: level?.classesCount ?? null,
-      levelLessonCount: level
-        ? (this.levelLessonCounts.get(levelTermKey(level.id, this.resource.termId)) ?? 0)
-        : null,
+      levelLessonCount:
+        level && preloaded.term
+          ? (this.levelLessonCounts.get(levelTermKey(level.id, preloaded.term.id)) ?? 0)
+          : null,
       enrolledCount: Number(this.resource.$extras.enrolledCount ?? 0),
       stage: stage
         ? {

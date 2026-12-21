@@ -43,7 +43,6 @@ export default class SwimmingClassesController {
         })
       )
       .preload('level', (levelQuery) => levelQuery.preload('program'))
-      .preload('term', (termQuery) => termQuery.preload('swimYear'))
       .preload('levelStage')
       .withScopes((scopes) => scopes.withCurriculumContent())
       .preload('lessons', (lessonsQuery) =>
@@ -108,16 +107,18 @@ export default class SwimmingClassesController {
       .firstOrFail()
     const access = await programTree.accessFor(user, schoolId)
 
-    if (await programTree.opensInTree(access, swimmingClass)) {
-      const { lessonId, editLessonId } = await request.validateUsing(programSelectionValidator)
+    const { lessonId, editLessonId } = await request.validateUsing(programSelectionValidator)
+    if (await programTree.opensInTree(access, swimmingClass, lessonId ?? editLessonId)) {
       // Lesson saves redirect here with a flash message: keep it for the tree.
       session.reflash()
+      // A lesson link opens on that lesson's cycle, else on the class's next (or latest) one.
+      const termId = await programTree.treeTermFor(swimmingClass, lessonId ?? editLessonId)
       return response.redirect().toRoute(
         'programs.index',
         {},
         {
           qs: {
-            termId: swimmingClass.termId,
+            ...(termId ? { termId } : {}),
             levelId: swimmingClass.levelId,
             classId: swimmingClass.curriculumClassId,
             ...(lessonId ? { lessonId } : {}),

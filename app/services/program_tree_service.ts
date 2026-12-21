@@ -10,6 +10,7 @@ import Membership from '#models/membership'
 import Program from '#models/program'
 import StageInstructor from '#models/stage_instructor'
 import SwimYear from '#models/swim_year'
+import ClassLesson from '#models/class_lesson'
 import SwimmingClass from '#models/swimming_class'
 import type Term from '#models/term'
 import type User from '#models/user'
@@ -161,14 +162,13 @@ export default class ProgramTreeService {
       const instances = await SwimmingClass.query()
         .select('levelId', 'curriculumClassId')
         .where('schoolId', schoolId)
-        .where('termId', termId)
         .whereNull('cancelledAt')
         .whereNotNull('curriculumClassId')
         .whereIn(
           'levelId',
           levels.map((level) => level.id)
         )
-        .has('lessons')
+        .whereHas('lessons', (lessonsQuery) => lessonsQuery.where('termId', termId))
         .if(access.instructorMembershipId !== null, (query) =>
           query.whereExists((existsQuery) => {
             existsQuery
@@ -302,21 +302,48 @@ export default class ProgramTreeService {
   }
 
   /**
-   * Whether the class opens as a class selection in the tree: for members who can open the
-   * tree, a live (not cancelled) class of a term the term picker offers (past swim years
-   * are not), in a Level they may see whose stages place its curriculum class.
+   * The cycle a class opens on in the tree: a linked lesson's cycle; else the cycle of the
+   * class's next lesson, else of its latest; null for a class without lessons (the tree's
+   * current cycle). Undefined when that cycle is not on offer in the term picker (a past swim
+   * year): the class then keeps its own page.
    */
-  async opensInTree(access: ProgramAccess, swimmingClass: SwimmingClass) {
+  async treeTermFor(
+    swimmingClass: SwimmingClass,
+    lessonId?: number
+  ): Promise<number | null | undefined> {
+    const { termYears } = await this.termPicker(swimmingClass.schoolId, null)
+    const offered = new Set(termYears.flatMap((swimYear) => swimYear.terms.map((term) => term.id)))
+    const lessons = await ClassLesson.query()
+      .where('swimmingClassId', swimmingClass.id)
+      .select('id', 'termId', 'date')
+      .orderBy('date')
+    const linked = lessonId ? lessons.find((lesson) => lesson.id === lessonId) : undefined
+    if (linked) {
+      return linked.termId !== null && offered.has(linked.termId) ? linked.termId : undefined
+    }
+    if (lessons.length === 0) {
+      return null
+    }
+    const today = DateTime.now().toISODate()!
+    const onOffer = lessons.filter((lesson) => lesson.termId !== null && offered.has(lesson.termId))
+    const shown = onOffer.find((lesson) => lesson.date.toISODate()! >= today) ?? onOffer.at(-1)
+    return shown ? shown.termId : undefined
+  }
+
+  /**
+   * Whether the class opens as a class selection in the tree: for members who can open the
+   * tree, a live (not cancelled) class in a Level they may see whose stages place its
+   * curriculum class, on a cycle the term picker offers (see `treeTermFor`).
+   */
+  async opensInTree(access: ProgramAccess, swimmingClass: SwimmingClass, lessonId?: number) {
     if (
       !access.canOpenTree ||
       swimmingClass.isCancelled ||
-      swimmingClass.termId === null ||
       swimmingClass.curriculumClassId === null
     ) {
       return false
     }
-    const { selectedTerm } = await this.termPicker(swimmingClass.schoolId, swimmingClass.termId)
-    if (selectedTerm?.id !== swimmingClass.termId) {
+    if ((await this.treeTermFor(swimmingClass, lessonId)) === undefined) {
       return false
     }
     const level = await this.treeLevel(access, swimmingClass.levelId)
@@ -377,11 +404,11 @@ export default class ProgramTreeService {
     // its classes as cards.
     const showsStages = stage !== null || curriculumClassId !== null
 
-    // Instances visible to this member in the term: instructors only on stages they staff.
+    // Live classes visible to this member: instructors only on stages they staff. A class runs
+    // in every cycle; its lessons carry the cycle.
     const liveInstances = () =>
       SwimmingClass.query()
         .where('schoolId', schoolId)
-        .where('termId', termId!)
         .where('levelId', level.id)
         .whereNull('cancelledAt')
         .if(stage, (query) => query.where('levelStageId', stage!.id))
@@ -411,7 +438,7 @@ export default class ProgramTreeService {
         const counted = await liveInstances()
           .select('id', 'curriculumClassId')
           .whereNotNull('curriculumClassId')
-          .withCount('lessons')
+          .withCount('lessons', (lessonsQuery) => lessonsQuery.where('termId', termId!))
         for (const instance of counted) {
           lessonCounts.set(
             instance.curriculumClassId!,
@@ -456,17 +483,19 @@ export default class ProgramTreeService {
         }
       }
     }
-    // The class's live instance this term. Instructors get it on any stage, as on the class
-    // page; the class page then withholds lessons on stages they don't staff.
+    // The class's live record when it has lessons this term (its page shows them). Instructors get it on any
+    // stage, as on the class page; the class page then withholds lessons on stages they don't
+    // staff.
     const instance =
       curriculumClassId !== null && seesInstances
         ? await SwimmingClass.query()
             .select('id')
             .where('schoolId', schoolId)
-            .where('termId', termId!)
             .where('levelId', level.id)
             .where('curriculumClassId', curriculumClassId)
             .whereNull('cancelledAt')
+            // Without lessons this cycle the class shows its unscheduled state.
+            .whereHas('lessons', (lessonsQuery) => lessonsQuery.where('termId', termId!))
             .orderBy('id')
             .first()
         : null

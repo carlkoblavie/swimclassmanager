@@ -171,7 +171,12 @@ test.group('Programs tree class selection', (group) => {
     const { manager, school, term, laterTerm, level, curriculumClass } = seeded
     const swimmingClass = await instance(school, seeded, laterTerm.id)
     const later = laterTerm.startsOn.plus({ weeks: 1 }).startOf('week')
-    await ClassLesson.create({ swimmingClassId: swimmingClass.id, date: later })
+    // The seeded Term 1 spans the whole year: the lesson names its cycle.
+    await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: later,
+      termId: laterTerm.id,
+    })
     await browserContext.loginAs(manager)
 
     // The current term: not running yet, the unscheduled state.
@@ -199,7 +204,7 @@ test.group('Programs tree class selection', (group) => {
     await page.assertVisible(details.getByText('30 min · No lessons yet'))
   })
 
-  test('/classes/:id redirects managers and teachers to the class selection with its term', async ({
+  test("/classes/:id redirects managers and teachers to the class selection on its next lesson's term", async ({
     visit,
     route,
     browserContext,
@@ -207,6 +212,11 @@ test.group('Programs tree class selection', (group) => {
     const seeded = await managerSchool()
     const { manager, school, laterTerm, level, curriculumClass, levelStages } = seeded
     const swimmingClass = await instance(school, seeded, laterTerm.id)
+    await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: laterTerm.startsOn.plus({ weeks: 1 }).startOf('week'),
+      termId: laterTerm.id,
+    })
     const teacher = await UserFactory.apply('completed').create()
     const membership = await joinSchool(teacher, school, RoleName.TEACHER)
     await StageInstructor.create({

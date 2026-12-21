@@ -4,6 +4,7 @@ import type { DateTime } from 'luxon'
 import SwimYearAuthoringException from '#exceptions/swim_year_authoring_exception'
 import type School from '#models/school'
 import SwimYear from '#models/swim_year'
+import ClassLesson from '#models/class_lesson'
 import SwimmingClass from '#models/swimming_class'
 import Term from '#models/term'
 import type { SwimYearInput } from '#validators/swim_year'
@@ -168,7 +169,9 @@ export default class SwimYearAuthoringService {
     trx: TransactionClientContract,
     hint: string
   ): Promise<void> {
-    const tied = await SwimmingClass.query({ client: trx }).where('termId', term.id).first()
+    const tied =
+      (await SwimmingClass.query({ client: trx }).where('termId', term.id).first()) ??
+      (await ClassLesson.query({ client: trx }).where('termId', term.id).first())
     if (tied) {
       throw new SwimYearAuthoringException(`"${term.name}" has classes tied to it. ${hint}`)
     }

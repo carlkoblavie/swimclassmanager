@@ -90,6 +90,7 @@ export default class ProgramsController {
           ? await classPages.forMember(user, node.instanceId, {
               instructorMembershipId: access.instructorMembershipId,
               withInstructorEmails: access.canStaff,
+              termId,
             })
           : {}),
         stageRows: node.stageRows,

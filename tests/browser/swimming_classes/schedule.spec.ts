@@ -104,7 +104,8 @@ test.group('Scheduling curriculum class lessons', (group) => {
     const [instance] = classes
     assert.equal(instance.schoolId, school.id)
     assert.equal(instance.curriculumClassId, curriculumClass.id)
-    assert.equal(instance.termId, term.id)
+    // The class belongs to no cycle; its lessons carry it.
+    assert.isNull(instance.termId)
     assert.equal(instance.levelId, level.id)
     assert.equal(instance.levelStageId, levelStages[0].id)
     assert.equal(instance.name, curriculumClass.name)
@@ -112,7 +113,11 @@ test.group('Scheduling curriculum class lessons', (group) => {
     assert.equal(instance.maxLessons, 30)
     assert.equal(instance.location, 'Main pool')
     assert.equal(instance.startTime, '17:00')
-    assert.lengthOf(await ClassLesson.query().where('swimmingClassId', instance.id), 2)
+    const lessons = await ClassLesson.query().where('swimmingClassId', instance.id)
+    assert.deepEqual(
+      lessons.map((lesson) => lesson.termId),
+      [term.id, term.id]
+    )
   })
 
   test('scheduling again reuses the instance and skips existing dates', async ({

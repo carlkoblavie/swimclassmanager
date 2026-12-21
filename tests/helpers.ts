@@ -21,6 +21,9 @@ import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import LevelCurriculumService from '#services/level_curriculum_service'
 import PlanBackfillService from '#services/plan_backfill_service'
+import Enrollment from '#models/enrollment'
+import Signup from '#models/signup'
+import { EnrollmentStatus } from '#values/enrollment_status'
 
 /**
  * Idempotently ensure the default role catalog exists with each role's
@@ -311,4 +314,47 @@ export async function sendPageRequest(
     },
     { method, url, body }
   )
+}
+
+/**
+ * Sign up a child and enrol them on a Level for a swim year (active, no purchase), optionally
+ * placed on a class and holding a plan for one cycle.
+ */
+export async function seedEnrolledChild(opts: {
+  school: School
+  levelId: number
+  swimYearId: number
+  firstName?: string
+  termId?: number | null
+  swimmingClassId?: number | null
+}) {
+  const signup = await Signup.create({
+    schoolId: opts.school.id,
+    contactName: 'Parent',
+    contactEmail: `parent-${Math.random()}@example.com`,
+    contactPhone: '0555000111',
+    whatsapp: null,
+    message: null,
+  })
+  const learner = await signup.related('learners').create({
+    firstName: opts.firstName ?? 'Kofi',
+    lastName: 'Mensah',
+    dateOfBirth: DateTime.fromISO('2018-01-01'),
+    gender: 'Male',
+    nationality: 'Ghanaian',
+    residentialLocation: 'Accra',
+    medicalInfo: 'None',
+  })
+  const enrollment = await Enrollment.create({
+    schoolId: opts.school.id,
+    levelId: opts.levelId,
+    swimYearId: opts.swimYearId,
+    learnerId: learner.id,
+    termId: opts.termId ?? null,
+    status: EnrollmentStatus.ACTIVE,
+    price: 0,
+    currency: 'GHS',
+    swimmingClassId: opts.swimmingClassId ?? null,
+  })
+  return { signup, learner, enrollment }
 }

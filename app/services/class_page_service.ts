@@ -29,25 +29,31 @@ export default class ClassPageService {
    * The page for one of the school's classes. Instructors (`instructorMembershipId`) get no
    * lessons on a stage they don't staff, and only the stage's LEAD manages its lessons
    * (assistants read-only). Stage instructors show by name; their emails stand in for a
-   * missing name only with `withInstructorEmails` (staffing managers).
+   * missing name only with `withInstructorEmails` (staffing managers). With `termId` (the
+   * Programs tree's cycle) the page shows that cycle's lessons and schedules into it; without
+   * it, every lesson.
    */
   async forMember(
     user: User,
     swimmingClassId: number,
-    options: { instructorMembershipId: number | null; withInstructorEmails: boolean }
+    options: {
+      instructorMembershipId: number | null
+      withInstructorEmails: boolean
+      termId?: number | null
+    }
   ) {
     const schoolId = user.activeSchoolId!
     const swimmingClass = await SwimmingClass.query()
       .where('id', swimmingClassId)
       .where('schoolId', schoolId)
       .preload('level', (levelQuery) => levelQuery.preload('program'))
-      .preload('term', (termQuery) => termQuery.preload('swimYear'))
       .preload('levelStage', (stageQuery) =>
         stageQuery.preload('skills', (skillQuery) => skillQuery.preload('activities'))
       )
       .withScopes((scopes) => scopes.withCurriculumContent())
       .preload('lessons', (lessonsQuery) =>
         lessonsQuery
+          .if(options.termId, (query) => query.where('termId', options.termId!))
           .preload('coach', (coachQuery) => coachQuery.preload('user'))
           .preload('lessonActivities', (activitiesQuery) =>
             activitiesQuery
@@ -58,6 +64,15 @@ export default class ClassPageService {
           .orderBy('date')
       )
       .firstOrFail()
+    // The cycle the page is about: its lessons, its lesson count and where scheduling goes.
+    if (options.termId) {
+      const term = await Term.query()
+        .where('id', options.termId)
+        .whereHas('swimYear', (query) => query.where('schoolId', schoolId))
+        .preload('swimYear')
+        .firstOrFail()
+      swimmingClass.$setRelated('term', term)
+    }
 
     let canManageLessons = options.instructorMembershipId === null
     if (options.instructorMembershipId !== null) {
@@ -95,7 +110,7 @@ export default class ClassPageService {
       [swimmingClass.levelStageId],
       options.withInstructorEmails
     )
-    // Every term of the school's swim years, to derive each lesson's cycle from its date.
+    // Every term of the school's swim years, to name each lesson's cycle.
     const schoolTerms = await Term.query().whereHas('swimYear', (query) =>
       query.where('schoolId', schoolId)
     )

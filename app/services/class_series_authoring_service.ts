@@ -11,10 +11,11 @@ import ClassLesson from '#models/class_lesson'
 import LessonActivity from '#models/lesson_activity'
 import Term from '#models/term'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
+import { assertDateWithinTerm } from '#services/lesson_slot_service'
+import { cycleOn } from '#services/school_cycles'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
 import {
   type StoreClassLessonInput,
-  type ScheduleClassLessonsInput,
   type UpdateLessonActivitiesInput,
 } from '#validators/swimming_class'
 
@@ -80,9 +81,26 @@ export default class ClassSeriesAuthoringService {
       )
       this.assertConclusionObservation(data)
 
-      // Check class-level lesson limit
+      const weekday = swimmingClass.weekday
+      if (weekday === null) {
+        throw new ClassAuthoringException('Set this class’s schedule before planning lessons.')
+      }
+      const latest = await ClassLesson.query({ client: trx })
+        .where('swimmingClassId', swimmingClass.id)
+        .orderBy('date', 'desc')
+        .first()
+      const date = this.nextLessonDate(weekday, latest?.date ?? null)
+      // The lesson runs in the cycle its date falls in; the lesson caps count per cycle.
+      const term = await cycleOn(swimmingClass.schoolId, date, trx)
+      if (!term) {
+        throw new ClassAuthoringException(
+          `No cycle covers ${date.toFormat('d LLL yyyy')}. Add it to a swim year first.`
+        )
+      }
+
       const classLessonCount = await ClassLesson.query({ client: trx })
         .where('swimmingClassId', swimmingClass.id)
+        .where('termId', term.id)
         .count('* as total')
         .first()
       const count = Number(classLessonCount?.$extras.total ?? 0)
@@ -98,7 +116,7 @@ export default class ClassSeriesAuthoringService {
         const levelLessonCount = await this.lessonCapacity.countForLevel(
           swimmingClass.schoolId,
           swimmingClass.levelId,
-          swimmingClass.termId,
+          term.id,
           trx
         )
         if (levelLessonCount >= level.classesCount) {
@@ -108,25 +126,10 @@ export default class ClassSeriesAuthoringService {
         }
       }
 
-      const latest = await ClassLesson.query({ client: trx })
-        .where('swimmingClassId', swimmingClass.id)
-        .orderBy('date', 'desc')
-        .first()
-      const weekday = swimmingClass.weekday
-      if (weekday === null) {
-        throw new ClassAuthoringException('Set this class’s schedule before planning lessons.')
-      }
-      const date = this.nextLessonDate(weekday, latest?.date ?? null)
-
-      if (swimmingClass.termId) {
-        const term = await Term.findOrFail(swimmingClass.termId, { client: trx })
-        this.assertDateWithinTerm(date, term)
-      }
-
       swimmingClass.useTransaction(trx)
       const lesson = await swimmingClass.related('lessons').create({
         date,
-        termId: swimmingClass.termId,
+        termId: term.id,
         startTime: swimmingClass.startTime,
         location: swimmingClass.location,
         objectives: data.objectives.join('\n'),
@@ -138,104 +141,6 @@ export default class ClassSeriesAuthoringService {
       await this.syncLessonActivities(lesson, schoolActivities)
       return lesson
     })
-  }
-
-  /**
-   * Generate empty dated lessons for a class across a scheduling window.
-   * The class records the latest selected time/weekday for compatibility with
-   * older class displays, but the lesson dates are the actual schedule.
-   */
-  async generateLessons(
-    swimmingClass: SwimmingClass,
-    data: Pick<ScheduleClassLessonsInput, 'startDate' | 'endDate' | 'startTime' | 'weekdays'>,
-    outerTrx?: TransactionClientContract
-  ): Promise<ClassLesson[]> {
-    const generate = async (trx: TransactionClientContract) => {
-      const level = await Level.findOrFail(swimmingClass.levelId, { client: trx })
-      const existingLessons = await ClassLesson.query({ client: trx })
-        .where('swimmingClassId', swimmingClass.id)
-        .select('date')
-
-      const existingDates = new Set(
-        existingLessons.map((lesson) => lesson.date.toISODate()).filter(Boolean) as string[]
-      )
-      const dates = this.lessonDatesInWindow(data.startDate, data.endDate, data.weekdays).filter(
-        (date) => !existingDates.has(date.toISODate()!)
-      )
-
-      if (swimmingClass.termId) {
-        const term = await Term.findOrFail(swimmingClass.termId, { client: trx })
-        for (const date of dates) {
-          this.assertDateWithinTerm(date, term)
-        }
-      }
-
-      // Check class-level lesson limit
-      const currentCount = existingLessons.length
-      if (currentCount + dates.length > swimmingClass.maxLessons) {
-        throw new ClassAuthoringException(
-          `This class can only have ${swimmingClass.maxLessons} ${swimmingClass.maxLessons === 1 ? 'lesson' : 'lessons'}. You're trying to add ${dates.length} more, but only ${swimmingClass.maxLessons - currentCount} ${swimmingClass.maxLessons - currentCount === 1 ? 'slot' : 'slots'} remaining.`
-        )
-      }
-
-      if (level.classesCount !== null) {
-        const levelLessonCount = await this.lessonCapacity.countForLevel(
-          swimmingClass.schoolId,
-          swimmingClass.levelId,
-          swimmingClass.termId,
-          trx
-        )
-        if (levelLessonCount + dates.length > level.classesCount) {
-          throw new ClassAuthoringException(
-            `This level can only have ${level.classesCount} ${level.classesCount === 1 ? 'lesson' : 'lessons'} a term.`
-          )
-        }
-      }
-
-      swimmingClass.useTransaction(trx)
-      swimmingClass.weekday = data.weekdays[0]
-      swimmingClass.startTime = data.startTime
-      await swimmingClass.save()
-
-      const lessons: ClassLesson[] = []
-      for (const date of dates) {
-        const lesson = await swimmingClass.related('lessons').create({
-          date,
-          termId: swimmingClass.termId,
-          startTime: data.startTime,
-          location: swimmingClass.location,
-          objectives: null,
-          notes: null,
-          observation: null,
-          concludedAt: null,
-        })
-        lessons.push(lesson)
-      }
-
-      return lessons
-    }
-
-    return outerTrx ? generate(outerTrx) : db.transaction(generate)
-  }
-
-  protected lessonDatesInWindow(
-    startDate: DateTime,
-    endDate: DateTime,
-    weekdays: number[]
-  ): DateTime[] {
-    const allowedWeekdays = new Set(weekdays)
-    let cursor = startDate.startOf('day')
-    const end = endDate.startOf('day')
-    const dates: DateTime[] = []
-
-    while (cursor <= end) {
-      if (allowedWeekdays.has(cursor.weekday)) {
-        dates.push(cursor)
-      }
-      cursor = cursor.plus({ days: 1 })
-    }
-
-    return dates
   }
 
   /** The next occurrence of the class weekday strictly after the anchor. */
@@ -338,9 +243,10 @@ export default class ClassSeriesAuthoringService {
       }
 
       if (data.date) {
-        if (swimmingClass.termId) {
-          const term = await Term.findOrFail(swimmingClass.termId, { client: trx })
-          this.assertDateWithinTerm(data.date, term)
+        // A lesson moves within its own cycle; plan usage counts it there.
+        if (lesson.termId) {
+          const term = await Term.findOrFail(lesson.termId, { client: trx })
+          assertDateWithinTerm(data.date, term)
         }
 
         const dateAlreadyUsed = await ClassLesson.query({ client: trx })
@@ -638,13 +544,5 @@ export default class ClassSeriesAuthoringService {
       lesson.useTransaction(trx)
       await lesson.delete()
     })
-  }
-
-  protected assertDateWithinTerm(date: DateTime, term: Term): void {
-    if (date < term.startsOn.startOf('day') || date > term.endsOn.startOf('day')) {
-      throw new ClassAuthoringException(
-        `Lesson dates must fall within ${term.name} (${term.startsOn.toFormat('d LLL yyyy')} – ${term.endsOn.toFormat('d LLL yyyy')}).`
-      )
-    }
   }
 }

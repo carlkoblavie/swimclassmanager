@@ -509,13 +509,11 @@ export default class CurriculumClassMoveService {
       )
     }
 
-    // The database keeps (school, cycle, level, curriculum class) unique among
-    // live classes. SQLite treats a NULL cycle as distinct, so only a real one can clash.
-    if (row.cancelled_at === null && row.term_id !== null && toLevelId !== row.level_id) {
+    // A Level holds one live class per curriculum class, whatever the cycle.
+    if (row.cancelled_at === null && toLevelId !== row.level_id) {
       const clash = await trx
         .from('swimming_classes')
         .where('school_id', row.school_id)
-        .where('term_id', row.term_id)
         .where('level_id', toLevelId)
         .where('curriculum_class_id', row.curriculum_class_id)
         .whereNull('cancelled_at')
@@ -523,7 +521,7 @@ export default class CurriculumClassMoveService {
         .first()
       if (clash) {
         problems.push(
-          `${label} would duplicate class ${clash.code} (${clash.id}) already on the target level for that cycle.`
+          `${label} would duplicate class ${clash.code} (${clash.id}) already on the target level.`
         )
       }
     }

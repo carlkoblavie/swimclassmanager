@@ -9,6 +9,7 @@ import SwimmingClass from '#models/swimming_class'
 import SwimYear from '#models/swim_year'
 import ClassScheduleService from '#services/class_schedule_service'
 import ClassSeriesAuthoringService from '#services/class_series_authoring_service'
+import LessonSlotService from '#services/lesson_slot_service'
 import { BACKFILL_LESSON_SCHEDULE } from '#database/migrations/1795800000022_add_schedule_to_class_lessons'
 import { seedRoles, joinSchool, seedLinkedLevel } from '#tests/helpers'
 import { RoleName } from '#values/role'
@@ -89,6 +90,13 @@ test.group('Lesson cycle, time and place', (group) => {
       date: DateTime.fromISO('2026-12-15'),
     })
 
+    // As before the migration: no lesson has a cycle, time or place of its own.
+    await db
+      .from('class_lessons')
+      .whereIn('id', [inCycleTwo.id, between.id])
+      .update({ term_id: null, location: null })
+    await db.from('class_lessons').where('id', ownTime.id).update({ term_id: null })
+
     await db.rawQuery(BACKFILL_LESSON_SCHEDULE)
 
     await inCycleTwo.refresh()
@@ -105,19 +113,16 @@ test.group('Lesson cycle, time and place', (group) => {
   test('scheduled lessons store their cycle, start time and place', async ({ assert }) => {
     const { school, level, curriculumClasses, cycleTwo } = await setup()
 
-    const { lessons } = await new ClassScheduleService(new ClassSeriesAuthoringService()).schedule(
-      school,
-      {
-        termId: cycleTwo.id,
-        levelId: level.id,
-        curriculumClassId: curriculumClasses[0][0].id,
-        startDate: DateTime.fromISO('2027-01-04'),
-        endDate: DateTime.fromISO('2027-01-17'),
-        startTime: '09:00',
-        weekdays: [6],
-        location: 'Teaching pool',
-      }
-    )
+    const { lessons } = await new ClassScheduleService(new LessonSlotService()).schedule(school, {
+      termId: cycleTwo.id,
+      levelId: level.id,
+      curriculumClassId: curriculumClasses[0][0].id,
+      startDate: DateTime.fromISO('2027-01-04'),
+      endDate: DateTime.fromISO('2027-01-17'),
+      startTime: '09:00',
+      weekdays: [6],
+      location: 'Teaching pool',
+    })
 
     assert.deepEqual(
       lessons.map((lesson) => [
@@ -138,7 +143,7 @@ test.group('Lesson cycle, time and place', (group) => {
   }) => {
     const { membership, school, level, curriculumClasses, cycleTwo } = await setup()
     const service = new ClassSeriesAuthoringService()
-    const { lessons } = await new ClassScheduleService(service).schedule(school, {
+    const { lessons } = await new ClassScheduleService(new LessonSlotService()).schedule(school, {
       termId: cycleTwo.id,
       levelId: level.id,
       curriculumClassId: curriculumClasses[0][0].id,
