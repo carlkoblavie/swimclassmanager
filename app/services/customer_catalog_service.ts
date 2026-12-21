@@ -66,13 +66,12 @@ export default class CustomerCatalogService {
       .where('publicId', programPublicId)
       .firstOrFail()
 
-    const entries = await this.lookup.sellableEntries(school)
-    const programEntries = entries.filter((entry) => entry.level.programId === program.id)
+    const entries = await this.lookup.sellableEntries(school, { programId: program.id })
 
     return {
       school: this.schoolBlock(school),
       swimYear: await this.currentSwimYear(school),
-      program: this.programCard(program, programEntries),
+      program: this.programCard(program, entries),
     }
   }
 

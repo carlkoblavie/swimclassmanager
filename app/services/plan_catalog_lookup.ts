@@ -34,14 +34,20 @@ export type CatalogEntry = {
  */
 export default class PlanCatalogLookup {
   /**
-   * Every sellable entry across the school's organisation: one entry per
+   * Every sellable entry across the school's organisation, or — with
+   * `programId` — just the entries for that one program's levels (the
+   * public single-program endpoint does not need to load every other
+   * program's levels/plans to answer one program's request). One entry per
    * available plan for a level that has active plans, or one level-based
    * entry for a level with none (today's behaviour, preserved). Levels
    * hidden for the school (school_level_settings.available === false) are
    * skipped entirely, plans included.
    */
-  async sellableEntries(school: School): Promise<CatalogEntry[]> {
-    const levels = await this.activeLevelsQuery(school)
+  async sellableEntries(
+    school: School,
+    options: { programId?: number } = {}
+  ): Promise<CatalogEntry[]> {
+    const levels = await this.activeLevelsQuery(school, options)
     return levels.flatMap((level) => this.entriesForLevel(level))
   }
 
@@ -76,13 +82,14 @@ export default class PlanCatalogLookup {
     return resolved
   }
 
-  // Active levels (program active, org-scoped), each with its own
-  // school-scoped availability setting and its active plans (each with
-  // their own school-scoped plan setting) preloaded. Stages are preloaded
-  // too — only the catalog display needs them (stageCount), but loading
-  // them here costs nothing and keeps every caller on one query shape.
-  private activeLevelsQuery(school: School) {
-    return Level.query()
+  // Active levels (program active, org-scoped, and optionally narrowed to
+  // one program), each with its own school-scoped availability setting and
+  // its active plans (each with their own school-scoped plan setting)
+  // preloaded. Stages are preloaded too — only the catalog display needs
+  // them (stageCount), but loading them here costs nothing and keeps every
+  // caller on one query shape.
+  private activeLevelsQuery(school: School, options: { programId?: number }) {
+    const query = Level.query()
       .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
       .whereHas('program', (programQuery) => programQuery.withScopes((scopes) => scopes.active()))
       .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
@@ -97,6 +104,12 @@ export default class PlanCatalogLookup {
           .orderBy('id')
       )
       .orderBy('id')
+
+    if (options.programId !== undefined) {
+      query.where('programId', options.programId)
+    }
+
+    return query
   }
 
   // A level hidden for the school sells nothing — neither itself nor any of
