@@ -2,16 +2,50 @@ import { randomUUID } from 'node:crypto'
 import db from '@adonisjs/lucid/services/db'
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 
+export type PlanBackfillOptions = {
+  /** Limit the backfill to one organisation. */
+  organisationId?: number
+  /**
+   * Query client to run on (a migration's deferred client, for example). The
+   * work runs in a transaction on it, or a savepoint if it is already in one.
+   */
+  client?: QueryClientContract
+  /**
+   * Create a plan for each level that has none. Off by default: a level with
+   * no plan is deliberately not on the website (new levels start that way,
+   * and an admin may have deleted an unsold plan). Only the deploy seeding
+   * turns this on unconditionally.
+   */
+  createPlans?: boolean
+  /** With createPlans: create the plans active (on sale). Off by default. */
+  activate?: boolean
+  /**
+   * With createPlans: also create plans for levels whose default fee is 0.
+   * Off by default, since a fee-0 level has never been priced.
+   */
+  includeFreeLevels?: boolean
+  /** Work out what would happen, then roll everything back. */
+  dryRun?: boolean
+}
+
 export type PlanBackfillSummary = {
   /** Plans created (one per level that didn't already have one). */
   created: number
+  /** Names of the levels a plan was (or, in a dry run, would be) created for. */
+  createdForLevels: string[]
   plansSkipped: number
+  /** Levels with no plan that were left without one because createPlans was off. */
+  levelsWithoutPlan: number
+  /** Names of plan-less levels with a default fee of 0 that createPlans skipped. */
+  freeLevelsSkipped: string[]
   schoolPlanSettingsCreated: number
   schoolPlanSettingsSkipped: number
   enrollmentPlansCreated: number
   enrollmentPlansSkipped: number
   /** Enrolments that couldn't get an enrollment_plans row because term_id is null. */
   enrollmentsSkippedNoTerm: number
+  /** Enrolments on a level that has (and got) no plan, so no enrollment_plans row. */
+  enrollmentsSkippedNoPlan: number
 }
 
 type PlanRow = {
@@ -19,49 +53,97 @@ type PlanRow = {
   lessons_per_cycle: number
 }
 
+type LevelRow = {
+  id: number
+  public_id: string | null
+  name: string
+  description: string | null
+  classes_count: number | null
+  default_fee: number
+  organisation_id: number
+}
+
 function nowTimestamp() {
   return new Date().toISOString().slice(0, 19).replace('T', ' ')
 }
 
 /**
- * Seeds one Plan per existing Level that doesn't have one yet (name,
- * lessons_per_cycle = classes_count, default_fee, description copied from the
- * level), mirrors each level's school_level_settings into
- * school_plan_settings, and gives every enrolment on that level an
- * enrollment_plans row for its term.
+ * Fills the plan tables from the level-era data.
  *
- * Idempotent: a level that already has a plan is left alone, a school/plan
- * pairing that already has a school_plan_settings row is left alone, and an
- * enrolment that already has an enrollment_plans row for its term is left
- * alone. Running it twice creates nothing new the second time.
+ * `seedForDeploy` is the one-off seeding that migration 1795800000020 runs:
+ * one active Plan per Level that doesn't have one yet (name,
+ * lessons_per_cycle = classes_count, default_fee, description copied from the
+ * level, legacy id = the level's public id), whatever its fee.
+ *
+ * `backfill` is what `plans:backfill` runs afterwards. By default it creates
+ * no plans: it only mirrors school_level_settings into school_plan_settings
+ * for levels that already have a plan, and gives every enrolment on such a
+ * level an enrollment_plans row for its term (catching enrolments taken
+ * during the deploy window). `createPlans` opts in to creating plans, and
+ * even then skips fee-0 levels and creates the plans inactive unless told
+ * otherwise.
+ *
+ * Idempotent: a school/plan pairing that already has a school_plan_settings
+ * row is left alone, and an enrolment that already has an enrollment_plans
+ * row for its term is left alone.
  *
  * Works against a raw query client (not Lucid models) so it can run from
  * inside a migration's `this.defer`, which hands the callback a
- * `QueryClientContract`, not the app container. Always wraps its work in a
- * transaction (a new one by default, or a savepoint when `client` is already
- * inside one), so a partial failure never leaves a half-seeded level.
+ * `QueryClientContract`, not the app container. Because migration 020
+ * imports this file, every query here must keep working against the schema
+ * as it stood at migration 020 (plans, school_plan_settings and
+ * enrollment_plans as created by 017-019; no purchase_items.plan_id yet).
+ * Always wraps its work in a transaction (a savepoint when `client` is
+ * already inside one), so a partial failure never leaves a half-seeded level.
  */
 export default class PlanBackfillService {
-  async backfill(
+  /** The deploy seeding: an active plan for every plan-less level. */
+  async seedForDeploy(
     organisationId?: number,
     client?: QueryClientContract
   ): Promise<PlanBackfillSummary> {
-    const queryClient = client ?? db
-    return queryClient.transaction((trx) => this.run(trx, organisationId))
+    return this.backfill({
+      organisationId,
+      client,
+      createPlans: true,
+      activate: true,
+      includeFreeLevels: true,
+    })
+  }
+
+  async backfill(options: PlanBackfillOptions = {}): Promise<PlanBackfillSummary> {
+    const queryClient = options.client ?? db
+    const trx = await queryClient.transaction()
+    try {
+      const summary = await this.run(trx, options)
+      if (options.dryRun) {
+        await trx.rollback()
+      } else {
+        await trx.commit()
+      }
+      return summary
+    } catch (error) {
+      await trx.rollback()
+      throw error
+    }
   }
 
   private async run(
     trx: QueryClientContract,
-    organisationId?: number
+    options: PlanBackfillOptions
   ): Promise<PlanBackfillSummary> {
     const summary: PlanBackfillSummary = {
       created: 0,
+      createdForLevels: [],
       plansSkipped: 0,
+      levelsWithoutPlan: 0,
+      freeLevelsSkipped: [],
       schoolPlanSettingsCreated: 0,
       schoolPlanSettingsSkipped: 0,
       enrollmentPlansCreated: 0,
       enrollmentPlansSkipped: 0,
       enrollmentsSkippedNoTerm: 0,
+      enrollmentsSkippedNoPlan: 0,
     }
 
     const levelsQuery = trx
@@ -77,13 +159,21 @@ export default class PlanBackfillService {
         'programs.organisation_id as organisation_id'
       )
       .orderBy('levels.id')
-    if (organisationId) {
-      levelsQuery.where('programs.organisation_id', organisationId)
+    if (options.organisationId) {
+      levelsQuery.where('programs.organisation_id', options.organisationId)
     }
-    const levels = await levelsQuery
+    const levels: LevelRow[] = await levelsQuery
 
     for (const level of levels) {
-      const plan = await this.planForLevel(trx, level, summary)
+      const plan = await this.planForLevel(trx, level, options, summary)
+      if (!plan) {
+        const [row] = await trx
+          .from('enrollments')
+          .where('level_id', level.id)
+          .count('* as total')
+        summary.enrollmentsSkippedNoPlan += Number(row.total)
+        continue
+      }
       await this.backfillSchoolPlanSettings(trx, level.id, plan, summary)
       await this.backfillEnrollmentPlans(trx, level.id, plan, summary)
     }
@@ -91,24 +181,39 @@ export default class PlanBackfillService {
     return summary
   }
 
-  /** Returns the level's existing plan, or creates one and returns that. */
+  /**
+   * Returns the level's existing plan (the one carrying the level's legacy id
+   * first, then by position), creates one when the options allow, or returns
+   * null.
+   */
   private async planForLevel(
     trx: QueryClientContract,
-    level: {
-      id: number
-      public_id: string | null
-      name: string
-      description: string | null
-      classes_count: number | null
-      default_fee: number
-      organisation_id: number
-    },
+    level: LevelRow,
+    options: PlanBackfillOptions,
     summary: PlanBackfillSummary
-  ): Promise<PlanRow> {
-    const existing = await trx.from('plans').where('level_id', level.id).first()
+  ): Promise<PlanRow | null> {
+    const existing = await trx
+      .from('plans')
+      .where('level_id', level.id)
+      .orderByRaw('case when legacy_level_public_id = ? then 0 else 1 end', [
+        level.public_id ?? '',
+      ])
+      .orderBy('position')
+      .orderBy('id')
+      .first()
     if (existing) {
       summary.plansSkipped += 1
       return existing as PlanRow
+    }
+
+    if (!options.createPlans) {
+      summary.levelsWithoutPlan += 1
+      return null
+    }
+
+    if (!options.includeFreeLevels && Number(level.default_fee) === 0) {
+      summary.freeLevelsSkipped.push(level.name)
+      return null
     }
 
     const now = nowTimestamp()
@@ -123,12 +228,13 @@ export default class PlanBackfillService {
       lessons_per_cycle: level.classes_count ?? 0,
       default_fee: level.default_fee,
       position: 1,
-      is_active: true,
+      is_active: options.activate ?? false,
       legacy_level_public_id: level.public_id,
       created_at: now,
       updated_at: now,
     })
     summary.created += 1
+    summary.createdForLevels.push(level.name)
 
     return (await trx.from('plans').where('id', id).first()) as PlanRow
   }

@@ -54,7 +54,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
     const level = await seedLevel(program)
     await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, fee: 6_500 })
-    await new PlanBackfillService().backfill(organisation.id)
+    await new PlanBackfillService().seedForDeploy(organisation.id)
 
     const result = await catalogService().plansFor(school)
 
@@ -229,7 +229,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.isUndefined(programCard)
   })
 
-  test('the plan backfill puts a plan-less level back on sale under its old public id', async ({
+  test('the deploy seeding puts a plan-less level back on sale under its old public id', async ({
     assert,
   }) => {
     const { organisation, school } = await seedOrgAndSchool()
@@ -245,7 +245,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     const service = catalogService()
     const before = await service.plansFor(school)
 
-    await new PlanBackfillService().backfill(organisation.id)
+    await new PlanBackfillService().seedForDeploy(organisation.id)
 
     const after = await service.plansFor(school)
 
@@ -255,5 +255,28 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.equal(afterLevels[0][0].publicId, level.publicId)
     assert.equal(afterLevels[0][0].name, 'Review Focus 2')
     assert.equal(afterLevels[0][0].fee.raw, 6_500)
+  })
+
+  test('rerunning the plan backfill leaves a plan-less level off sale', async ({ assert }) => {
+    const { organisation, school } = await seedOrgAndSchool()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const level = await seedLevel(program, { name: 'Review Focus 2' })
+    await SchoolLevelSetting.create({
+      schoolId: school.id,
+      levelId: level.id,
+      fee: 6_500,
+      available: true,
+    })
+
+    // The default rerun creates no plans; even --create-plans creates them inactive.
+    await new PlanBackfillService().backfill({ organisationId: organisation.id })
+    await new PlanBackfillService().backfill({
+      organisationId: organisation.id,
+      createPlans: true,
+    })
+
+    const after = await catalogService().plansFor(school)
+
+    assert.lengthOf(after.programs, 0)
   })
 })

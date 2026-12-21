@@ -65,7 +65,7 @@ export async function joinSchool(
  * school settings mirrored). Only levels with an active plan are sellable.
  */
 export async function putLevelsOnSale(organisationId?: number) {
-  await new PlanBackfillService().backfill(organisationId)
+  await new PlanBackfillService().seedForDeploy(organisationId)
 }
 
 /**

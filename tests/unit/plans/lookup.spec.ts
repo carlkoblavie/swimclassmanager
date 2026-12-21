@@ -145,7 +145,7 @@ test.group('PlanCatalogLookup.resolve', (group) => {
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
     const levelA = await seedLevel(program, { code: 'P01L01' })
     const levelB = await seedLevel(program, { code: 'P01L02', name: 'Level B' })
-    await new PlanBackfillService().backfill()
+    await new PlanBackfillService().seedForDeploy()
 
     const resolved = await new PlanCatalogLookup().resolve(school, [
       levelA.publicId!,
