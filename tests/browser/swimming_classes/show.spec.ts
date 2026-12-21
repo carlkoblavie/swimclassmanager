@@ -159,5 +159,9 @@ test.group('Swimming classes show', (group) => {
     await page.assertVisible('text=View Only Class')
     await page.assertNotExists(page.getByRole('link', { name: 'Edit class' }))
     await page.assertNotExists(page.getByRole('button', { name: 'Cancel class' }))
+    // Term comes off class contents everywhere they're shown, including the
+    // standalone class page.
+    await page.assertNotExists(page.getByText('Term', { exact: true }))
+    await page.assertNotExists(page.getByText('Term dates', { exact: true }))
   })
 })

@@ -125,6 +125,9 @@ test.group('Programs tree class selection', (group) => {
     await page.assertNotExists(details.getByRole('button', { name: 'View details' }))
     // No class codes in the tree, and the program and Level links stay in the tree.
     await page.assertNotExists(details.getByText('ST91CL01'))
+    // Term comes off class contents everywhere they're shown, including this pane.
+    await page.assertNotExists(details.getByText('Term', { exact: true }))
+    await page.assertNotExists(details.getByText('Term dates', { exact: true }))
     assert.equal(
       await details.getByRole('link', { name: 'Level One' }).last().getAttribute('href'),
       route('programs.index', {}, { qs: { termId: term.id, levelId: level.id } })

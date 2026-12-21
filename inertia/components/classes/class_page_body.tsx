@@ -362,6 +362,7 @@ export default function ClassPageBody({
                     : 'Not scheduled',
                 },
                 { label: 'Duration', value: `${displayedDurationMinutes} min` },
+                { label: 'Skills', value: swimmingClass.skills.length },
                 {
                   label: 'Lead instructor',
                   value: instructorBadges(leadInstructor ? [leadInstructor] : []),
@@ -371,18 +372,6 @@ export default function ClassPageBody({
                   value: instructorBadges(supportingInstructors),
                 },
                 { label: 'Location', value: swimmingClass.location ?? 'Not set' },
-                {
-                  label: 'Term',
-                  value: swimmingClass.term
-                    ? `${swimmingClass.term.swimYearName} · ${swimmingClass.term.name}`
-                    : 'Not set',
-                },
-                {
-                  label: 'Term dates',
-                  value: swimmingClass.term
-                    ? `${swimmingClass.term.startsOn.formatted} – ${swimmingClass.term.endsOn.formatted}`
-                    : '—',
-                },
                 { label: 'Stage', value: swimmingClass.stage?.name ?? 'Not set' },
                 {
                   label: 'Capacity',
@@ -391,7 +380,6 @@ export default function ClassPageBody({
                       ? `${swimmingClass.level.capacity} learners`
                       : '—',
                 },
-                { label: 'Skills', value: swimmingClass.skills.length },
                 {
                   label: 'Lessons at level this term',
                   value:
