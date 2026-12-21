@@ -419,10 +419,8 @@ export default class CustomerPurchaseService {
   /**
    * One learner's share of a purchase: the learner, their pending enrolment
    * on the bought level, a pending payment per billable term, the purchase
-   * item, and — when what was bought is a plan — one `enrollment_plans` row
-   * per billable term. A plan-less level (no plan yet) is bought exactly as
-   * before plans existed: level fee, no enrollment plan. Capacity is always
-   * checked on the level.
+   * item, and one `enrollment_plans` row per billable term for the bought
+   * plan. Capacity is always checked on the plan's level.
    */
   private async purchaseLearner(input: {
     school: School
@@ -481,30 +479,28 @@ export default class CustomerPurchaseService {
       levelId: level.id,
       levelPublicId: level.publicId!,
       levelName: level.name,
-      planId: plan?.id ?? null,
-      planName: plan?.name ?? null,
+      planId: plan.id,
+      planName: plan.name,
       amount: itemAmount,
       currency: 'GHS',
     })
 
-    if (plan) {
-      await enrollment.related('plans').createMany(
-        billableTerms.map((term) => ({
-          termId: term.id,
-          planId: plan.id,
-          price,
-          currency: 'GHS',
-          lessonsAllowed: plan.lessonsPerCycle,
-          purchaseItemId: item.id,
-        }))
-      )
-    }
+    await enrollment.related('plans').createMany(
+      billableTerms.map((term) => ({
+        termId: term.id,
+        planId: plan.id,
+        price,
+        currency: 'GHS',
+        lessonsAllowed: plan.lessonsPerCycle,
+        purchaseItemId: item.id,
+      }))
+    )
 
     return { level, itemAmount }
   }
 
   // The id the customer bought by: a plan's public id, or a level's public id
-  // (which resolves to that level's backfilled plan, or to a plan-less level).
+  // (which resolves to that level's backfilled plan via its legacy id).
   private productPublicId(learner: LearnerInput): string {
     return 'planPublicId' in learner ? learner.planPublicId : learner.levelPublicId
   }

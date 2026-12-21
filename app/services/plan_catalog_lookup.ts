@@ -5,9 +5,9 @@ import type SchoolLevelSetting from '#models/school_level_setting'
 import type SchoolPlanSetting from '#models/school_plan_setting'
 
 /**
- * One sellable thing a customer can buy for a school: either a Plan (priced,
- * lessons-per-cycle) or — for a level that has no active plan yet — the
- * level itself, priced and timed the way the catalog always has been.
+ * One sellable thing a customer can buy for a school: a Plan (priced,
+ * lessons-per-cycle) on the Level it gives access to. Fees live on Plans
+ * only (the Plans menu) — a Level with no active plan sells nothing.
  *
  * `level` is always the owning Level, so a consumer that only cares about
  * enrolment + capacity (Task 1.4) can ignore `plan` entirely. `fee` is
@@ -16,15 +16,12 @@ import type SchoolPlanSetting from '#models/school_plan_setting'
  */
 export type CatalogEntry = {
   /** The id this entry is shown/looked-up under: a plan's legacy level id
-   * when it has one, else the plan's own public id, else (no plan) the
-   * level's public id. */
+   * when it has one, else the plan's own public id. */
   publicId: string
   level: Level
-  plan: Plan | null
+  plan: Plan
   fee: number
-  /** Null only for a plan-less level whose own `classesCount` is unset —
-   * mirrors the level's nullable column so today's display is unchanged. */
-  lessonsPerCycle: number | null
+  lessonsPerCycle: number
 }
 
 /**
@@ -38,8 +35,7 @@ export default class PlanCatalogLookup {
    * `programId` — just the entries for that one program's levels (the
    * public single-program endpoint does not need to load every other
    * program's levels/plans to answer one program's request). One entry per
-   * available plan for a level that has active plans, or one level-based
-   * entry for a level with none (today's behaviour, preserved). Levels
+   * available active plan; a level with no active plan sells nothing. Levels
    * hidden for the school (school_level_settings.available === false) are
    * skipped entirely, plans included.
    */
@@ -52,9 +48,8 @@ export default class PlanCatalogLookup {
   }
 
   /**
-   * Resolve each given public id — a plan's own public id, a plan's
-   * legacy_level_public_id, or (for a plan-less level) the level's own
-   * public id — against the school's sellable entries. An id with no
+   * Resolve each given public id — a plan's own public id or a plan's
+   * legacy_level_public_id — against the school's sellable entries. An id with no
    * sellable match (unknown, or hidden/unavailable) is omitted from the
    * result map.
    */
@@ -62,13 +57,9 @@ export default class PlanCatalogLookup {
     const entries = await this.sellableEntries(school)
     const byLookupId = new Map<string, CatalogEntry>()
     for (const entry of entries) {
-      if (entry.plan) {
-        byLookupId.set(entry.plan.publicId, entry)
-        if (entry.plan.legacyLevelPublicId) {
-          byLookupId.set(entry.plan.legacyLevelPublicId, entry)
-        }
-      } else if (entry.level.publicId) {
-        byLookupId.set(entry.level.publicId, entry)
+      byLookupId.set(entry.plan.publicId, entry)
+      if (entry.plan.legacyLevelPublicId) {
+        byLookupId.set(entry.plan.legacyLevelPublicId, entry)
       }
     }
 
@@ -112,10 +103,8 @@ export default class PlanCatalogLookup {
     return query
   }
 
-  // A level hidden for the school sells nothing — neither itself nor any of
-  // its plans. Otherwise: one entry per available plan, or (no active
-  // plans at all) a single entry built from the level, exactly as before
-  // plans existed.
+  // A level hidden for the school sells none of its plans. Otherwise: one
+  // entry per available plan — none at all when the level has no active plan.
   private entriesForLevel(level: Level): CatalogEntry[] {
     const preloaded = level.$preloaded as {
       schoolLevelSettings?: SchoolLevelSetting[]
@@ -127,18 +116,6 @@ export default class PlanCatalogLookup {
     }
 
     const plans = preloaded.plans ?? []
-    if (plans.length === 0) {
-      return [
-        {
-          publicId: level.publicId ?? '',
-          level,
-          plan: null,
-          fee: levelSetting?.fee ?? level.defaultFee,
-          lessonsPerCycle: level.classesCount,
-        },
-      ]
-    }
-
     const entries: CatalogEntry[] = []
     for (const plan of plans) {
       const entry = this.entryForPlan(plan, level)

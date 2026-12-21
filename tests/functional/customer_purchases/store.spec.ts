@@ -12,7 +12,7 @@ import TermPayment from '#models/term_payment'
 import SwimYear from '#models/swim_year'
 import PaystackClient from '#services/paystack_client'
 import { SchoolFactory } from '#database/factories/school_factory'
-import { seedCurriculum, seedRoles } from '#tests/helpers'
+import { putLevelsOnSale, seedCurriculum, seedRoles } from '#tests/helpers'
 
 class FakePaystackClient extends PaystackClient {
   initialized: any[] = []
@@ -73,6 +73,7 @@ async function seedPurchasableContext() {
     level: 'Swim without Stress',
     organisationId: school.organisationId,
   })
+  await putLevelsOnSale(school.organisationId)
   const swimYear = await SwimYear.create({
     schoolId: school.id,
     name: '2026',
@@ -134,6 +135,7 @@ test.group('Customer purchases API', (group) => {
     cleanup(() => app.container.restore(PaystackClient))
     await seedPurchasableContext()
     const { level: foreignLevel } = await seedCurriculum({ program: 'Other Program' })
+    await putLevelsOnSale()
 
     const response = await client
       .post('/api/register/seaside-swim/seaside-main/purchases')

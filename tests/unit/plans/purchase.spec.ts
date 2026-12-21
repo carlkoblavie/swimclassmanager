@@ -251,29 +251,22 @@ test.group('Purchases resolve to plans', (group) => {
     assert.lengthOf(await Enrollment.all(), 0)
   })
 
-  test('a plan-less level is bought exactly as before, with no enrollment plan', async ({
-    assert,
-  }) => {
+  test('a level with no active plan is refused: it is not on sale', async ({ assert }) => {
     const { organisation, school } = await seedSchoolWithYear()
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
     const level = await seedLevel(program)
     await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, fee: 6_500 })
 
-    await purchaseService().captureRegistration(
-      school,
-      checkout({ levelPublicId: level.publicId! })
+    await assert.rejects(
+      () =>
+        purchaseService().captureRegistration(
+          school,
+          checkout({ levelPublicId: level.publicId! })
+        ),
+      CustomerPurchaseException
     )
-
-    const enrollment = await Enrollment.firstOrFail()
-    assert.equal(enrollment.levelId, level.id)
-    assert.equal(enrollment.price, 6_500)
-
-    const item = await PurchaseItem.firstOrFail()
-    assert.equal(item.amount, 6_500)
-    assert.isNull(item.planId)
-    assert.isNull(item.planName)
-    assert.equal(item.levelPublicId, level.publicId)
-
+    assert.lengthOf(await Enrollment.all(), 0)
+    assert.lengthOf(await PurchaseItem.all(), 0)
     assert.lengthOf(await EnrollmentPlan.all(), 0)
   })
 })

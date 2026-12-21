@@ -38,11 +38,23 @@ async function seedLevel(program: Program, overrides: Record<string, unknown> = 
 test.group('Catalog lists plans, same shape', (group) => {
   group.each.setup(() => testUtils.db().truncate())
 
-  test('a plan-less level is listed exactly as today, from the level', async ({ assert }) => {
+  test('a level with no plan is not listed: fees live on plans only', async ({ assert }) => {
     const { organisation, school } = await seedOrgAndSchool()
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
     const level = await seedLevel(program)
     await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, fee: 6_500 })
+
+    const result = await catalogService().plansFor(school)
+
+    assert.isUndefined(result.programs.find((p) => p.publicId === program.publicId))
+  })
+
+  test("a level's backfilled plan is listed exactly as the level was", async ({ assert }) => {
+    const { organisation, school } = await seedOrgAndSchool()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const level = await seedLevel(program)
+    await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, fee: 6_500 })
+    await new PlanBackfillService().backfill(organisation.id)
 
     const result = await catalogService().plansFor(school)
 
@@ -57,7 +69,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.equal(card.audience, 'child')
     assert.equal(card.fee.raw, 6_500)
     assert.equal(card.lessonsToComplete, 10)
-    assert.lengthOf(programCard!.plans, 0)
+    assert.lengthOf(programCard!.plans, 1)
   })
 
   test('a level with an active plan is listed as one entry per plan, plus plans[]', async ({
@@ -144,11 +156,8 @@ test.group('Catalog lists plans, same shape', (group) => {
 
     const result = await catalogService().plansFor(school)
 
-    // The level has no *active* plan, so it falls back to the plan-less shape.
-    const programCard = result.programs.find((p) => p.publicId === program.publicId)!
-    assert.lengthOf(programCard.levels, 1)
-    assert.equal(programCard.levels[0].publicId, level.publicId)
-    assert.lengthOf(programCard.plans, 0)
+    // The level has no *active* plan, so nothing of it is on sale.
+    assert.isUndefined(result.programs.find((p) => p.publicId === program.publicId))
   })
 
   test('an unavailable plan is omitted while an available sibling plan is kept', async ({
@@ -220,7 +229,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.isUndefined(programCard)
   })
 
-  test('plansFor output is identical for levels[] before and after the plan backfill', async ({
+  test('the plan backfill puts a plan-less level back on sale under its old public id', async ({
     assert,
   }) => {
     const { organisation, school } = await seedOrgAndSchool()
@@ -240,8 +249,11 @@ test.group('Catalog lists plans, same shape', (group) => {
 
     const after = await service.plansFor(school)
 
-    const beforeLevels = before.programs.map((p) => p.levels)
+    assert.lengthOf(before.programs, 0)
     const afterLevels = after.programs.map((p) => p.levels)
-    assert.deepEqual(afterLevels, beforeLevels)
+    assert.lengthOf(afterLevels, 1)
+    assert.equal(afterLevels[0][0].publicId, level.publicId)
+    assert.equal(afterLevels[0][0].name, 'Review Focus 2')
+    assert.equal(afterLevels[0][0].fee.raw, 6_500)
   })
 })

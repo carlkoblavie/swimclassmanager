@@ -20,6 +20,7 @@ import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import LevelCurriculumService from '#services/level_curriculum_service'
+import PlanBackfillService from '#services/plan_backfill_service'
 
 /**
  * Idempotently ensure the default role catalog exists with each role's
@@ -56,6 +57,15 @@ export async function joinSchool(
   await user.save()
 
   return membership
+}
+
+/**
+ * Put every plan-less level on sale the way the deploy backfill did: one plan
+ * per level (legacy id = the level's public id, the level's fee, and its
+ * school settings mirrored). Only levels with an active plan are sellable.
+ */
+export async function putLevelsOnSale(organisationId?: number) {
+  await new PlanBackfillService().backfill(organisationId)
 }
 
 /**

@@ -8,6 +8,7 @@ import SchoolLevelSetting from '#models/school_level_setting'
 import Plan from '#models/plan'
 import SchoolPlanSetting from '#models/school_plan_setting'
 import PlanCatalogLookup from '#services/plan_catalog_lookup'
+import PlanBackfillService from '#services/plan_backfill_service'
 
 async function seedOrgAndSchool() {
   const organisation = await OrganisationFactory.create()
@@ -95,7 +96,7 @@ test.group('PlanCatalogLookup.resolve', (group) => {
     assert.equal(resolvedBoth.get(plan.publicId)!.plan!.id, plan.id)
   })
 
-  test("resolves a plan-less level's own public id, fee from the school setting", async ({
+  test('a level with no active plan is not sellable: its public id does not resolve', async ({
     assert,
   }) => {
     const { organisation, school } = await seedOrgAndSchool()
@@ -105,24 +106,32 @@ test.group('PlanCatalogLookup.resolve', (group) => {
 
     const resolved = await new PlanCatalogLookup().resolve(school, [level.publicId!])
 
-    const entry = resolved.get(level.publicId!)
-    assert.exists(entry)
-    assert.isNull(entry!.plan)
-    assert.equal(entry!.level.id, level.id)
-    assert.equal(entry!.fee, 6_750)
-    assert.equal(entry!.lessonsPerCycle, level.classesCount)
+    assert.equal(resolved.size, 0)
   })
 
-  test('a plan-less level with no school setting falls back to the level default fee', async ({
-    assert,
-  }) => {
+  test('a level whose only plan is inactive is not sellable', async ({ assert }) => {
     const { organisation, school } = await seedOrgAndSchool()
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
     const level = await seedLevel(program, { defaultFee: 5_250 })
+    const plan = await Plan.create({
+      organisationId: organisation.id,
+      levelId: level.id,
+      name: 'Retired plan',
+      description: null,
+      lessonsPerCycle: 8,
+      defaultFee: 7_000,
+      position: 1,
+      isActive: false,
+      legacyLevelPublicId: level.publicId,
+    })
 
-    const resolved = await new PlanCatalogLookup().resolve(school, [level.publicId!])
+    const resolved = await new PlanCatalogLookup().resolve(school, [
+      level.publicId!,
+      plan.publicId,
+    ])
 
-    assert.equal(resolved.get(level.publicId!)!.fee, 5_250)
+    assert.equal(resolved.size, 0)
+    assert.deepEqual(await new PlanCatalogLookup().sellableEntries(school), [])
   })
 
   test('an unmatched id is omitted from the result, not thrown', async ({ assert }) => {
@@ -139,6 +148,7 @@ test.group('PlanCatalogLookup.resolve', (group) => {
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
     const levelA = await seedLevel(program, { code: 'P01L01' })
     const levelB = await seedLevel(program, { code: 'P01L02', name: 'Level B' })
+    await new PlanBackfillService().backfill()
 
     const resolved = await new PlanCatalogLookup().resolve(school, [
       levelA.publicId!,

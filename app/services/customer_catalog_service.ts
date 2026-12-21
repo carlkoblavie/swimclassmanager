@@ -104,9 +104,7 @@ export default class CustomerCatalogService {
 
   private programCard(program: Program, entries: CatalogEntry[]) {
     const levels = entries.map((entry) => this.levelCard(entry))
-    const plans = entries
-      .filter((entry) => entry.plan !== null)
-      .map((entry) => this.planCard(entry))
+    const plans = entries.map((entry) => this.planCard(entry))
 
     return {
       publicId: program.publicId,
@@ -117,10 +115,9 @@ export default class CustomerCatalogService {
     }
   }
 
-  // One catalogue card per sellable entry: a plan's own name/description
-  // when the entry is a plan, else the level's (a plan-less level keeps
-  // exactly today's card). Code/ageGroup/audience/capacity/stageCount
-  // always come from the owning level.
+  // One catalogue card per sellable plan: the plan's own name/description
+  // (falling back to the level's description when the plan has none).
+  // Code/ageGroup/audience/capacity/stageCount come from the owning level.
   private levelCard(entry: CatalogEntry) {
     const { level, plan } = entry
     const preloaded = level.$preloaded as { stages?: LevelStage[] }
@@ -128,8 +125,8 @@ export default class CustomerCatalogService {
     return {
       publicId: entry.publicId,
       code: level.code,
-      name: plan?.name ?? level.name,
-      description: plan?.description ?? level.description,
+      name: plan.name,
+      description: plan.description ?? level.description,
       ageGroup: level.ageGroup,
       audience: level.audience,
       fee: money(entry.fee),
@@ -140,7 +137,7 @@ export default class CustomerCatalogService {
   }
 
   private planCard(entry: CatalogEntry) {
-    const plan = entry.plan!
+    const plan = entry.plan
     return {
       publicId: plan.publicId,
       levelPublicId: entry.level.publicId,
