@@ -399,7 +399,7 @@ export default class CustomerPurchaseService {
         .whereIn('enrollmentId', enrollmentIds)
         .update({
           status: PaymentStatus.SUCCESS,
-          amountPaid: db.ref('amount'),
+          amountPaid: db.raw('??', ['amount']),
           provider: 'paystack',
           paymentTransactionId: transaction.id,
           paidAt: paidAtSql,

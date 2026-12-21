@@ -277,7 +277,10 @@ test.group('Customer purchases API', (group) => {
     const payments = await TermPayment.query().where('enrollmentId', enrollment.id)
     ctx.assert.isTrue(
       payments.every(
-        (payment) => payment.status === 'success' && payment.paymentTransactionId === transaction.id
+        (payment) =>
+          payment.status === 'success' &&
+          payment.paymentTransactionId === transaction.id &&
+          payment.amountPaid === payment.amount
       )
     )
   })
