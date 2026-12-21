@@ -23,6 +23,7 @@ export default function CreatePlan({ levelOptions, levelId }: PageProps) {
           position: null,
           schoolPrice: null,
           availableAtSchool: true,
+          isActive: true,
         }}
       />
     </Container>

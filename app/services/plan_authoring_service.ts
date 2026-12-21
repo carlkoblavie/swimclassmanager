@@ -1,5 +1,6 @@
 import db from '@adonisjs/lucid/services/db'
 import type { Infer } from '@vinejs/vine/types'
+import PlanAuthoringException from '#exceptions/plan_authoring_exception'
 import Plan from '#models/plan'
 import SchoolPlanSetting from '#models/school_plan_setting'
 import type { planValidator } from '#validators/plan'
@@ -18,12 +19,26 @@ export default class PlanAuthoringService {
   async create(data: PlanData, organisationId: number, schoolId: number): Promise<Plan> {
     const plan = new Plan()
     plan.organisationId = organisationId
-    plan.isActive = true
     return this.save(plan, data, schoolId)
   }
 
+  /** A sold plan keeps its level: enrolments already bought into that cohort. */
   async update(plan: Plan, data: PlanData, schoolId: number): Promise<Plan> {
+    if (data.levelId !== plan.levelId && (await this.isSold(plan))) {
+      throw new PlanAuthoringException(
+        `${plan.name} has been bought, so its cohort level can't change.`
+      )
+    }
     return this.save(plan, data, schoolId)
+  }
+
+  /** Whether anyone has bought this plan (an enrolment or purchase references it). */
+  async isSold(plan: Plan): Promise<boolean> {
+    const [enrollmentPlan, purchaseItem] = await Promise.all([
+      db.from('enrollment_plans').where('plan_id', plan.id).first(),
+      db.from('purchase_items').where('plan_id', plan.id).first(),
+    ])
+    return Boolean(enrollmentPlan || purchaseItem)
   }
 
   /**
@@ -31,11 +46,7 @@ export default class PlanAuthoringService {
    * against it is deactivated instead (taken off sale, history kept).
    */
   async destroy(plan: Plan): Promise<'deleted' | 'deactivated'> {
-    const [enrollmentPlan, purchaseItem] = await Promise.all([
-      db.from('enrollment_plans').where('plan_id', plan.id).first(),
-      db.from('purchase_items').where('plan_id', plan.id).first(),
-    ])
-    if (enrollmentPlan || purchaseItem) {
+    if (await this.isSold(plan)) {
       plan.isActive = false
       await plan.save()
       return 'deactivated'
@@ -55,6 +66,7 @@ export default class PlanAuthoringService {
         lessonsPerCycle: data.lessonsPerCycle,
         defaultFee: toMinorUnits(data.price),
         position: data.position ?? plan.position ?? 1,
+        isActive: data.isActive ?? false,
       })
       await plan.save()
 

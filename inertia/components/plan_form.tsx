@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Switch,
   Group,
   NativeSelect,
   Stack,
@@ -25,6 +26,7 @@ export type PlanFormValues = {
   position: number | null
   schoolPrice: number | null
   availableAtSchool: boolean
+  isActive: boolean
 }
 
 function asText(value: number | string | null): string {
@@ -35,13 +37,17 @@ function asText(value: number | string | null): string {
 function PlanFields({
   initial,
   levelOptions,
+  levelLocked,
   errors,
 }: {
   initial: PlanFormValues
   levelOptions: PlanLevelOption[]
+  levelLocked: boolean
   errors: Record<string, string>
 }) {
   const [available, setAvailable] = useState(initial.availableAtSchool)
+  const [onSale, setOnSale] = useState(initial.isActive)
+  const lockedLevel = levelOptions.find((option) => option.value === asText(initial.levelId))
 
   return (
     <Stack gap="lg">
@@ -58,14 +64,27 @@ function PlanFields({
             error={errors.name}
             maxLength={80}
           />
-          <NativeSelect
-            label="Cohort level"
-            description="Buying this plan enrols the learner into this Level's cohort."
-            name="levelId"
-            defaultValue={asText(initial.levelId)}
-            error={errors.levelId}
-            data={[{ value: '', label: 'Choose a level' }, ...levelOptions]}
-          />
+          {levelLocked ? (
+            <div>
+              <input type="hidden" name="levelId" value={asText(initial.levelId)} />
+              <Text size="sm" fw={500}>
+                Cohort level
+              </Text>
+              <Text size="sm">{lockedLevel?.label ?? ''}</Text>
+              <Text size="xs" c="dimmed">
+                This plan has been bought, so its cohort level can&apos;t change.
+              </Text>
+            </div>
+          ) : (
+            <NativeSelect
+              label="Cohort level"
+              description="Buying this plan enrols the learner into this Level's cohort."
+              name="levelId"
+              defaultValue={asText(initial.levelId)}
+              error={errors.levelId}
+              data={[{ value: '', label: 'Choose a level' }, ...levelOptions]}
+            />
+          )}
           <Group gap="md" align="flex-start" grow>
             <TextInput
               label="Lessons per cycle"
@@ -95,6 +114,14 @@ function PlanFields({
               error={errors.position}
             />
           </Group>
+          <Switch
+            label="On sale"
+            description="Off takes the plan off the website at every school."
+            name="isActive"
+            value="true"
+            checked={onSale}
+            onChange={(event) => setOnSale(event.currentTarget.checked)}
+          />
           <Textarea
             label="Description"
             name="description"
@@ -147,12 +174,14 @@ export default function PlanForm({
   initial,
   levelOptions,
   planId,
+  levelLocked = false,
 }: {
   title: string
   intro: string
   initial: PlanFormValues
   levelOptions: PlanLevelOption[]
   planId?: number
+  levelLocked?: boolean
 }) {
   const body = (errors: Record<string, string>, processing: boolean) => (
     <Stack gap="lg">
@@ -172,7 +201,12 @@ export default function PlanForm({
           </Button>
         </Group>
       </Group>
-      <PlanFields initial={initial} levelOptions={levelOptions} errors={errors} />
+      <PlanFields
+        initial={initial}
+        levelOptions={levelOptions}
+        levelLocked={levelLocked}
+        errors={errors}
+      />
     </Stack>
   )
 

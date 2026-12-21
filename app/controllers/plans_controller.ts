@@ -65,7 +65,8 @@ export default class PlansController {
     return response.redirect().toRoute('plans.index')
   }
 
-  async edit({ auth, inertia, params }: HttpContext) {
+  @inject()
+  async edit({ auth, inertia, params }: HttpContext, authoring: PlanAuthoringService) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
     const plan = await Plan.query()
@@ -77,6 +78,8 @@ export default class PlansController {
     return inertia.render('plans/edit', {
       plan: PlanTransformer.transform(plan, schoolId).useVariant('forEdit'),
       levelOptions: await planLevelOptions(user.activeOrganisationId!),
+      // Once bought, a plan's cohort level is fixed.
+      levelLocked: await authoring.isSold(plan),
     })
   }
 

@@ -6,9 +6,10 @@ import type { InertiaProps } from '~/types'
 type PageProps = InertiaProps<{
   plan: Data.Plan.Variants['forEdit']
   levelOptions: PlanLevelOption[]
+  levelLocked: boolean
 }>
 
-export default function EditPlan({ plan, levelOptions }: PageProps) {
+export default function EditPlan({ plan, levelOptions, levelLocked }: PageProps) {
   return (
     <Container size="md" py="xl">
       <PlanForm
@@ -16,6 +17,7 @@ export default function EditPlan({ plan, levelOptions }: PageProps) {
         intro="Changes apply to new purchases; existing enrolments keep the price they paid."
         planId={plan.id}
         levelOptions={levelOptions}
+        levelLocked={levelLocked}
         initial={{
           levelId: plan.levelId,
           name: plan.name,
@@ -25,6 +27,7 @@ export default function EditPlan({ plan, levelOptions }: PageProps) {
           position: plan.position,
           schoolPrice: plan.schoolPrice,
           availableAtSchool: plan.availableAtSchool,
+          isActive: plan.isActive,
         }}
       />
     </Container>

@@ -32,6 +32,8 @@ export const planValidator = vine.withMetaData<{ organisationId: number }>().cre
   position: vine.number().withoutDecimals().min(0).nullable().optional(),
   // This school's price; empty means "the plan's price".
   schoolPrice: vine.number().min(0).decimal([0, 2]).nullable().optional(),
-  // A checkbox: absent when unticked.
+  // Checkboxes: absent when unticked.
   availableAtSchool: vine.boolean().optional(),
+  // On sale anywhere (organisation-wide); off takes the plan off the website.
+  isActive: vine.boolean().optional(),
 })

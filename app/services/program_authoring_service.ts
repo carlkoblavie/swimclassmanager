@@ -84,6 +84,44 @@ export async function deleteSkills(
   await LevelStageSkill.query({ client: trx }).whereIn('id', skillIds).delete()
 }
 
+/**
+ * Clear the way to delete these levels: their plans go too (school plan
+ * settings cascade), unless one of them has been sold — then the level must
+ * stay, and the caller's transaction rolls back.
+ */
+async function removeLevelPlans(
+  levels: { id: number; name: string }[],
+  trx: TransactionClientContract
+): Promise<void> {
+  if (levels.length === 0) {
+    return
+  }
+  const plans = await trx
+    .from('plans')
+    .whereIn(
+      'level_id',
+      levels.map((level) => level.id)
+    )
+    .select('id', 'level_id')
+  if (plans.length === 0) {
+    return
+  }
+  const planIds = plans.map((plan: { id: number }) => plan.id)
+  const [enrollmentPlan, purchaseItem] = await Promise.all([
+    trx.from('enrollment_plans').whereIn('plan_id', planIds).select('plan_id').first(),
+    trx.from('purchase_items').whereIn('plan_id', planIds).select('plan_id').first(),
+  ])
+  const soldPlanId = (enrollmentPlan ?? purchaseItem)?.plan_id as number | undefined
+  if (soldPlanId !== undefined) {
+    const soldLevelId = plans.find((plan: { id: number }) => plan.id === soldPlanId)?.level_id
+    const level = levels.find((candidate) => candidate.id === soldLevelId) ?? levels[0]
+    throw new ProgramAuthoringException(
+      `${level.name} has plans that have been sold, so it can't be removed. Remove or hide it from sale in Plans instead.`
+    )
+  }
+  await trx.from('plans').whereIn('id', planIds).delete()
+}
+
 export default class ProgramAuthoringService {
   private levelCurricula = new LevelCurriculumService()
 
@@ -154,6 +192,9 @@ export default class ProgramAuthoringService {
       const levelIds = levels.map((level) => level.id)
 
       if (levelIds.length > 0) {
+        // Unsold plans go with their levels; a sold one refuses the delete.
+        await removeLevelPlans(levels, trx)
+
         // Classes cascade their lessons, lesson activities, and class skills.
         await SwimmingClass.query({ client: trx }).whereIn('levelId', levelIds).delete()
 
@@ -234,6 +275,7 @@ export default class ProgramAuthoringService {
           if (usedLevel) {
             throw new ProgramAuthoringException('A level with classes cannot be removed.')
           }
+          await removeLevelPlans([level], trx)
           level.useTransaction(trx)
           await level.delete()
         }

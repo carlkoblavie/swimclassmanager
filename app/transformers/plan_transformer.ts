@@ -52,6 +52,7 @@ export default class PlanTransformer extends BaseTransformer<Plan> {
       price: this.resource.defaultFee / 100,
       schoolPrice: setting?.fee === null || setting?.fee === undefined ? null : setting.fee / 100,
       availableAtSchool: setting?.available ?? true,
+      isActive: this.resource.isActive,
     }
   }
 }

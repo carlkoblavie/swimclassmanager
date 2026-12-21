@@ -172,7 +172,7 @@ test.group('Plans menu', (group) => {
     assert.isNull(await Plan.find(plan.id))
   })
 
-  test('removing a plan someone bought deactivates it instead', async ({
+  test('removing a plan someone bought deactivates it; it can go back on sale, level fixed', async ({
     visit,
     route,
     browserContext,
@@ -215,6 +215,23 @@ test.group('Plans menu', (group) => {
     await plan.refresh()
     assert.isFalse(plan.isActive)
     assert.lengthOf(await cataloguePlans(school), 0)
+
+    // Back on sale from the edit form; a bought plan's level is read-only.
+    const edit = await visit(route('plans.edit', { id: plan.id }))
+    await edit.assertNotExists(edit.getByLabel('Cohort level'))
+    await edit.assertVisible(
+      edit.getByText("This plan has been bought, so its cohort level can't change.")
+    )
+    await edit.getByRole('switch', { name: 'On sale' }).check({ force: true })
+    await edit.getByRole('button', { name: 'Save plan' }).click()
+
+    await edit.assertPath(route('plans.index'))
+    await plan.refresh()
+    assert.isTrue(plan.isActive)
+    assert.equal(plan.levelId, level.id)
+    const plans = await cataloguePlans(school)
+    assert.lengthOf(plans, 1)
+    assert.equal(plans[0].publicId, plan.publicId)
   })
 
   test('Programs edit no longer shows a fee field', async ({ visit, route, browserContext }) => {
