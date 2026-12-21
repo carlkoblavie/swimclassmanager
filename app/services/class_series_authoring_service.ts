@@ -30,6 +30,8 @@ function serializeEquipment(values: string[] | undefined): string | null {
 type LessonPlanSelection = {
   date?: DateTime
   startTime?: string
+  location?: string | null
+  coachMembershipId?: number | null
   objectives?: string[]
   skillIds?: number[]
 }
@@ -124,6 +126,9 @@ export default class ClassSeriesAuthoringService {
       swimmingClass.useTransaction(trx)
       const lesson = await swimmingClass.related('lessons').create({
         date,
+        termId: swimmingClass.termId,
+        startTime: swimmingClass.startTime,
+        location: swimmingClass.location,
         objectives: data.objectives.join('\n'),
         equipment: serializeEquipment(data.equipment),
         notes: data.notes ?? null,
@@ -196,6 +201,9 @@ export default class ClassSeriesAuthoringService {
       for (const date of dates) {
         const lesson = await swimmingClass.related('lessons').create({
           date,
+          termId: swimmingClass.termId,
+          startTime: data.startTime,
+          location: swimmingClass.location,
           objectives: null,
           notes: null,
           observation: null,
@@ -313,10 +321,21 @@ export default class ClassSeriesAuthoringService {
     })
   }
 
-  /** Update one lesson's plan: date/time, objectives, and skills. */
+  /** Update one lesson's plan: date/time, place, coach, objectives, and skills. */
   async updateLessonPlan(lesson: ClassLesson, data: LessonPlanSelection): Promise<void> {
     await db.transaction(async (trx) => {
       const swimmingClass = await SwimmingClass.findOrFail(lesson.swimmingClassId, { client: trx })
+
+      if (data.coachMembershipId) {
+        const coach = await trx
+          .from('memberships')
+          .where('id', data.coachMembershipId)
+          .where('school_id', swimmingClass.schoolId)
+          .first()
+        if (!coach) {
+          throw new ClassAuthoringException('Choose a coach from this school.')
+        }
+      }
 
       if (data.date) {
         if (swimmingClass.termId) {
@@ -346,6 +365,12 @@ export default class ClassSeriesAuthoringService {
       }
       if (data.startTime !== undefined) {
         lesson.startTime = data.startTime
+      }
+      if (data.location !== undefined) {
+        lesson.location = data.location
+      }
+      if (data.coachMembershipId !== undefined) {
+        lesson.coachMembershipId = data.coachMembershipId
       }
       await lesson.save()
     })

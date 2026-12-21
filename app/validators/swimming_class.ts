@@ -112,6 +112,8 @@ export const updateLessonPlanValidator = vine.create({
     .trim()
     .regex(/^\d{2}:\d{2}$/)
     .optional(),
+  location: vine.string().trim().maxLength(255).nullable().optional(),
+  coachMembershipId: vine.number().withoutDecimals().positive().nullable().optional(),
   objectives: vine.array(vine.string().trim().minLength(1).maxLength(500)).minLength(1),
   skillIds: vine.array(vine.number().withoutDecimals().positive()).distinct().minLength(1),
 })

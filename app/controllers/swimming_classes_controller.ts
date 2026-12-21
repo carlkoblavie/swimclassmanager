@@ -46,7 +46,9 @@ export default class SwimmingClassesController {
       .preload('term', (termQuery) => termQuery.preload('swimYear'))
       .preload('levelStage')
       .withScopes((scopes) => scopes.withCurriculumContent())
-      .preload('lessons', (lessonsQuery) => lessonsQuery.orderBy('date'))
+      .preload('lessons', (lessonsQuery) =>
+        lessonsQuery.preload('coach', (coachQuery) => coachQuery.preload('user')).orderBy('date')
+      )
       .withCount('enrollments', (enrollmentsQuery) => {
         enrollmentsQuery.where('status', EnrollmentStatus.ACTIVE).as('enrolledCount')
       })

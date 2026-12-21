@@ -139,6 +139,22 @@ function transformInstructor(
   }
 }
 
+/** A lesson's own coach from its preloaded `coach.user`, when they don't staff its stage. */
+function coachOf(lesson: ClassLesson): TransformedInstructor | null {
+  const coach = (lesson.$preloaded as { coach?: Membership }).coach
+  if (!coach) {
+    return null
+  }
+  const user = (coach.$preloaded as { user?: User }).user
+  return {
+    type: 'membership',
+    id: coach.id,
+    role: ClassInstructorRole.LEAD,
+    status: 'active',
+    label: user?.fullName?.trim() || 'Coach',
+  }
+}
+
 /**
  * Build a levelStageId → instructors map from a school's stage-instructor rows
  * (each preloaded with membership.user and invitation). Pass the result to the
@@ -165,24 +181,16 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
     protected levelLessonCounts: Map<string, number> = new Map(),
     // Instructors now live on the stage (per school); keyed by levelStageId.
     protected stageInstructors: Map<number, TransformedInstructor[]> = new Map(),
-    // Every term of the school's swim years, to derive each lesson's cycle from its date
-    // (lessons don't store a term yet). Fetch once per page, not per lesson.
+    // Every term of the school's swim years, to name each lesson's stored cycle. Fetch once
+    // per page, not per lesson.
     protected schoolTerms: Term[] = []
   ) {
     super(resource)
   }
 
-  /** The cycle (term) a lesson's date falls in, or null if no term covers it. */
-  protected cycleForDate(date: DateTime): string | null {
-    const raw = date.toISODate()
-    if (!raw) {
-      return null
-    }
-    const term = this.schoolTerms.find(
-      (candidate) =>
-        candidate.startsOn.toISODate()! <= raw && candidate.endsOn.toISODate()! >= raw
-    )
-    return term?.name ?? null
+  /** The name of the cycle (term) a lesson runs in, or null when it has none. */
+  protected cycleName(termId: number | null): string | null {
+    return this.schoolTerms.find((term) => term.id === termId)?.name ?? null
   }
 
   toObject() {
@@ -308,9 +316,17 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
           lessonActivities?: LessonActivity[]
         }
         const lessonActivities = lessonPreloaded.lessonActivities ?? []
-        // Lessons inherit the class's stage instructors.
+        // Lessons inherit the class's stage instructors; a lesson's own coach leads it instead.
+        const coach = lesson.coachMembershipId
+          ? (instructors.find(
+              (instructor) =>
+                instructor.type === 'membership' && instructor.id === lesson.coachMembershipId
+            ) ?? coachOf(lesson))
+          : null
         const lessonInstructors = instructors
-        const lessonLeadInstructor = leadInstructor
+        const lessonLeadInstructor = coach
+          ? { ...coach, role: ClassInstructorRole.LEAD }
+          : leadInstructor
         const lessonSupportingInstructors = supportingInstructors
 
         return {
@@ -320,9 +336,11 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
             raw: lesson.date.toISODate() ?? '',
             formatted: lesson.date.toFormat('ccc d LLL yyyy'),
           },
-          // The cycle (term) this lesson's date falls in, derived against the school's
-          // swim year terms; null when no term covers it.
-          cycle: this.cycleForDate(lesson.date),
+          // The cycle (term) this lesson runs in.
+          termId: lesson.termId,
+          cycle: this.cycleName(lesson.termId),
+          location: lesson.location ?? this.resource.location,
+          coachMembershipId: lesson.coachMembershipId,
           objectives: lesson.objectives,
           skillIds: parseSkillIds(lesson.skills),
           startTime: lesson.startTime

@@ -8,7 +8,17 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class BankPackSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'id', 'isActive', 'key', 'name', 'planTier', 'updatedAt', 'version'] as const
+  static $columns = [
+    'createdAt',
+    'description',
+    'id',
+    'isActive',
+    'key',
+    'name',
+    'planTier',
+    'updatedAt',
+    'version',
+  ] as const
   $columns = BankPackSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -31,8 +41,27 @@ export class BankPackSchema extends BaseModel {
 }
 
 export class ClassLessonSchema extends BaseModel {
-  static $columns = ['concludedAt', 'createdAt', 'date', 'durationMinutes', 'equipment', 'id', 'notes', 'objectives', 'observation', 'skills', 'startTime', 'swimmingClassId', 'updatedAt'] as const
+  static $columns = [
+    'coachMembershipId',
+    'concludedAt',
+    'createdAt',
+    'date',
+    'durationMinutes',
+    'equipment',
+    'id',
+    'location',
+    'notes',
+    'objectives',
+    'observation',
+    'skills',
+    'startTime',
+    'swimmingClassId',
+    'termId',
+    'updatedAt',
+  ] as const
   $columns = ClassLessonSchema.$columns
+  @column()
+  declare coachMembershipId: number | null
   @column.dateTime()
   declare concludedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
@@ -46,6 +75,8 @@ export class ClassLessonSchema extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
   @column()
+  declare location: string | null
+  @column()
   declare notes: string | null
   @column()
   declare objectives: string | null
@@ -57,12 +88,21 @@ export class ClassLessonSchema extends BaseModel {
   declare startTime: string | null
   @column()
   declare swimmingClassId: number
+  @column()
+  declare termId: number | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
 
 export class ClassSkillSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'levelStageSkillId', 'skillBankSkillId', 'swimmingClassId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'id',
+    'levelStageSkillId',
+    'skillBankSkillId',
+    'swimmingClassId',
+    'updatedAt',
+  ] as const
   $columns = ClassSkillSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -79,7 +119,13 @@ export class ClassSkillSchema extends BaseModel {
 }
 
 export class CurriculumClassPrerequisiteSchema extends BaseModel {
-  static $columns = ['createdAt', 'curriculumClassId', 'id', 'prerequisiteClassId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'curriculumClassId',
+    'id',
+    'prerequisiteClassId',
+    'updatedAt',
+  ] as const
   $columns = CurriculumClassPrerequisiteSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -94,7 +140,16 @@ export class CurriculumClassPrerequisiteSchema extends BaseModel {
 }
 
 export class CurriculumSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'id', 'name', 'organisationId', 'position', 'status', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'description',
+    'id',
+    'name',
+    'organisationId',
+    'position',
+    'status',
+    'updatedAt',
+  ] as const
   $columns = CurriculumSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -115,7 +170,14 @@ export class CurriculumSchema extends BaseModel {
 }
 
 export class CurriculumClassGoalSchema extends BaseModel {
-  static $columns = ['createdAt', 'curriculumClassId', 'id', 'position', 'text', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'curriculumClassId',
+    'id',
+    'position',
+    'text',
+    'updatedAt',
+  ] as const
   $columns = CurriculumClassGoalSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -132,7 +194,13 @@ export class CurriculumClassGoalSchema extends BaseModel {
 }
 
 export class CurriculumClassSkillSchema extends BaseModel {
-  static $columns = ['createdAt', 'curriculumClassId', 'id', 'skillBankSkillId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'curriculumClassId',
+    'id',
+    'skillBankSkillId',
+    'updatedAt',
+  ] as const
   $columns = CurriculumClassSkillSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -147,7 +215,15 @@ export class CurriculumClassSkillSchema extends BaseModel {
 }
 
 export class CurriculumClassSchema extends BaseModel {
-  static $columns = ['createdAt', 'durationMinutes', 'id', 'mainObjective', 'name', 'organisationId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'durationMinutes',
+    'id',
+    'mainObjective',
+    'name',
+    'organisationId',
+    'updatedAt',
+  ] as const
   $columns = CurriculumClassSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -166,7 +242,15 @@ export class CurriculumClassSchema extends BaseModel {
 }
 
 export class CurriculumStageClassSchema extends BaseModel {
-  static $columns = ['createdAt', 'curriculumClassId', 'curriculumId', 'curriculumStageId', 'id', 'position', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'curriculumClassId',
+    'curriculumId',
+    'curriculumStageId',
+    'id',
+    'position',
+    'updatedAt',
+  ] as const
   $columns = CurriculumStageClassSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -185,7 +269,14 @@ export class CurriculumStageClassSchema extends BaseModel {
 }
 
 export class CurriculumStageSkillSchema extends BaseModel {
-  static $columns = ['createdAt', 'curriculumStageId', 'id', 'position', 'skillBankSkillId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'curriculumStageId',
+    'id',
+    'position',
+    'skillBankSkillId',
+    'updatedAt',
+  ] as const
   $columns = CurriculumStageSkillSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -233,7 +324,18 @@ export class EnrollmentLessonSchema extends BaseModel {
 }
 
 export class EnrollmentPlanSchema extends BaseModel {
-  static $columns = ['createdAt', 'currency', 'enrollmentId', 'id', 'lessonsAllowed', 'planId', 'price', 'purchaseItemId', 'termId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'currency',
+    'enrollmentId',
+    'id',
+    'lessonsAllowed',
+    'planId',
+    'price',
+    'purchaseItemId',
+    'termId',
+    'updatedAt',
+  ] as const
   $columns = EnrollmentPlanSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -258,7 +360,17 @@ export class EnrollmentPlanSchema extends BaseModel {
 }
 
 export class EnrollmentStageSchema extends BaseModel {
-  static $columns = ['completedAt', 'createdAt', 'enrollmentId', 'id', 'levelStageId', 'position', 'startedAt', 'status', 'updatedAt'] as const
+  static $columns = [
+    'completedAt',
+    'createdAt',
+    'enrollmentId',
+    'id',
+    'levelStageId',
+    'position',
+    'startedAt',
+    'status',
+    'updatedAt',
+  ] as const
   $columns = EnrollmentStageSchema.$columns
   @column.date()
   declare completedAt: DateTime | null
@@ -281,7 +393,23 @@ export class EnrollmentStageSchema extends BaseModel {
 }
 
 export class EnrollmentSchema extends BaseModel {
-  static $columns = ['createdAt', 'currency', 'id', 'learnerId', 'levelId', 'price', 'publicId', 'reservedUntil', 'schoolId', 'startDate', 'status', 'swimYearId', 'swimmingClassId', 'termId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'currency',
+    'id',
+    'learnerId',
+    'levelId',
+    'price',
+    'publicId',
+    'reservedUntil',
+    'schoolId',
+    'startDate',
+    'status',
+    'swimYearId',
+    'swimmingClassId',
+    'termId',
+    'updatedAt',
+  ] as const
   $columns = EnrollmentSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -316,7 +444,21 @@ export class EnrollmentSchema extends BaseModel {
 }
 
 export class InvitationSchema extends BaseModel {
-  static $columns = ['acceptedAt', 'certifications', 'createdAt', 'email', 'expiresAt', 'id', 'inviteeFirstName', 'inviteeLastName', 'inviteePhone', 'roleId', 'schoolId', 'token', 'updatedAt'] as const
+  static $columns = [
+    'acceptedAt',
+    'certifications',
+    'createdAt',
+    'email',
+    'expiresAt',
+    'id',
+    'inviteeFirstName',
+    'inviteeLastName',
+    'inviteePhone',
+    'roleId',
+    'schoolId',
+    'token',
+    'updatedAt',
+  ] as const
   $columns = InvitationSchema.$columns
   @column.dateTime()
   declare acceptedAt: DateTime | null
@@ -347,7 +489,21 @@ export class InvitationSchema extends BaseModel {
 }
 
 export class LearnerSchema extends BaseModel {
-  static $columns = ['createdAt', 'dateOfBirth', 'firstName', 'gender', 'id', 'lastName', 'medicalInfo', 'nationality', 'relation', 'residentialLocation', 'signupId', 'swimmingExperience', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'dateOfBirth',
+    'firstName',
+    'gender',
+    'id',
+    'lastName',
+    'medicalInfo',
+    'nationality',
+    'relation',
+    'residentialLocation',
+    'signupId',
+    'swimmingExperience',
+    'updatedAt',
+  ] as const
   $columns = LearnerSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -378,7 +534,21 @@ export class LearnerSchema extends BaseModel {
 }
 
 export class LessonActivitySchema extends BaseModel {
-  static $columns = ['activityDescription', 'activityName', 'categoryName', 'classLessonId', 'createdAt', 'durationMinutes', 'id', 'ledBy', 'levelStageActivityId', 'position', 'schoolActivityId', 'successCue', 'updatedAt'] as const
+  static $columns = [
+    'activityDescription',
+    'activityName',
+    'categoryName',
+    'classLessonId',
+    'createdAt',
+    'durationMinutes',
+    'id',
+    'ledBy',
+    'levelStageActivityId',
+    'position',
+    'schoolActivityId',
+    'successCue',
+    'updatedAt',
+  ] as const
   $columns = LessonActivitySchema.$columns
   @column()
   declare activityDescription: string | null
@@ -409,7 +579,14 @@ export class LessonActivitySchema extends BaseModel {
 }
 
 export class LessonAttendanceSchema extends BaseModel {
-  static $columns = ['classLessonId', 'createdAt', 'id', 'learnerId', 'status', 'updatedAt'] as const
+  static $columns = [
+    'classLessonId',
+    'createdAt',
+    'id',
+    'learnerId',
+    'status',
+    'updatedAt',
+  ] as const
   $columns = LessonAttendanceSchema.$columns
   @column()
   declare classLessonId: number
@@ -426,7 +603,15 @@ export class LessonAttendanceSchema extends BaseModel {
 }
 
 export class LevelStageActivitySchema extends BaseModel {
-  static $columns = ['applicationNotes', 'createdAt', 'description', 'id', 'levelStageSkillId', 'name', 'updatedAt'] as const
+  static $columns = [
+    'applicationNotes',
+    'createdAt',
+    'description',
+    'id',
+    'levelStageSkillId',
+    'name',
+    'updatedAt',
+  ] as const
   $columns = LevelStageActivitySchema.$columns
   @column()
   declare applicationNotes: string | null
@@ -445,7 +630,15 @@ export class LevelStageActivitySchema extends BaseModel {
 }
 
 export class LevelStageSkillSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'id', 'levelStageId', 'name', 'passCriteria', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'description',
+    'id',
+    'levelStageId',
+    'name',
+    'passCriteria',
+    'updatedAt',
+  ] as const
   $columns = LevelStageSkillSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -464,7 +657,17 @@ export class LevelStageSkillSchema extends BaseModel {
 }
 
 export class LevelStageSchema extends BaseModel {
-  static $columns = ['classesCount', 'code', 'createdAt', 'description', 'id', 'levelId', 'name', 'position', 'updatedAt'] as const
+  static $columns = [
+    'classesCount',
+    'code',
+    'createdAt',
+    'description',
+    'id',
+    'levelId',
+    'name',
+    'position',
+    'updatedAt',
+  ] as const
   $columns = LevelStageSchema.$columns
   @column()
   declare classesCount: number | null
@@ -487,7 +690,23 @@ export class LevelStageSchema extends BaseModel {
 }
 
 export class LevelSchema extends BaseModel {
-  static $columns = ['ageGroup', 'audience', 'capacity', 'classesCount', 'code', 'createdAt', 'curriculumId', 'defaultFee', 'description', 'id', 'name', 'programId', 'publicId', 'stageCount', 'updatedAt'] as const
+  static $columns = [
+    'ageGroup',
+    'audience',
+    'capacity',
+    'classesCount',
+    'code',
+    'createdAt',
+    'curriculumId',
+    'defaultFee',
+    'description',
+    'id',
+    'name',
+    'programId',
+    'publicId',
+    'stageCount',
+    'updatedAt',
+  ] as const
   $columns = LevelSchema.$columns
   @column()
   declare ageGroup: string
@@ -533,7 +752,14 @@ export class MembershipRoleSchema extends BaseModel {
 }
 
 export class MembershipSchema extends BaseModel {
-  static $columns = ['certifications', 'createdAt', 'id', 'schoolId', 'updatedAt', 'userId'] as const
+  static $columns = [
+    'certifications',
+    'createdAt',
+    'id',
+    'schoolId',
+    'updatedAt',
+    'userId',
+  ] as const
   $columns = MembershipSchema.$columns
   @column()
   declare certifications: string[] | null
@@ -550,7 +776,16 @@ export class MembershipSchema extends BaseModel {
 }
 
 export class OrganisationBankPackSchema extends BaseModel {
-  static $columns = ['bankPackId', 'createdAt', 'enabledVersion', 'id', 'isEnabled', 'lastSyncedVersion', 'organisationId', 'updatedAt'] as const
+  static $columns = [
+    'bankPackId',
+    'createdAt',
+    'enabledVersion',
+    'id',
+    'isEnabled',
+    'lastSyncedVersion',
+    'organisationId',
+    'updatedAt',
+  ] as const
   $columns = OrganisationBankPackSchema.$columns
   @column()
   declare bankPackId: number
@@ -571,7 +806,15 @@ export class OrganisationBankPackSchema extends BaseModel {
 }
 
 export class OrganisationSchema extends BaseModel {
-  static $columns = ['createdAt', 'createdByUserId', 'id', 'isPremium', 'name', 'slug', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'createdByUserId',
+    'id',
+    'isPremium',
+    'name',
+    'slug',
+    'updatedAt',
+  ] as const
   $columns = OrganisationSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -590,7 +833,23 @@ export class OrganisationSchema extends BaseModel {
 }
 
 export class PaymentTransactionSchema extends BaseModel {
-  static $columns = ['accessCode', 'amount', 'authorizationUrl', 'createdAt', 'currency', 'failedAt', 'id', 'paidAt', 'provider', 'providerPayload', 'providerReference', 'publicId', 'purchaseId', 'status', 'updatedAt'] as const
+  static $columns = [
+    'accessCode',
+    'amount',
+    'authorizationUrl',
+    'createdAt',
+    'currency',
+    'failedAt',
+    'id',
+    'paidAt',
+    'provider',
+    'providerPayload',
+    'providerReference',
+    'publicId',
+    'purchaseId',
+    'status',
+    'updatedAt',
+  ] as const
   $columns = PaymentTransactionSchema.$columns
   @column()
   declare accessCode: string | null
@@ -625,7 +884,21 @@ export class PaymentTransactionSchema extends BaseModel {
 }
 
 export class PlanSchema extends BaseModel {
-  static $columns = ['createdAt', 'defaultFee', 'description', 'id', 'isActive', 'legacyLevelPublicId', 'lessonsPerCycle', 'levelId', 'name', 'organisationId', 'position', 'publicId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'defaultFee',
+    'description',
+    'id',
+    'isActive',
+    'legacyLevelPublicId',
+    'lessonsPerCycle',
+    'levelId',
+    'name',
+    'organisationId',
+    'position',
+    'publicId',
+    'updatedAt',
+  ] as const
   $columns = PlanSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -656,7 +929,17 @@ export class PlanSchema extends BaseModel {
 }
 
 export class ProgramSchema extends BaseModel {
-  static $columns = ['activatedAt', 'code', 'createdAt', 'description', 'id', 'name', 'organisationId', 'publicId', 'updatedAt'] as const
+  static $columns = [
+    'activatedAt',
+    'code',
+    'createdAt',
+    'description',
+    'id',
+    'name',
+    'organisationId',
+    'publicId',
+    'updatedAt',
+  ] as const
   $columns = ProgramSchema.$columns
   @column.dateTime()
   declare activatedAt: DateTime | null
@@ -679,7 +962,21 @@ export class ProgramSchema extends BaseModel {
 }
 
 export class PurchaseItemSchema extends BaseModel {
-  static $columns = ['amount', 'createdAt', 'currency', 'enrollmentId', 'id', 'learnerId', 'levelId', 'levelName', 'levelPublicId', 'planId', 'planName', 'purchaseId', 'updatedAt'] as const
+  static $columns = [
+    'amount',
+    'createdAt',
+    'currency',
+    'enrollmentId',
+    'id',
+    'learnerId',
+    'levelId',
+    'levelName',
+    'levelPublicId',
+    'planId',
+    'planName',
+    'purchaseId',
+    'updatedAt',
+  ] as const
   $columns = PurchaseItemSchema.$columns
   @column()
   declare amount: number
@@ -710,7 +1007,21 @@ export class PurchaseItemSchema extends BaseModel {
 }
 
 export class PurchaseSchema extends BaseModel {
-  static $columns = ['createdAt', 'currency', 'failedAt', 'id', 'invoiceSentAt', 'paidAt', 'publicId', 'schoolId', 'signupId', 'status', 'swimYearId', 'totalAmount', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'currency',
+    'failedAt',
+    'id',
+    'invoiceSentAt',
+    'paidAt',
+    'publicId',
+    'schoolId',
+    'signupId',
+    'status',
+    'swimYearId',
+    'totalAmount',
+    'updatedAt',
+  ] as const
   $columns = PurchaseSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -756,7 +1067,32 @@ export class RoleSchema extends BaseModel {
 }
 
 export class SchoolActivitySchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'durationMinutes', 'equipment', 'focusArea', 'id', 'isActive', 'ledBy', 'levelId', 'levelStageActivityId', 'levelStageId', 'levelStageSkillId', 'name', 'organisationId', 'position', 'progressionEasier', 'progressionHarder', 'safetyNotes', 'schoolActivityCategoryId', 'sourceKey', 'sourceType', 'sourceVersion', 'successCue', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'description',
+    'durationMinutes',
+    'equipment',
+    'focusArea',
+    'id',
+    'isActive',
+    'ledBy',
+    'levelId',
+    'levelStageActivityId',
+    'levelStageId',
+    'levelStageSkillId',
+    'name',
+    'organisationId',
+    'position',
+    'progressionEasier',
+    'progressionHarder',
+    'safetyNotes',
+    'schoolActivityCategoryId',
+    'sourceKey',
+    'sourceType',
+    'sourceVersion',
+    'successCue',
+    'updatedAt',
+  ] as const
   $columns = SchoolActivitySchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -820,7 +1156,16 @@ export class SchoolActivityAgeGroupSchema extends BaseModel {
 }
 
 export class SchoolActivityCategorySchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'isActive', 'name', 'organisationId', 'position', 'purpose', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'id',
+    'isActive',
+    'name',
+    'organisationId',
+    'position',
+    'purpose',
+    'updatedAt',
+  ] as const
   $columns = SchoolActivityCategorySchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -863,7 +1208,16 @@ export class SchoolActivityTagLinkSchema extends BaseModel {
 }
 
 export class SchoolActivityTagSchema extends BaseModel {
-  static $columns = ['color', 'createdAt', 'id', 'isActive', 'name', 'organisationId', 'position', 'updatedAt'] as const
+  static $columns = [
+    'color',
+    'createdAt',
+    'id',
+    'isActive',
+    'name',
+    'organisationId',
+    'position',
+    'updatedAt',
+  ] as const
   $columns = SchoolActivityTagSchema.$columns
   @column()
   declare color: string
@@ -884,7 +1238,18 @@ export class SchoolActivityTagSchema extends BaseModel {
 }
 
 export class SchoolAgeGroupSchema extends BaseModel {
-  static $columns = ['ageGroupKey', 'createdAt', 'displayName', 'id', 'isActive', 'maxAgeYear', 'minAgeYear', 'organisationId', 'position', 'updatedAt'] as const
+  static $columns = [
+    'ageGroupKey',
+    'createdAt',
+    'displayName',
+    'id',
+    'isActive',
+    'maxAgeYear',
+    'minAgeYear',
+    'organisationId',
+    'position',
+    'updatedAt',
+  ] as const
   $columns = SchoolAgeGroupSchema.$columns
   @column()
   declare ageGroupKey: string
@@ -909,7 +1274,16 @@ export class SchoolAgeGroupSchema extends BaseModel {
 }
 
 export class SchoolLevelSettingSchema extends BaseModel {
-  static $columns = ['available', 'createdAt', 'fee', 'id', 'levelId', 'publicId', 'schoolId', 'updatedAt'] as const
+  static $columns = [
+    'available',
+    'createdAt',
+    'fee',
+    'id',
+    'levelId',
+    'publicId',
+    'schoolId',
+    'updatedAt',
+  ] as const
   $columns = SchoolLevelSettingSchema.$columns
   @column()
   declare available: boolean
@@ -930,7 +1304,15 @@ export class SchoolLevelSettingSchema extends BaseModel {
 }
 
 export class SchoolPlanSettingSchema extends BaseModel {
-  static $columns = ['available', 'createdAt', 'fee', 'id', 'planId', 'schoolId', 'updatedAt'] as const
+  static $columns = [
+    'available',
+    'createdAt',
+    'fee',
+    'id',
+    'planId',
+    'schoolId',
+    'updatedAt',
+  ] as const
   $columns = SchoolPlanSettingSchema.$columns
   @column()
   declare available: boolean
@@ -949,7 +1331,16 @@ export class SchoolPlanSettingSchema extends BaseModel {
 }
 
 export class SchoolSkillBankFamilySchema extends BaseModel {
-  static $columns = ['createdAt', 'displayName', 'familyKey', 'id', 'isActive', 'organisationId', 'position', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'displayName',
+    'familyKey',
+    'id',
+    'isActive',
+    'organisationId',
+    'position',
+    'updatedAt',
+  ] as const
   $columns = SchoolSkillBankFamilySchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -970,7 +1361,16 @@ export class SchoolSkillBankFamilySchema extends BaseModel {
 }
 
 export class SchoolSchema extends BaseModel {
-  static $columns = ['createdAt', 'createdByUserId', 'id', 'location', 'name', 'organisationId', 'slug', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'createdByUserId',
+    'id',
+    'location',
+    'name',
+    'organisationId',
+    'slug',
+    'updatedAt',
+  ] as const
   $columns = SchoolSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -991,7 +1391,19 @@ export class SchoolSchema extends BaseModel {
 }
 
 export class SignupSchema extends BaseModel {
-  static $columns = ['closedAt', 'contactEmail', 'contactName', 'contactPhone', 'createdAt', 'id', 'message', 'registrantRole', 'schoolId', 'updatedAt', 'whatsapp'] as const
+  static $columns = [
+    'closedAt',
+    'contactEmail',
+    'contactName',
+    'contactPhone',
+    'createdAt',
+    'id',
+    'message',
+    'registrantRole',
+    'schoolId',
+    'updatedAt',
+    'whatsapp',
+  ] as const
   $columns = SignupSchema.$columns
   @column.dateTime()
   declare closedAt: DateTime | null
@@ -1018,7 +1430,23 @@ export class SignupSchema extends BaseModel {
 }
 
 export class SkillBankSkillSchema extends BaseModel {
-  static $columns = ['concept', 'createdAt', 'createdByUserId', 'description', 'family', 'id', 'isActive', 'name', 'organisationId', 'passCriteria', 'position', 'sourceKey', 'sourceType', 'sourceVersion', 'updatedAt'] as const
+  static $columns = [
+    'concept',
+    'createdAt',
+    'createdByUserId',
+    'description',
+    'family',
+    'id',
+    'isActive',
+    'name',
+    'organisationId',
+    'passCriteria',
+    'position',
+    'sourceKey',
+    'sourceType',
+    'sourceVersion',
+    'updatedAt',
+  ] as const
   $columns = SkillBankSkillSchema.$columns
   @column()
   declare concept: string | null
@@ -1053,7 +1481,16 @@ export class SkillBankSkillSchema extends BaseModel {
 }
 
 export class StageInstructorSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'invitationId', 'levelStageId', 'membershipId', 'role', 'schoolId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'id',
+    'invitationId',
+    'levelStageId',
+    'membershipId',
+    'role',
+    'schoolId',
+    'updatedAt',
+  ] as const
   $columns = StageInstructorSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -1074,7 +1511,15 @@ export class StageInstructorSchema extends BaseModel {
 }
 
 export class SwimYearSchema extends BaseModel {
-  static $columns = ['createdAt', 'endsOn', 'id', 'name', 'schoolId', 'startsOn', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'endsOn',
+    'id',
+    'name',
+    'schoolId',
+    'startsOn',
+    'updatedAt',
+  ] as const
   $columns = SwimYearSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -1093,7 +1538,27 @@ export class SwimYearSchema extends BaseModel {
 }
 
 export class SwimmingClassSchema extends BaseModel {
-  static $columns = ['aim', 'assessmentGoals', 'cancelledAt', 'code', 'createdAt', 'curriculumClassId', 'durationMinutes', 'id', 'levelId', 'levelStageId', 'location', 'maxLessons', 'name', 'prerequisiteStageId', 'schoolId', 'startTime', 'termId', 'updatedAt', 'weekday'] as const
+  static $columns = [
+    'aim',
+    'assessmentGoals',
+    'cancelledAt',
+    'code',
+    'createdAt',
+    'curriculumClassId',
+    'durationMinutes',
+    'id',
+    'levelId',
+    'levelStageId',
+    'location',
+    'maxLessons',
+    'name',
+    'prerequisiteStageId',
+    'schoolId',
+    'startTime',
+    'termId',
+    'updatedAt',
+    'weekday',
+  ] as const
   $columns = SwimmingClassSchema.$columns
   @column()
   declare aim: string | null
@@ -1136,7 +1601,22 @@ export class SwimmingClassSchema extends BaseModel {
 }
 
 export class TermPaymentSchema extends BaseModel {
-  static $columns = ['amount', 'amountPaid', 'createdAt', 'currency', 'enrollmentId', 'id', 'paidAt', 'paymentTransactionId', 'provider', 'providerReference', 'publicId', 'status', 'termId', 'updatedAt'] as const
+  static $columns = [
+    'amount',
+    'amountPaid',
+    'createdAt',
+    'currency',
+    'enrollmentId',
+    'id',
+    'paidAt',
+    'paymentTransactionId',
+    'provider',
+    'providerReference',
+    'publicId',
+    'status',
+    'termId',
+    'updatedAt',
+  ] as const
   $columns = TermPaymentSchema.$columns
   @column()
   declare amount: number
@@ -1169,7 +1649,16 @@ export class TermPaymentSchema extends BaseModel {
 }
 
 export class TermSchema extends BaseModel {
-  static $columns = ['createdAt', 'endsOn', 'id', 'name', 'position', 'startsOn', 'swimYearId', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'endsOn',
+    'id',
+    'name',
+    'position',
+    'startsOn',
+    'swimYearId',
+    'updatedAt',
+  ] as const
   $columns = TermSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -1190,7 +1679,20 @@ export class TermSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['activeOrganisationId', 'activeSchoolId', 'country', 'createdAt', 'email', 'fullName', 'id', 'mustChangePassword', 'password', 'phone', 'profileCompletedAt', 'updatedAt'] as const
+  static $columns = [
+    'activeOrganisationId',
+    'activeSchoolId',
+    'country',
+    'createdAt',
+    'email',
+    'fullName',
+    'id',
+    'mustChangePassword',
+    'password',
+    'phone',
+    'profileCompletedAt',
+    'updatedAt',
+  ] as const
   $columns = UserSchema.$columns
   @column()
   declare activeOrganisationId: number | null

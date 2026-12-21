@@ -8,9 +8,11 @@ import {
   Divider,
   Drawer,
   Group,
+  Select,
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core'
 import { IconX } from '@tabler/icons-react'
@@ -26,9 +28,9 @@ function savedObjectives(lesson: Lesson | null): string[] {
 }
 
 /**
- * Edit a single lesson's plan: its objectives (from the class goals) and the
- * skills it covers. Date, start time, and duration are shown read-only —
- * instructors are staffed at the stage, not the lesson.
+ * Edit a single lesson's plan: its place and coach, its objectives (from the class goals) and
+ * the skills it covers. Date, start time, duration and cycle are shown read-only. A lesson
+ * without its own coach is led by its stage's lead instructor.
  */
 export default function EditLessonInstructorsDrawer({
   lesson,
@@ -160,6 +162,29 @@ export default function EditLessonInstructorsDrawer({
                       </Text>
                       <Text mt={8}>{lesson.cycle ?? 'Not set'}</Text>
                     </Box>
+                  </SimpleGrid>
+                  <SimpleGrid cols={{ base: 1, sm: 2 }} mt="md">
+                    <TextInput
+                      label="Place"
+                      name="location"
+                      placeholder="Main pool"
+                      defaultValue={lesson.location ?? ''}
+                    />
+                    <Select
+                      label="Coach"
+                      name="coachMembershipId"
+                      placeholder="Stage lead"
+                      clearable
+                      defaultValue={
+                        lesson.coachMembershipId ? String(lesson.coachMembershipId) : null
+                      }
+                      data={lesson.instructors
+                        .filter((instructor) => instructor.type === 'membership')
+                        .map((instructor) => ({
+                          value: String(instructor.id),
+                          label: instructor.label,
+                        }))}
+                    />
                   </SimpleGrid>
                 </Box>
 

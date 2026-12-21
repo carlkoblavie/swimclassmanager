@@ -48,6 +48,7 @@ export default class ClassPageService {
       .withScopes((scopes) => scopes.withCurriculumContent())
       .preload('lessons', (lessonsQuery) =>
         lessonsQuery
+          .preload('coach', (coachQuery) => coachQuery.preload('user'))
           .preload('lessonActivities', (activitiesQuery) =>
             activitiesQuery
               .preload('levelStageActivity')

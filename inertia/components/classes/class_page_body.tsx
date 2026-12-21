@@ -536,6 +536,10 @@ export default function ClassPageBody({
                   <Text size="xs" c="dimmed">
                     {lessonStartFormatted ? `${lessonStartFormatted} · ` : ''}
                     {lesson.durationMinutes} min · {plannedMinutes} planned
+                    {lesson.location ? ` · ${lesson.location}` : ''}
+                    {lesson.coachMembershipId && lesson.leadInstructor
+                      ? ` · Coach ${lesson.leadInstructor.label}`
+                      : ''}
                   </Text>
                 </div>
                 <Group gap="xs" ml="auto" wrap="nowrap">
