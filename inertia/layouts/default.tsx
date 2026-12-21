@@ -321,15 +321,6 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   active={url.startsWith('/programs')}
                 />
               </Guard>
-              <Guard for="program.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="plans.index"
-                  label="Plans"
-                  icon={<IconTag size={18} stroke={1.6} />}
-                  active={url.startsWith('/plans')}
-                />
-              </Guard>
               <Guard for="class.view">
                 <SidebarLink
                   rail={rail}
@@ -414,6 +405,15 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   label="Bank packs"
                   icon={<IconPackage size={18} stroke={1.6} />}
                   active={url.startsWith('/bank-packs')}
+                />
+              </Guard>
+              <Guard for="program.manage">
+                <SidebarLink
+                  rail={rail}
+                  route="plans.index"
+                  label="Plans"
+                  icon={<IconTag size={18} stroke={1.6} />}
+                  active={url.startsWith('/plans')}
                 />
               </Guard>
               <DisabledSidebarLink
