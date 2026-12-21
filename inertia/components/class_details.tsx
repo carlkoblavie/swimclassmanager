@@ -50,18 +50,6 @@ function SectionLabel({ children }: { children: ReactNode }) {
   )
 }
 
-function termLabel(swimmingClass: Data.SwimmingClass) {
-  const term = swimmingClass.term
-  if (!term) {
-    return { value: 'Not set', note: undefined }
-  }
-
-  return {
-    value: term.name,
-    note: `${term.swimYearName ? `${term.swimYearName} · ` : ''}${term.startsOn.formatted} – ${term.endsOn.formatted}`,
-  }
-}
-
 function lessonRange(swimmingClass: Data.SwimmingClass) {
   const lessons = swimmingClass.lessons
   if (lessons.length === 0) {
@@ -110,7 +98,7 @@ function lessonInstructorSummary(swimmingClass: Data.SwimmingClass) {
 
 /**
  * A class's content (aim, goals, skills, entry), collapsed behind "View details". Given a
- * scheduled `swimmingClass` it also shows that instance's term and lessons; given only
+ * scheduled `swimmingClass` it also shows that instance's lessons; given only
  * `content` (a curriculum class not scheduled this term) it shows the content alone.
  */
 export default function ClassDetails({
@@ -137,7 +125,6 @@ export default function ClassDetails({
   const prerequisiteLabel = content.prerequisites
     .map((prerequisite) => prerequisite.name)
     .join(', ')
-  const term = swimmingClass ? termLabel(swimmingClass) : null
   const lessons = swimmingClass ? lessonRange(swimmingClass) : null
   const lessonInstructors = swimmingClass ? lessonInstructorSummary(swimmingClass) : null
   const duration =
@@ -210,24 +197,21 @@ export default function ClassDetails({
       <Collapse expanded={open}>
         <Box mt="xs" style={{ border: '1px solid var(--mantine-color-gray-2)' }}>
           <SimpleGrid
-            cols={swimmingClass ? { base: 1, xs: 2, sm: 4 } : { base: 1, xs: 2 }}
+            cols={swimmingClass ? { base: 1, xs: 2, sm: 3 } : { base: 1, xs: 2 }}
             spacing={0}
             style={{ background: 'var(--mantine-color-gray-0)' }}
           >
-            <MetaCell label="Duration" value={duration ?? 'Not set'} note="per lesson" />
-            {swimmingClass && lessons && term && (
-              <>
-                <MetaCell
-                  label="Lessons"
-                  value={
-                    swimmingClass.maxLessons
-                      ? `${lessons.value} / ${swimmingClass.maxLessons}`
-                      : lessons.value
-                  }
-                  note={lessons.note}
-                />
-                <MetaCell label="Term" value={term.value} note={term.note} />
-              </>
+            <MetaCell label="Duration per lesson" value={duration ?? 'Not set'} />
+            {swimmingClass && lessons && (
+              <MetaCell
+                label="Number of lessons"
+                value={
+                  swimmingClass.maxLessons
+                    ? `${lessons.value} / ${swimmingClass.maxLessons}`
+                    : lessons.value
+                }
+                note={lessons.note}
+              />
             )}
             <MetaCell
               label="Skills"

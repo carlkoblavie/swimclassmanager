@@ -535,9 +535,16 @@ export default function ClassPageBody({
                   </Text>
                 </ThemeIcon>
                 <div>
-                  <Text fw={700} size="sm">
-                    {lesson.date.formatted}
-                  </Text>
+                  <Group gap={6} wrap="nowrap" align="baseline">
+                    <Text fw={700} size="sm">
+                      {lesson.date.formatted}
+                    </Text>
+                    {lesson.cycle && (
+                      <Badge variant="light" color="gray" size="xs">
+                        {lesson.cycle}
+                      </Badge>
+                    )}
+                  </Group>
                   <Text size="xs" c="dimmed">
                     {lessonStartFormatted ? `${lessonStartFormatted} · ` : ''}
                     {lesson.durationMinutes} min · {plannedMinutes} planned
@@ -681,6 +688,7 @@ export default function ClassPageBody({
                         <Text c="dimmed" size="sm" mt={2}>
                           {lesson.date.formatted}
                           {timeRange ? ` · ${timeRange}` : ''}
+                          {lesson.cycle ? ` · ${lesson.cycle}` : ''}
                         </Text>
                       </Box>
                       <Box ta="right" style={{ flexShrink: 0 }}>

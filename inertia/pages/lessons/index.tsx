@@ -515,6 +515,7 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                             <Text fw={800}>{lessonDateLabel(lesson.date.raw)}</Text>
                             <Text size="sm" c="dimmed">
                               {classLabel(selectedClass)}
+                              {lesson.cycle ? ` · ${lesson.cycle}` : ''}
                             </Text>
                           </Box>
                           <Text c="dimmed" style={{ width: 190, flexShrink: 0 }}>

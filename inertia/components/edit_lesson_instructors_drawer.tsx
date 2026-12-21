@@ -133,7 +133,7 @@ export default function EditLessonInstructorsDrawer({
                   <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.14em">
                     Schedule
                   </Text>
-                  <SimpleGrid cols={{ base: 1, sm: 3 }} mt="xs">
+                  <SimpleGrid cols={{ base: 1, sm: 4 }} mt="xs">
                     <Box>
                       <Text size="sm" fw={500}>
                         Date
@@ -153,6 +153,12 @@ export default function EditLessonInstructorsDrawer({
                         Duration
                       </Text>
                       <Text mt={8}>{lesson.durationMinutes} min</Text>
+                    </Box>
+                    <Box>
+                      <Text size="sm" fw={500}>
+                        Cycle
+                      </Text>
+                      <Text mt={8}>{lesson.cycle ?? 'Not set'}</Text>
                     </Box>
                   </SimpleGrid>
                 </Box>

@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import SkillBankSkill from '#models/skill_bank_skill'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
+import Term from '#models/term'
 import type User from '#models/user'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import { skillContent } from '#services/curriculum_class_content'
@@ -93,6 +94,10 @@ export default class ClassPageService {
       [swimmingClass.levelStageId],
       options.withInstructorEmails
     )
+    // Every term of the school's swim years, to derive each lesson's cycle from its date.
+    const schoolTerms = await Term.query().whereHas('swimYear', (query) =>
+      query.where('schoolId', schoolId)
+    )
     // The Activity Bank is scoped by the curriculum class's skills (untagged activities too).
     const bank = await this.activityBank.forOrganisation(
       user.activeOrganisationId!,
@@ -105,7 +110,8 @@ export default class ClassPageService {
       swimmingClass: SwimmingClassTransformer.transform(
         swimmingClass,
         levelLessonCounts,
-        stageInstructors
+        stageInstructors,
+        schoolTerms
       ),
       activityBank: SchoolActivityCategoryTransformer.transform(bank),
       lessonSkillBank: lessonSkillBank.map(skillContent),

@@ -164,9 +164,25 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
     // Lessons per Level and term (the Level's lesson cap is per term), keyed by `levelTermKey`.
     protected levelLessonCounts: Map<string, number> = new Map(),
     // Instructors now live on the stage (per school); keyed by levelStageId.
-    protected stageInstructors: Map<number, TransformedInstructor[]> = new Map()
+    protected stageInstructors: Map<number, TransformedInstructor[]> = new Map(),
+    // Every term of the school's swim years, to derive each lesson's cycle from its date
+    // (lessons don't store a term yet). Fetch once per page, not per lesson.
+    protected schoolTerms: Term[] = []
   ) {
     super(resource)
+  }
+
+  /** The cycle (term) a lesson's date falls in, or null if no term covers it. */
+  protected cycleForDate(date: DateTime): string | null {
+    const raw = date.toISODate()
+    if (!raw) {
+      return null
+    }
+    const term = this.schoolTerms.find(
+      (candidate) =>
+        candidate.startsOn.toISODate()! <= raw && candidate.endsOn.toISODate()! >= raw
+    )
+    return term?.name ?? null
   }
 
   toObject() {
@@ -304,6 +320,9 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
             raw: lesson.date.toISODate() ?? '',
             formatted: lesson.date.toFormat('ccc d LLL yyyy'),
           },
+          // The cycle (term) this lesson's date falls in, derived against the school's
+          // swim year terms; null when no term covers it.
+          cycle: this.cycleForDate(lesson.date),
           objectives: lesson.objectives,
           skillIds: parseSkillIds(lesson.skills),
           startTime: lesson.startTime

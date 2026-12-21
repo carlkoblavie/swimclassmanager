@@ -7,6 +7,7 @@ import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
 import StageInstructorService from '#services/stage_instructor_service'
 import ClassPageService from '#services/class_page_service'
 import ProgramTreeService from '#services/program_tree_service'
+import Term from '#models/term'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
@@ -59,6 +60,10 @@ export default class SwimmingClassesController {
       schoolId,
       classes.map((swimmingClass) => swimmingClass.levelStageId)
     )
+    // Every term of the school's swim years, to derive each lesson's cycle from its date.
+    const schoolTerms = await Term.query().whereHas('swimYear', (query) =>
+      query.where('schoolId', schoolId)
+    )
 
     // Stages this instructor leads; null for managers (no lead/assist split).
     let leadStageIds: number[] | null = null
@@ -72,7 +77,12 @@ export default class SwimmingClassesController {
     }
 
     return inertia.render('classes/index', {
-      classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
+      classes: SwimmingClassTransformer.transform(
+        classes,
+        levelLessonCounts,
+        stageInstructors,
+        schoolTerms
+      ),
       leadStageIds,
     })
   }

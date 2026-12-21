@@ -46,6 +46,7 @@ export default function ClassCard({
               <Group key={lesson.id} gap="xs" wrap="nowrap" align="baseline">
                 <Text size="sm" w={170} style={{ flexShrink: 0 }}>
                   {lesson.date.formatted}
+                  {lesson.cycle ? ` · ${lesson.cycle}` : ''}
                 </Text>
                 <Text size="sm" c="dimmed">
                   {lesson.activities.length > 0

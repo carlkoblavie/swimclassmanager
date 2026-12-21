@@ -7,7 +7,7 @@ import { SwimmingClassFactory } from '#database/factories/swimming_class_factory
 import ClassLesson from '#models/class_lesson'
 import ClassSkill from '#models/class_skill'
 import LessonActivity from '#models/lesson_activity'
-import { seedRoles, joinSchool, seedCurriculum, seedBankSkill } from '#tests/helpers'
+import { seedRoles, joinSchool, seedCurriculum, seedBankSkill, seedSwimYear } from '#tests/helpers'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
 import { RoleName } from '#values/role'
 
@@ -28,6 +28,30 @@ async function setupClass() {
     levelStageSkillId: curriculum.skill.id,
   })
   return { user, school, swimmingClass, ...curriculum }
+}
+
+// Mirrors `lessonDateLabel` in inertia/pages/lessons/index.tsx: the row's own date
+// label (full weekday, day, short month — no year), used to locate a lesson's row.
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const SHORT_MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+function lessonRowDateLabel(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return `${WEEKDAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()} ${SHORT_MONTH_NAMES[date.getUTCMonth()]}`
 }
 
 test.group('Class lessons', (group) => {
@@ -216,6 +240,45 @@ test.group('Class lessons', (group) => {
     const page = await visit(`${route('lessons.index')}?classId=${swimmingClass.id}`)
 
     await page.assertVisible(page.getByText('02', { exact: true }))
+  })
+
+  test("a lesson shows its cycle, the swim year term whose dates cover it", async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, swimmingClass } = await setupClass()
+    const { term } = await seedSwimYear(school)
+    // Inside the seeded term's wide window: resolves to that term's name.
+    const inRange = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: DateTime.now().plus({ weeks: 1 }),
+    })
+    // Well outside any term: no term covers it, so no cycle shows for this lesson.
+    const outOfRange = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      date: term.startsOn.minus({ years: 2 }),
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(`${route('lessons.index')}?classId=${swimmingClass.id}`)
+
+    // The row's own date label (weekday + day + short month, no year — see
+    // `lessonDateLabel` in lessons/index.tsx) uniquely scopes each lesson's row.
+    const inRangeRow = page
+      .locator('div')
+      .filter({ hasText: lessonRowDateLabel(inRange.date.toISODate()!) })
+      .last()
+    const outOfRangeRow = page
+      .locator('div')
+      .filter({ hasText: lessonRowDateLabel(outOfRange.date.toISODate()!) })
+      .last()
+    await page.assertVisible(inRangeRow)
+    await page.assertVisible(outOfRangeRow)
+    // The cycle is appended to the row's class-label line (e.g. "... · Term 1"), so
+    // match it as a substring, not the whole line's exact text.
+    await page.assertVisible(inRangeRow.getByText(term.name))
+    await page.assertNotExists(outOfRangeRow.getByText(term.name))
   })
 
   test('keeps planned lessons available from the lessons page', async ({

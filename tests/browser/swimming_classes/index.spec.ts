@@ -111,4 +111,37 @@ test.group('Swimming classes index', (group) => {
     await page.assertVisible('text=Sunset Swimmers')
     await page.assertVisible(page.getByText('Cancelled', { exact: true }))
   })
+
+  test('the class panel orders Duration per lesson, Number of lessons, Skills, with no Term cell', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    await seedRoles()
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.PARENT)
+    await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      name: 'Splash Hour',
+      durationMinutes: 40,
+    }).create()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('swimming_classes.index'))
+    await page.getByRole('button', { name: 'View details' }).click()
+
+    // Scoped to the main content: the sidebar nav has its own unrelated "Skills" section label.
+    const main = page.getByRole('main')
+    const cellLabels = main.getByText(/^(Duration per lesson|Number of lessons|Skills)$/)
+    await page.assertElementsCount(cellLabels, 3)
+    const order = await cellLabels.allTextContents()
+    assert.deepEqual(order, ['Duration per lesson', 'Number of lessons', 'Skills'])
+    // The Term/Cycle cell is gone from the class panel entirely.
+    await page.assertNotExists(main.getByText('Term', { exact: true }))
+    await page.assertVisible(main.getByText('Main objective', { exact: true }))
+    await page.assertVisible(main.getByText('Entry', { exact: true }))
+    await page.assertVisible(main.getByText('Assessment goals', { exact: true }))
+  })
 })

@@ -8,6 +8,7 @@ import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
 import ClassScheduleService from '#services/class_schedule_service'
 import School from '#models/school'
+import Term from '#models/term'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { generateClassLessonsValidator } from '#validators/swimming_class'
 import { ClassInstructorRole } from '#values/class_instructor_role'
@@ -68,6 +69,10 @@ export default class LessonSchedulesController {
       schoolId,
       classes.map((swimmingClass) => swimmingClass.levelStageId)
     )
+    // Every term of the school's swim years, to derive each lesson's cycle from its date.
+    const schoolTerms = await Term.query().whereHas('swimYear', (query) =>
+      query.where('schoolId', schoolId)
+    )
 
     // Which stages this user may generate for: instructors only their LEAD
     // stages; managers (non-instructors) get null = no per-stage restriction.
@@ -82,7 +87,12 @@ export default class LessonSchedulesController {
     }
 
     return inertia.render('lessons/index', {
-      classes: SwimmingClassTransformer.transform(classes, levelLessonCounts, stageInstructors),
+      classes: SwimmingClassTransformer.transform(
+        classes,
+        levelLessonCounts,
+        stageInstructors,
+        schoolTerms
+      ),
       selectedClassId,
       leadStageIds,
     })
