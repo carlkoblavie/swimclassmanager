@@ -1,9 +1,10 @@
-import { beforeCreate, belongsTo, column } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import { beforeCreate, belongsTo, column, hasMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import { randomUUID } from 'node:crypto'
 import { PlanSchema } from '#database/schema'
 import Organisation from '#models/organisation'
 import Level from '#models/level'
+import SchoolPlanSetting from '#models/school_plan_setting'
 
 export default class Plan extends PlanSchema {
   @beforeCreate()
@@ -26,4 +27,7 @@ export default class Plan extends PlanSchema {
 
   @belongsTo(() => Level)
   declare level: BelongsTo<typeof Level>
+
+  @hasMany(() => SchoolPlanSetting)
+  declare schoolPlanSettings: HasMany<typeof SchoolPlanSetting>
 }
