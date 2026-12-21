@@ -25,7 +25,8 @@ function money(minorUnits: number) {
 // differs from its level's new name ("Watersmart"), so the level name is
 // prefixed to disambiguate: "Watersmart · Half".
 function storeLabel(levelName: string, planName: string): string {
-  return planName === levelName ? planName : `${levelName} · ${planName}`
+  const trimmedPlanName = planName.trim()
+  return trimmedPlanName === levelName.trim() ? trimmedPlanName : `${levelName} · ${planName}`
 }
 
 function dateOut(value: DateTime) {

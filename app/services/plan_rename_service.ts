@@ -2,6 +2,12 @@ import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Plan from '#models/plan'
 import PlanRenameException from '#exceptions/plan_rename_exception'
+import {
+  PLAN_NAME_MIN_LENGTH,
+  PLAN_NAME_MAX_LENGTH,
+  PLAN_LESSONS_PER_CYCLE_MIN,
+  PLAN_LESSONS_PER_CYCLE_MAX,
+} from '#validators/plan'
 
 export type PlanRename = {
   planId: number
@@ -76,13 +82,23 @@ export default class PlanRenameService {
     }
 
     for (const rename of renames) {
-      if (!rename.name.trim()) {
+      const trimmedName = rename.name.trim()
+      if (trimmedName.length < PLAN_NAME_MIN_LENGTH) {
         problems.push(`Plan ${rename.planId}: name cannot be empty.`)
+      } else if (trimmedName.length > PLAN_NAME_MAX_LENGTH) {
+        problems.push(
+          `Plan ${rename.planId}: name cannot be longer than ${PLAN_NAME_MAX_LENGTH} characters.`
+        )
       }
       if (rename.lessonsPerCycle !== undefined) {
-        if (!Number.isInteger(rename.lessonsPerCycle) || rename.lessonsPerCycle <= 0) {
+        if (
+          !Number.isInteger(rename.lessonsPerCycle) ||
+          rename.lessonsPerCycle < PLAN_LESSONS_PER_CYCLE_MIN ||
+          rename.lessonsPerCycle > PLAN_LESSONS_PER_CYCLE_MAX
+        ) {
           problems.push(
-            `Plan ${rename.planId}: lessons per cycle must be a whole number greater than zero.`
+            `Plan ${rename.planId}: lessons per cycle must be a whole number between ` +
+              `${PLAN_LESSONS_PER_CYCLE_MIN} and ${PLAN_LESSONS_PER_CYCLE_MAX}.`
           )
         }
       }

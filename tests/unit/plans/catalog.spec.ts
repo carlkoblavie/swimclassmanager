@@ -118,6 +118,31 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.equal(programCard.plans[0].lessonsPerCycle, 8)
   })
 
+  test('a plan name that only differs from its level by surrounding spaces is treated as the same name', async ({
+    assert,
+  }) => {
+    const { organisation, school } = await seedOrgAndSchool()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const level = await seedLevel(program, { name: 'Watersmart' })
+    const plan = await Plan.create({
+      organisationId: organisation.id,
+      levelId: level.id,
+      name: 'Watersmart ',
+      description: null,
+      lessonsPerCycle: 10,
+      defaultFee: 6_000,
+      position: 1,
+      isActive: true,
+    })
+    await SchoolPlanSetting.create({ schoolId: school.id, planId: plan.id, available: true })
+
+    const result = await catalogService().plansFor(school)
+
+    const programCard = result.programs.find((p) => p.publicId === program.publicId)!
+    assert.equal(programCard.levels[0].name, 'Watersmart')
+    assert.equal(programCard.plans[0].name, 'Watersmart')
+  })
+
   test('a plan with a legacy level public id is shown under that id', async ({ assert }) => {
     const { organisation, school } = await seedOrgAndSchool()
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()

@@ -169,6 +169,70 @@ test.group('PlanRenameService.rename', (group) => {
     assert.deepEqual(await snapshot(), before)
   })
 
+  test("refuses lessons per cycle above the validator's max (200), changing nothing", async ({
+    assert,
+  }) => {
+    const organisation = await OrganisationFactory.create()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const plan = await seedPlan(organisation, program)
+    const before = await snapshot()
+
+    const error = await new PlanRenameService()
+      .rename([{ planId: plan.id, name: 'Full', lessonsPerCycle: 201 }])
+      .then(() => null)
+      .catch((caught) => caught)
+
+    assert.instanceOf(error, PlanRenameException)
+    assert.include(error.message, 'whole number between 1 and 200')
+    assert.deepEqual(await snapshot(), before)
+  })
+
+  test('refuses lessons per cycle of 0, changing nothing', async ({ assert }) => {
+    const organisation = await OrganisationFactory.create()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const plan = await seedPlan(organisation, program)
+    const before = await snapshot()
+
+    const error = await new PlanRenameService()
+      .rename([{ planId: plan.id, name: 'Full', lessonsPerCycle: 0 }])
+      .then(() => null)
+      .catch((caught) => caught)
+
+    assert.instanceOf(error, PlanRenameException)
+    assert.include(error.message, 'whole number between 1 and 200')
+    assert.deepEqual(await snapshot(), before)
+  })
+
+  test("refuses a name longer than the validator's max (80 chars), changing nothing", async ({
+    assert,
+  }) => {
+    const organisation = await OrganisationFactory.create()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const plan = await seedPlan(organisation, program)
+    const before = await snapshot()
+    const tooLong = 'A'.repeat(81)
+
+    const error = await new PlanRenameService()
+      .rename([{ planId: plan.id, name: tooLong }])
+      .then(() => null)
+      .catch((caught) => caught)
+
+    assert.instanceOf(error, PlanRenameException)
+    assert.include(error.message, 'cannot be longer than 80 characters')
+    assert.deepEqual(await snapshot(), before)
+  })
+
+  test('trims surrounding spaces from the name', async ({ assert }) => {
+    const organisation = await OrganisationFactory.create()
+    const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
+    const plan = await seedPlan(organisation, program)
+
+    await new PlanRenameService().rename([{ planId: plan.id, name: '  Full  ' }])
+
+    await plan.refresh()
+    assert.equal(plan.name, 'Full')
+  })
+
   test('a dry run reports the changes and writes nothing', async ({ assert }) => {
     const organisation = await OrganisationFactory.create()
     const program = await ProgramFactory.merge({ organisationId: organisation.id }).create()
