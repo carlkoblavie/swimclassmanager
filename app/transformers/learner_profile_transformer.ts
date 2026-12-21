@@ -44,6 +44,7 @@ export type LearnerProfile = {
     paymentStatus: 'paid' | 'part_paid' | 'pending'
     price: number
     currency: string
+    plan: { name: string; price: number; currency: string } | null
     termName: string | null
     lessons: Array<{
       id: number
@@ -94,6 +95,30 @@ function paymentStatus(enrollment: Enrollment): 'paid' | 'part_paid' | 'pending'
     return 'part_paid'
   }
   return 'pending'
+}
+
+// The enrolment's plan for its own cycle (term), falling back to the most
+// recently created plan row when the enrolment has no term of its own yet.
+function currentPlan(
+  enrollment: Enrollment
+): { name: string; price: number; currency: string } | null {
+  const plans =
+    (
+      enrollment.$preloaded as {
+        plans?: Array<{
+          termId: number
+          price: number
+          currency: string
+          $preloaded?: { plan?: { name: string } }
+        }>
+      }
+    ).plans ?? []
+  const match = plans.find((row) => row.termId === enrollment.termId) ?? plans[0]
+  const name = match?.$preloaded?.plan?.name
+  if (!match || !name) {
+    return null
+  }
+  return { name, price: match.price, currency: match.currency }
 }
 
 export default class LearnerProfileTransformer extends BaseTransformer<Learner> {
@@ -213,6 +238,7 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
             paymentStatus: paymentStatus(currentEnrollment),
             price: currentEnrollment.price,
             currency: currentEnrollment.currency,
+            plan: currentPlan(currentEnrollment),
             termName: currentPreloaded?.term
               ? `${currentPreloaded.term.swimYear?.name ?? ''} ${currentPreloaded.term.name}`.trim()
               : null,

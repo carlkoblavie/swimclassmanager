@@ -171,6 +171,15 @@ export default function LearnerShow({ profile }: PageProps) {
                         <Title order={3} mt={2}>
                           {currentEnrollment.levelName}
                         </Title>
+                        {currentEnrollment.plan && (
+                          <Text c="dimmed" size="sm">
+                            {currentEnrollment.plan.name} ·{' '}
+                            {formatMoney(
+                              currentEnrollment.plan.price,
+                              currentEnrollment.plan.currency
+                            )}
+                          </Text>
+                        )}
                       </div>
                       <div>
                         <Text size="sm" fw={700} mb="xs">

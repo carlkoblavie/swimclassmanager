@@ -4,6 +4,8 @@ import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import Enrollment from '#models/enrollment'
+import EnrollmentPlan from '#models/enrollment_plan'
+import Plan from '#models/plan'
 import Purchase from '#models/purchase'
 import PurchaseItem from '#models/purchase_item'
 import Signup from '#models/signup'
@@ -128,6 +130,134 @@ test.group('Sign-ups index', (group) => {
       status: PaymentStatus.SUCCESS,
       provider: 'manual',
     })
+  })
+
+  test("a sign-up shows the plan beside the level for its enrolment's current cycle", async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({
+      organisationId: school.organisationId,
+      level: 'Watersmart',
+    })
+    const { swimYear, term } = await seedSwimYear(school)
+    const plan = await Plan.create({
+      organisationId: school.organisationId,
+      levelId: level.id,
+      name: 'Half',
+      description: null,
+      lessonsPerCycle: 20,
+      defaultFee: 340_000,
+      position: 1,
+      isActive: true,
+    })
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Kwame Owusu',
+      contactEmail: 'kwame@example.com',
+      contactPhone: '+233 20 000 3333',
+      whatsapp: '+233 20 000 3333',
+    })
+    const purchase = await Purchase.create({
+      schoolId: school.id,
+      signupId: signup.id,
+      swimYearId: swimYear.id,
+      status: PurchaseStatus.PENDING,
+      totalAmount: 340_000,
+      currency: 'GHS',
+    })
+
+    // Kojo's enrolment has an enrollment_plans row for Watersmart · Half,
+    // for his enrolment's own term.
+    const kojo = await signup.related('learners').create({
+      firstName: 'Kojo',
+      lastName: 'Owusu',
+      dateOfBirth: DateTime.fromISO('2016-04-02'),
+      gender: 'Male',
+      nationality: 'Ghanaian',
+      residentialLocation: 'East Legon, Accra',
+      medicalInfo: 'None',
+      swimmingExperience: 'None',
+    })
+    const kojoEnrollment = await Enrollment.create({
+      schoolId: school.id,
+      levelId: level.id,
+      swimYearId: swimYear.id,
+      termId: term.id,
+      learnerId: kojo.id,
+      status: EnrollmentStatus.PENDING,
+      price: 340_000,
+      currency: 'GHS',
+      reservedUntil: DateTime.now().plus({ minutes: 30 }),
+    })
+    await EnrollmentPlan.create({
+      enrollmentId: kojoEnrollment.id,
+      termId: term.id,
+      planId: plan.id,
+      price: 340_000,
+      currency: 'GHS',
+      lessonsAllowed: 20,
+    })
+    await PurchaseItem.create({
+      purchaseId: purchase.id,
+      enrollmentId: kojoEnrollment.id,
+      learnerId: kojo.id,
+      levelId: level.id,
+      levelPublicId: level.publicId!,
+      levelName: level.name,
+      amount: 340_000,
+      currency: 'GHS',
+    })
+
+    // Yaa's enrolment has no enrollment_plans row, so only the level shows.
+    const yaa = await signup.related('learners').create({
+      firstName: 'Yaa',
+      lastName: 'Owusu',
+      dateOfBirth: DateTime.fromISO('2018-04-02'),
+      gender: 'Female',
+      nationality: 'Ghanaian',
+      residentialLocation: 'East Legon, Accra',
+      medicalInfo: 'None',
+      swimmingExperience: 'None',
+    })
+    const yaaEnrollment = await Enrollment.create({
+      schoolId: school.id,
+      levelId: level.id,
+      swimYearId: swimYear.id,
+      learnerId: yaa.id,
+      status: EnrollmentStatus.PENDING,
+      price: level.defaultFee,
+      currency: 'GHS',
+      reservedUntil: DateTime.now().plus({ minutes: 30 }),
+    })
+    await PurchaseItem.create({
+      purchaseId: purchase.id,
+      enrollmentId: yaaEnrollment.id,
+      learnerId: yaa.id,
+      levelId: level.id,
+      levelPublicId: level.publicId!,
+      levelName: level.name,
+      amount: level.defaultFee,
+      currency: 'GHS',
+    })
+
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('signups.index'))
+    await page.getByText('Kwame Owusu').first().click()
+
+    const kojoCard = page.getByTestId('signup-learner-card').filter({ hasText: 'Kojo' })
+    await page.assertVisible(kojoCard.getByText('Watersmart'))
+    await page.assertVisible(kojoCard.getByText('Half'))
+    await page.assertVisible(kojoCard.getByText('GHS 3,400.00'))
+
+    const yaaCard = page.getByTestId('signup-learner-card').filter({ hasText: 'Yaa' })
+    await page.assertVisible(yaaCard.getByText('Watersmart'))
+    await page.assertNotExists(yaaCard.getByText('Half'))
   })
 
   test('an admin closes and reopens an enquiry without an invoice', async ({

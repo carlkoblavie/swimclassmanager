@@ -45,6 +45,7 @@ type Learner = {
   age: number
   guardianName: string
   signupLevel: { id: number; name: string }
+  plan: { name: string; price: string } | null
   stages: AssignedStage[]
 }
 
@@ -174,7 +175,9 @@ function AssignStagesDrawer({
               {learner.name}
             </Title>
             <Text c="dimmed" mt={2}>
-              Signed up for {learner.signupLevel.name} · age {learner.age}
+              Signed up for {learner.signupLevel.name}
+              {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''} · age{' '}
+              {learner.age}
             </Text>
           </Box>
           <Divider />
@@ -455,7 +458,9 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             {learner.name}
                           </Anchor>
                           <Text size="sm" c="dimmed" truncate>
-                            {learner.signupLevel.name} · age {learner.age} · {learner.guardianName}
+                            {learner.signupLevel.name}
+                            {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''}{' '}
+                            · age {learner.age} · {learner.guardianName}
                           </Text>
                         </Box>
                       </Group>

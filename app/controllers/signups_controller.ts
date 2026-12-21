@@ -57,9 +57,9 @@ export default class SignupsController {
         purchaseQuery
           .preload('items', (itemsQuery) =>
             itemsQuery.preload('enrollment', (enrollmentQuery) =>
-              enrollmentQuery.preload('termPayments', (paymentQuery) =>
-                paymentQuery.preload('term')
-              )
+              enrollmentQuery
+                .preload('termPayments', (paymentQuery) => paymentQuery.preload('term'))
+                .preload('plans', (plansQuery) => plansQuery.preload('plan').orderBy('id', 'desc'))
             )
           )
           .orderBy('createdAt', 'desc')

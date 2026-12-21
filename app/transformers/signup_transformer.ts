@@ -35,15 +35,40 @@ type TermPaymentForDisplay = {
   $preloaded?: { term?: { name: string } }
 }
 
+type EnrollmentPlanForDisplay = {
+  termId: number
+  price: number
+  currency: string
+  $preloaded?: { plan?: { name: string } }
+}
+
 type EnrollmentForDisplay = {
   status?: string
-  $preloaded?: { termPayments?: TermPaymentForDisplay[] }
+  termId?: number | null
+  $preloaded?: { termPayments?: TermPaymentForDisplay[]; plans?: EnrollmentPlanForDisplay[] }
 }
 
 function hasOutstandingPayment(enrollment: EnrollmentForDisplay | undefined): boolean {
   return Boolean(
     enrollment?.$preloaded?.termPayments?.some((payment) => payment.amountPaid < payment.amount)
   )
+}
+
+// The enrolment's plan for its own cycle (term), falling back to the most
+// recently created plan row when the enrolment has no term of its own yet.
+function currentPlanDisplay(
+  enrollment: EnrollmentForDisplay | undefined
+): { name: string; price: { raw: number; formatted: string } } | null {
+  const plans = enrollment?.$preloaded?.plans ?? []
+  const match = plans.find((row) => row.termId === enrollment?.termId) ?? plans[0]
+  const name = match?.$preloaded?.plan?.name
+  if (!match || !name) {
+    return null
+  }
+  return {
+    name,
+    price: { raw: match.price, formatted: formatCedis(match.price, match.currency) },
+  }
 }
 
 export default class SignupTransformer extends BaseTransformer<Signup> {
@@ -206,6 +231,7 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
                   raw: item.amount,
                   formatted: formatCedis(item.amount, item.currency),
                 },
+                plan: currentPlanDisplay(itemEnrollment),
               }
             : null,
           termPayments: termPayments.map((payment) => ({

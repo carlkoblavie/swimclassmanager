@@ -528,7 +528,13 @@ function SignupDrawer({
                   </Text>
                 </Group>
                 {signup.learners.map((learner) => (
-                  <Card key={learner.id} withBorder radius="md" padding="md">
+                  <Card
+                    key={learner.id}
+                    withBorder
+                    radius="md"
+                    padding="md"
+                    data-testid="signup-learner-card"
+                  >
                     <Stack gap="sm">
                       <Group justify="space-between" align="flex-start">
                         <div>
@@ -540,9 +546,17 @@ function SignupDrawer({
                           </Text>
                         </div>
                         {learner.purchaseItem && (
-                          <Badge variant="light" color="aqua">
-                            {learner.purchaseItem.levelName}
-                          </Badge>
+                          <Stack gap={4} align="flex-end">
+                            <Badge variant="light" color="aqua">
+                              {learner.purchaseItem.levelName}
+                            </Badge>
+                            {learner.purchaseItem.plan && (
+                              <Text size="xs" c="dimmed">
+                                {learner.purchaseItem.plan.name} ·{' '}
+                                {learner.purchaseItem.plan.price.formatted}
+                              </Text>
+                            )}
+                          </Stack>
                         )}
                       </Group>
                       <SimpleGrid cols={{ base: 1, sm: 2 }}>

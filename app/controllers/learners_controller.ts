@@ -17,6 +17,7 @@ export default class LearnersController {
           .preload('level', (levelQuery) => levelQuery.preload('program'))
           .preload('term', (termQuery) => termQuery.preload('swimYear'))
           .preload('termPayments', (paymentQuery) => paymentQuery.preload('term'))
+          .preload('plans', (plansQuery) => plansQuery.preload('plan').orderBy('id', 'desc'))
           .preload('lessons', (lessonQuery) => lessonQuery.orderBy('date'))
           .preload('swimmingClass', (classQuery) =>
             classQuery.preload('levelStage', (stageQuery) => stageQuery.preload('skills'))

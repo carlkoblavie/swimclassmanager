@@ -27,6 +27,24 @@ function ageFromDateOfBirth(dateOfBirth: DateTime): number {
   return age
 }
 
+function formatCedis(minorUnits: number, currency = 'GHS'): string {
+  return `${currency} ${(minorUnits / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+}
+
+// The enrolment's plan for its own cycle (term), falling back to the most
+// recently created plan row when the enrolment has no term of its own yet.
+function currentPlanFor(enrollment: Enrollment): { name: string; price: string } | null {
+  const plans = enrollment.plans ?? []
+  const match = plans.find((row) => row.termId === enrollment.termId) ?? plans[0]
+  if (!match) {
+    return null
+  }
+  return { name: match.plan.name, price: formatCedis(match.price, match.currency) }
+}
+
 export default class EnrolmentsController {
   async index({ auth, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
@@ -66,6 +84,7 @@ export default class EnrolmentsController {
       .preload('enrollmentStages', (stageQuery) =>
         stageQuery.preload('levelStage', (ls) => ls.preload('level')).orderBy('position')
       )
+      .preload('plans', (plansQuery) => plansQuery.preload('plan').orderBy('id', 'desc'))
       .orderBy('id')
 
     if (isInstructor && membership) {
@@ -124,6 +143,7 @@ export default class EnrolmentsController {
         guardianName: enrollment.learner.signup?.contactName ?? 'Adult learner',
         // The level the learner signed up for.
         signupLevel: { id: enrollment.levelId, name: enrollment.level.name },
+        plan: currentPlanFor(enrollment),
         stages: enrollment.enrollmentStages.map((stage) => ({
           levelStageId: stage.levelStageId,
           name: stage.levelStage?.name ?? 'Stage',
