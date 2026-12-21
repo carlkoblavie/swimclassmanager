@@ -10,6 +10,7 @@ import Enrollment from '#models/enrollment'
 import EnrollmentPlan from '#models/enrollment_plan'
 import Plan from '#models/plan'
 import type Program from '#models/program'
+import Purchase from '#models/purchase'
 import PurchaseItem from '#models/purchase_item'
 import type School from '#models/school'
 import SchoolLevelSetting from '#models/school_level_setting'
@@ -265,6 +266,119 @@ test.group('Purchases resolve to plans', (group) => {
     assert.lengthOf(await Enrollment.all(), 0)
     assert.lengthOf(await PurchaseItem.all(), 0)
     assert.lengthOf(await EnrollmentPlan.all(), 0)
+  })
+})
+
+function checkoutFor(products: ({ levelPublicId: string } | { planPublicId: string })[]) {
+  return {
+    ...checkout(products[0]),
+    learners: products.map((product, index) => ({
+      ...learner(product),
+      firstName: `Kofi ${index + 1}`,
+    })),
+  } as any
+}
+
+test.group('Purchases with two learners in one checkout', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+
+  test('the same plan twice registers two enrolments at twice the fee', async ({ assert }) => {
+    const { organisation, school, term } = await seedSchoolWithYear()
+    const { level, twiceWeekly } = await seedLevelWithPlans(organisation.id, school)
+
+    await purchaseService().captureRegistration(
+      school,
+      checkoutFor([{ planPublicId: twiceWeekly.publicId }, { planPublicId: twiceWeekly.publicId }])
+    )
+
+    const enrollments = await Enrollment.query().orderBy('id')
+    assert.lengthOf(enrollments, 2)
+    assert.notEqual(enrollments[0].learnerId, enrollments[1].learnerId)
+    assert.deepEqual(
+      enrollments.map((enrollment) => [enrollment.levelId, enrollment.price]),
+      [
+        [level.id, 12_000],
+        [level.id, 12_000],
+      ]
+    )
+
+    const purchase = await Purchase.firstOrFail()
+    assert.equal(purchase.totalAmount, 24_000)
+
+    const items = await PurchaseItem.query().orderBy('id')
+    assert.deepEqual(
+      items.map((item) => [item.enrollmentId, item.planId, item.amount]),
+      enrollments.map((enrollment) => [enrollment.id, twiceWeekly.id, 12_000])
+    )
+
+    const plans = await EnrollmentPlan.query().orderBy('id')
+    assert.deepEqual(
+      plans.map((row) => [row.enrollmentId, row.planId, row.termId, row.purchaseItemId]),
+      enrollments.map((enrollment, index) => [
+        enrollment.id,
+        twiceWeekly.id,
+        term.id,
+        items[index].id,
+      ])
+    )
+  })
+
+  test('a plan public id and an old level public id in one checkout each buy their plan', async ({
+    assert,
+  }) => {
+    const { organisation, school } = await seedSchoolWithYear()
+    const { level, backfilled, twiceWeekly } = await seedLevelWithPlans(organisation.id, school)
+
+    await purchaseService().captureRegistration(
+      school,
+      checkoutFor([{ planPublicId: twiceWeekly.publicId }, { levelPublicId: level.publicId! }])
+    )
+
+    const enrollments = await Enrollment.query().orderBy('id')
+    assert.deepEqual(
+      enrollments.map((enrollment) => enrollment.price),
+      [12_000, 7_500]
+    )
+
+    const purchase = await Purchase.firstOrFail()
+    assert.equal(purchase.totalAmount, 19_500)
+
+    const items = await PurchaseItem.query().orderBy('id')
+    assert.deepEqual(
+      items.map((item) => [item.planId, item.amount, item.levelPublicId]),
+      [
+        [twiceWeekly.id, 12_000, level.publicId],
+        [backfilled.id, 7_500, level.publicId],
+      ]
+    )
+
+    const plans = await EnrollmentPlan.query().orderBy('id')
+    assert.deepEqual(
+      plans.map((row) => [row.enrollmentId, row.planId, row.lessonsAllowed]),
+      [
+        [enrollments[0].id, twiceWeekly.id, 16],
+        [enrollments[1].id, backfilled.id, 8],
+      ]
+    )
+  })
+
+  test('the same plan twice through Paystack charges twice the fee', async ({ assert }) => {
+    const { organisation, school } = await seedSchoolWithYear()
+    const { twiceWeekly } = await seedLevelWithPlans(organisation.id, school)
+    const paystack = new FakePaystackClient()
+
+    const result = await purchaseService(paystack).initialize(
+      school,
+      checkoutFor([{ planPublicId: twiceWeekly.publicId }, { planPublicId: twiceWeekly.publicId }]),
+      context
+    )
+
+    assert.equal(result.purchase.totalAmount, 24_000)
+    assert.equal(paystack.initialized[0].amount, 24_000)
+    assert.lengthOf(await Enrollment.all(), 2)
+    const plans = await EnrollmentPlan.all()
+    assert.lengthOf(plans, 2)
+    assert.isTrue(plans.every((row) => row.planId === twiceWeekly.id))
   })
 })
 
