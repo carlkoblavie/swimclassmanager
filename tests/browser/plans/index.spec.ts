@@ -86,6 +86,8 @@ test.group('Plans menu', (group) => {
     await page.assertVisible(row.getByText('20 lessons'))
     await page.assertVisible(row.getByText('GHS 3,400.00'))
     await page.assertVisible(row.getByText('On website'))
+    // The index table has no cohort level column (the form still sets it).
+    await page.assertNotExists(page.getByRole('columnheader', { name: 'Cohort level' }))
     await page.assertNotExists(page.getByText('Not on the website'))
 
     const plans = await cataloguePlans(school)

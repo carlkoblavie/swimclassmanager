@@ -131,7 +131,6 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Plan</Table.Th>
-              <Table.Th>Cohort level</Table.Th>
               <Table.Th>Lessons per cycle</Table.Th>
               <Table.Th>Price</Table.Th>
               <Table.Th>This school</Table.Th>
@@ -145,12 +144,9 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
                   <Text fw={600} size="sm">
                     {plan.name}
                   </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{level.name}</Text>
                   {!level.availableAtSchool && (
                     <Text size="xs" c="dimmed">
-                      Level unavailable at this school
+                      Its level is unavailable at this school
                     </Text>
                   )}
                 </Table.Td>
