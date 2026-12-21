@@ -68,6 +68,7 @@ function Availability({
   onSaved: () => void
 }) {
   const [available, setAvailable] = useState(level.available)
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [processing, setProcessing] = useState(false)
 
   const save = () => {
@@ -75,12 +76,22 @@ function Availability({
       urlFor('level_settings.update', { id: level.id }),
       { available, ...(termId !== null ? { termId } : {}) },
       {
+        preserveState: 'errors',
         onSuccess: onSaved,
-        onStart: () => setProcessing(true),
+        onStart: () => {
+          setErrors({})
+          setProcessing(true)
+        },
         onFinish: () => setProcessing(false),
+        onError: (failed) => setErrors(failed as Record<string, string>),
       }
     )
   }
+
+  // Errors on fields the drawer has no input for (termId) still need showing.
+  const otherErrors = Object.entries(errors)
+    .filter(([field]) => field !== 'available')
+    .map(([, message]) => message)
 
   return (
     <Stack gap="sm" align="flex-start">
@@ -88,10 +99,16 @@ function Availability({
         label="Available to your school"
         checked={available}
         onChange={(event) => setAvailable(event.currentTarget.checked)}
+        error={errors.available}
       />
       <Text size="xs" c="dimmed">
         Prices are set on the Plans menu.
       </Text>
+      {otherErrors.map((message) => (
+        <Text key={message} c="red" size="sm">
+          {message}
+        </Text>
+      ))}
       <Button type="button" size="xs" loading={processing} onClick={save}>
         Save settings
       </Button>
