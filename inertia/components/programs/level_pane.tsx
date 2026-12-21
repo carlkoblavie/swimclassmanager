@@ -21,7 +21,7 @@ import StageBlock, {
 
 /**
  * A Level's header as the Programs page showed it: name, age group, audience, availability,
- * this school's fee and the selected term's lesson count, and its curriculum.
+ * the selected term's lesson count, and its curriculum.
  */
 export function LevelSummary({
   level,
@@ -85,11 +85,9 @@ export function LevelSummary({
             Capacity {level.capacity} ·{' '}
           </Text>
         )}
-        {level.fee.formatted}
         {typeof level.classesCount === 'number' && (
           <Text span size="sm" fw={600} c="dimmed">
-            {' '}
-            · {lessonCount} of {level.classesCount} lessons generated
+            {lessonCount} of {level.classesCount} lessons generated
           </Text>
         )}
       </Text>

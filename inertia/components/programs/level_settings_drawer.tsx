@@ -7,7 +7,6 @@ import {
   Group,
   Modal,
   NativeSelect,
-  NumberInput,
   Stack,
   Switch,
   Text,
@@ -29,14 +28,7 @@ export type LevelCurriculumOption = {
   stages: { position: number; name: string }[]
 }
 
-function formatCedis(amount: number): string {
-  return `GHS ${amount.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`
-}
-
-/** Asks before a change that affects what parents pay or what the Level teaches. */
+/** Asks before a change that affects what the Level teaches. */
 function ConfirmChange({
   message,
   confirmLabel,
@@ -65,8 +57,8 @@ function ConfirmChange({
   )
 }
 
-/** This school's fee and availability for the Level; a changed fee asks first. */
-function FeeAndAvailability({
+/** Whether this school runs the Level. Prices live on the Plans menu. */
+function Availability({
   level,
   termId,
   onSaved,
@@ -75,71 +67,51 @@ function FeeAndAvailability({
   termId: number | null
   onSaved: () => void
 }) {
-  // An empty fee falls back to the Level's default fee.
-  const overridden = level.fee.raw !== level.defaultFee.raw
-  const savedFee: string | number = overridden ? level.fee.raw / 100 : ''
-  const [fee, setFee] = useState<string | number>(savedFee)
   const [available, setAvailable] = useState(level.available)
-  const [confirming, setConfirming] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [processing, setProcessing] = useState(false)
 
-  const newFee = fee === '' ? null : Number(fee)
-  const newFeeLabel =
-    newFee === null ? `the default, ${level.defaultFee.formatted}` : formatCedis(newFee)
-
   const save = () => {
-    setConfirming(null)
     router.patch(
       urlFor('level_settings.update', { id: level.id }),
-      { fee: newFee, available, ...(termId !== null ? { termId } : {}) },
+      { available, ...(termId !== null ? { termId } : {}) },
       {
         preserveState: 'errors',
         onSuccess: onSaved,
-        onStart: () => setProcessing(true),
+        onStart: () => {
+          setErrors({})
+          setProcessing(true)
+        },
         onFinish: () => setProcessing(false),
         onError: (failed) => setErrors(failed as Record<string, string>),
       }
     )
   }
 
+  // Errors on fields the drawer has no input for (termId) still need showing.
+  const otherErrors = Object.entries(errors)
+    .filter(([field]) => field !== 'available')
+    .map(([, message]) => message)
+
   return (
     <Stack gap="sm" align="flex-start">
-      <NumberInput
-        label="Your fee (GHS)"
-        description={`Leave empty for the default, ${level.defaultFee.formatted}`}
-        value={fee}
-        onChange={setFee}
-        min={0}
-        decimalScale={2}
-        error={errors.fee}
-        w={240}
-      />
       <Switch
         label="Available to your school"
         checked={available}
         onChange={(event) => setAvailable(event.currentTarget.checked)}
+        error={errors.available}
       />
-      <Button
-        type="button"
-        size="xs"
-        loading={processing}
-        onClick={() =>
-          String(fee) === String(savedFee)
-            ? save()
-            : setConfirming(
-                `Change the fee for ${level.name} from ${level.fee.formatted} to ${newFeeLabel}?`
-              )
-        }
-      >
+      <Text size="xs" c="dimmed">
+        Prices are set on the Plans menu.
+      </Text>
+      {otherErrors.map((message) => (
+        <Text key={message} c="red" size="sm">
+          {message}
+        </Text>
+      ))}
+      <Button type="button" size="xs" loading={processing} onClick={save}>
         Save settings
       </Button>
-      <ConfirmChange
-        message={confirming}
-        confirmLabel="Change fee"
-        onCancel={() => setConfirming(null)}
-        onConfirm={save}
-      />
     </Stack>
   )
 }
@@ -254,7 +226,7 @@ function CurriculumLink({
 }
 
 /**
- * The Level's settings for program managers, in a drawer: this school's fee and
+ * The Level's settings for program managers, in a drawer: this school's
  * availability, and the curriculum link. Each save returns to the Level selection.
  */
 export default function LevelSettingsDrawer({
@@ -275,11 +247,8 @@ export default function LevelSettingsDrawer({
   return (
     <Drawer opened={opened} onClose={onClose} position="right" title="Level settings" size="md">
       {/* Saving closes the drawer; reopening starts from the saved values. */}
-      <Stack
-        gap="lg"
-        key={`${level.fee.raw}-${level.available}-${link.curriculumId}-${link.stageCount}`}
-      >
-        <FeeAndAvailability level={level} termId={termId} onSaved={onClose} />
+      <Stack gap="lg" key={`${level.available}-${link.curriculumId}-${link.stageCount}`}>
+        <Availability level={level} termId={termId} onSaved={onClose} />
         <Divider />
         <CurriculumLink
           level={level}

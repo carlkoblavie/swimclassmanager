@@ -1,11 +1,12 @@
+import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import Program from '#models/program'
 import SwimYear from '#models/swim_year'
-import type Level from '#models/level'
 import type School from '#models/school'
-import type SchoolLevelSetting from '#models/school_level_setting'
 import type LevelStage from '#models/level_stage'
 import type Term from '#models/term'
+import PlanCatalogLookup from '#services/plan_catalog_lookup'
+import type { CatalogEntry } from '#services/plan_catalog_lookup'
 
 function money(minorUnits: number) {
   return {
@@ -31,14 +32,25 @@ const BILLABLE_TERMS_COUNT = 1
  * Read model for the public customer purchase page: a school's available
  * levels (plans) grouped by program, priced with the school's effective fee,
  * alongside the current/upcoming swim year and its billable term.
+ *
+ * Which levels/plans are sellable, and at what price, is resolved once by
+ * PlanCatalogLookup (also used by the purchase flow) — this service only
+ * shapes that into the program/level/plan cards the API returns.
  */
+@inject()
 export default class CustomerCatalogService {
+  constructor(protected lookup: PlanCatalogLookup) {}
+
   /** All active programs that have at least one available level for the school. */
   async plansFor(school: School) {
-    const programs = await this.baseProgramQuery(school).orderBy('name')
+    const [programs, entries] = await Promise.all([
+      this.activeProgramsQuery(school).orderBy('name'),
+      this.lookup.sellableEntries(school),
+    ])
 
+    const entriesByProgramId = this.groupByProgramId(entries)
     const programCards = programs
-      .map((program) => this.programCard(program))
+      .map((program) => this.programCard(program, entriesByProgramId.get(program.id) ?? []))
       .filter((program) => program.levels.length > 0)
 
     return {
@@ -50,29 +62,36 @@ export default class CustomerCatalogService {
 
   /** One active program (by public id) with its available levels. */
   async programPlanFor(school: School, programPublicId: string) {
-    const program = await this.baseProgramQuery(school)
+    const program = await this.activeProgramsQuery(school)
       .where('publicId', programPublicId)
       .firstOrFail()
+
+    const entries = await this.lookup.sellableEntries(school, { programId: program.id })
 
     return {
       school: this.schoolBlock(school),
       swimYear: await this.currentSwimYear(school),
-      program: this.programCard(program),
+      program: this.programCard(program, entries),
     }
   }
 
-  private baseProgramQuery(school: School) {
+  private activeProgramsQuery(school: School) {
     return Program.query()
       .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
       .withScopes((scopes) => scopes.active())
-      .preload('levels', (levelsQuery) =>
-        levelsQuery
-          .preload('schoolLevelSettings', (settingsQuery) =>
-            settingsQuery.where('schoolId', school.id)
-          )
-          .preload('stages', (stagesQuery) => stagesQuery.orderBy('position'))
-          .orderBy('id')
-      )
+  }
+
+  private groupByProgramId(entries: CatalogEntry[]): Map<number, CatalogEntry[]> {
+    const map = new Map<number, CatalogEntry[]>()
+    for (const entry of entries) {
+      const existing = map.get(entry.level.programId)
+      if (existing) {
+        existing.push(entry)
+      } else {
+        map.set(entry.level.programId, [entry])
+      }
+    }
+    return map
   }
 
   private schoolBlock(school: School) {
@@ -83,44 +102,48 @@ export default class CustomerCatalogService {
     }
   }
 
-  private programCard(program: Program) {
-    const preloaded = program.$preloaded as { levels?: Level[] }
-    const levels = (preloaded.levels ?? [])
-      .map((level) => this.levelCard(level))
-      .filter((card): card is NonNullable<typeof card> => card !== null)
+  private programCard(program: Program, entries: CatalogEntry[]) {
+    const levels = entries.map((entry) => this.levelCard(entry))
+    const plans = entries.map((entry) => this.planCard(entry))
 
     return {
       publicId: program.publicId,
       name: program.name,
       description: program.description,
       levels,
+      plans,
     }
   }
 
-  // A level is purchasable when its school setting is available (or absent,
-  // which defaults to available). Fee falls back to the level default.
-  private levelCard(level: Level) {
-    const preloaded = level.$preloaded as {
-      schoolLevelSettings?: SchoolLevelSetting[]
-      stages?: LevelStage[]
-    }
-    const setting = (preloaded.schoolLevelSettings ?? [])[0]
-    const available = setting?.available ?? true
-    if (!available) {
-      return null
-    }
+  // One catalogue card per sellable plan: the plan's own name/description
+  // (falling back to the level's description when the plan has none).
+  // Code/ageGroup/audience/capacity/stageCount come from the owning level.
+  private levelCard(entry: CatalogEntry) {
+    const { level, plan } = entry
+    const preloaded = level.$preloaded as { stages?: LevelStage[] }
 
     return {
-      publicId: level.publicId,
+      publicId: entry.publicId,
       code: level.code,
-      name: level.name,
-      description: level.description,
+      name: plan.name,
+      description: plan.description ?? level.description,
       ageGroup: level.ageGroup,
       audience: level.audience,
-      fee: money(setting?.fee ?? level.defaultFee),
+      fee: money(entry.fee),
       capacity: level.capacity,
-      lessonsToComplete: level.classesCount,
+      lessonsToComplete: entry.lessonsPerCycle,
       stageCount: (preloaded.stages ?? []).length,
+    }
+  }
+
+  private planCard(entry: CatalogEntry) {
+    const plan = entry.plan
+    return {
+      publicId: plan.publicId,
+      levelPublicId: entry.level.publicId,
+      name: plan.name,
+      fee: money(entry.fee),
+      lessonsPerCycle: plan.lessonsPerCycle,
     }
   }
 

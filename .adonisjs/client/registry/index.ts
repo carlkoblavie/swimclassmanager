@@ -312,6 +312,42 @@ const routes = {
     tokens: [{"old":"/levels/:id/curriculum","type":0,"val":"levels","end":""},{"old":"/levels/:id/curriculum","type":1,"val":"id","end":""},{"old":"/levels/:id/curriculum","type":0,"val":"curriculum","end":""}],
     types: placeholder as Registry['level_curricula.update']['types'],
   },
+  'plans.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/plans',
+    tokens: [{"old":"/plans","type":0,"val":"plans","end":""}],
+    types: placeholder as Registry['plans.index']['types'],
+  },
+  'plans.create': {
+    methods: ["GET","HEAD"],
+    pattern: '/plans/create',
+    tokens: [{"old":"/plans/create","type":0,"val":"plans","end":""},{"old":"/plans/create","type":0,"val":"create","end":""}],
+    types: placeholder as Registry['plans.create']['types'],
+  },
+  'plans.store': {
+    methods: ["POST"],
+    pattern: '/plans',
+    tokens: [{"old":"/plans","type":0,"val":"plans","end":""}],
+    types: placeholder as Registry['plans.store']['types'],
+  },
+  'plans.edit': {
+    methods: ["GET","HEAD"],
+    pattern: '/plans/:id/edit',
+    tokens: [{"old":"/plans/:id/edit","type":0,"val":"plans","end":""},{"old":"/plans/:id/edit","type":1,"val":"id","end":""},{"old":"/plans/:id/edit","type":0,"val":"edit","end":""}],
+    types: placeholder as Registry['plans.edit']['types'],
+  },
+  'plans.update': {
+    methods: ["PUT","PATCH"],
+    pattern: '/plans/:id',
+    tokens: [{"old":"/plans/:id","type":0,"val":"plans","end":""},{"old":"/plans/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['plans.update']['types'],
+  },
+  'plans.destroy': {
+    methods: ["DELETE"],
+    pattern: '/plans/:id',
+    tokens: [{"old":"/plans/:id","type":0,"val":"plans","end":""},{"old":"/plans/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['plans.destroy']['types'],
+  },
   'swim_years.index': {
     methods: ["GET","HEAD"],
     pattern: '/settings/swim-years',

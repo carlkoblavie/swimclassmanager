@@ -11,12 +11,10 @@ export default class LevelSettingsController {
       .where('id', params.id)
       .withScopes((scopes) => scopes.forOrganisation(user.activeOrganisationId!))
       .firstOrFail()
-    const { fee, available, termId } = await request.validateUsing(updateLevelSettingsValidator)
+    const { available, termId } = await request.validateUsing(updateLevelSettingsValidator)
 
-    await SchoolLevelSetting.updateOrCreate(
-      { schoolId, levelId: level.id },
-      { fee: fee === null ? null : Math.round(fee * 100), available }
-    )
+    // Prices live on Plans now; this only says whether the school runs the Level.
+    await SchoolLevelSetting.updateOrCreate({ schoolId, levelId: level.id }, { available })
 
     session.flash('success', 'Level settings updated.')
     return response

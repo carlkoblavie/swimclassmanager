@@ -22,7 +22,6 @@ export default function EditProgram({ program, termId, curriculumOptions }: Page
         name: level.name,
         ageGroup: level.ageGroup,
         description: level.description,
-        defaultFee: String(level.defaultFee),
         classesCount: level.classesCount === null ? '' : String(level.classesCount),
         audience: level.audience,
         curriculumId: level.curriculumId === null ? '' : String(level.curriculumId),

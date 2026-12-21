@@ -18,10 +18,6 @@ import type { storeProgramValidator, updateProgramValidator } from '#validators/
 type StoreData = Infer<typeof storeProgramValidator>
 type UpdateData = Infer<typeof updateProgramValidator>
 
-function toMinorUnits(cedis: number): number {
-  return Math.round(cedis * 100)
-}
-
 // Codes are strictly system-generated with platform-continuous numbers per
 // tier; this state carries every existing code plus ones reserved in-batch.
 export type CodeState = { levelCodes: string[]; stageCodes: string[] }
@@ -88,6 +84,44 @@ export async function deleteSkills(
   await LevelStageSkill.query({ client: trx }).whereIn('id', skillIds).delete()
 }
 
+/**
+ * Clear the way to delete these levels: their plans go too (school plan
+ * settings cascade), unless one of them has been sold — then the level must
+ * stay, and the caller's transaction rolls back.
+ */
+async function removeLevelPlans(
+  levels: { id: number; name: string }[],
+  trx: TransactionClientContract
+): Promise<void> {
+  if (levels.length === 0) {
+    return
+  }
+  const plans = await trx
+    .from('plans')
+    .whereIn(
+      'level_id',
+      levels.map((level) => level.id)
+    )
+    .select('id', 'level_id')
+  if (plans.length === 0) {
+    return
+  }
+  const planIds = plans.map((plan: { id: number }) => plan.id)
+  const [enrollmentPlan, purchaseItem] = await Promise.all([
+    trx.from('enrollment_plans').whereIn('plan_id', planIds).select('plan_id').first(),
+    trx.from('purchase_items').whereIn('plan_id', planIds).select('plan_id').first(),
+  ])
+  const soldPlanId = (enrollmentPlan ?? purchaseItem)?.plan_id as number | undefined
+  if (soldPlanId !== undefined) {
+    const soldLevelId = plans.find((plan: { id: number }) => plan.id === soldPlanId)?.level_id
+    const level = levels.find((candidate) => candidate.id === soldLevelId) ?? levels[0]
+    throw new ProgramAuthoringException(
+      `${level.name} has plans that have been sold, so it can't be removed. Remove or hide it from sale in Plans instead.`
+    )
+  }
+  await trx.from('plans').whereIn('id', planIds).delete()
+}
+
 export default class ProgramAuthoringService {
   private levelCurricula = new LevelCurriculumService()
 
@@ -112,8 +146,8 @@ export default class ProgramAuthoringService {
   }
 
   /**
-   * Create a program and its levels in one transaction, converting each
-   * level fee from cedis to minor units.
+   * Create a program and its levels in one transaction. Levels carry no
+   * price — what the website sells (and for how much) lives on Plans.
    */
   async create(data: StoreData, accountName: string, organisationId: number): Promise<Program> {
     return db.transaction(async (trx) => {
@@ -135,7 +169,8 @@ export default class ProgramAuthoringService {
           name: input.name,
           ageGroup: input.ageGroup,
           description: input.description,
-          defaultFee: toMinorUnits(input.defaultFee),
+          // Fees live on Plans; the legacy column stays for old rows.
+          defaultFee: 0,
           classesCount: input.classesCount,
           audience: input.audience,
           code: reserveLevelCode(program.code, codes),
@@ -157,6 +192,9 @@ export default class ProgramAuthoringService {
       const levelIds = levels.map((level) => level.id)
 
       if (levelIds.length > 0) {
+        // Unsold plans go with their levels; a sold one refuses the delete.
+        await removeLevelPlans(levels, trx)
+
         // Classes cascade their lessons, lesson activities, and class skills.
         await SwimmingClass.query({ client: trx }).whereIn('levelId', levelIds).delete()
 
@@ -174,7 +212,7 @@ export default class ProgramAuthoringService {
           await LevelStage.query({ client: trx }).whereIn('id', stageIds).delete()
         }
 
-        // School fee/availability settings cascade with their levels.
+        // School level settings (availability) cascade with their levels.
         await Level.query({ client: trx }).whereIn('id', levelIds).delete()
       }
 
@@ -205,7 +243,6 @@ export default class ProgramAuthoringService {
           name: input.name,
           ageGroup: input.ageGroup,
           description: input.description,
-          defaultFee: toMinorUnits(input.defaultFee),
           classesCount: input.classesCount,
           audience: input.audience,
         }
@@ -220,7 +257,8 @@ export default class ProgramAuthoringService {
         } else {
           const created = new Level()
           created.programId = program.id
-          created.merge({ ...attrs, code: reserveLevelCode(program.code, codes) })
+          // Fees live on Plans; the legacy column stays for old rows.
+          created.merge({ ...attrs, defaultFee: 0, code: reserveLevelCode(program.code, codes) })
           created.useTransaction(trx)
           await created.save()
           level = created
@@ -237,6 +275,7 @@ export default class ProgramAuthoringService {
           if (usedLevel) {
             throw new ProgramAuthoringException('A level with classes cannot be removed.')
           }
+          await removeLevelPlans([level], trx)
           level.useTransaction(trx)
           await level.delete()
         }

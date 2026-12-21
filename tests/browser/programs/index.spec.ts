@@ -18,7 +18,7 @@ test.group('Programs index', (group) => {
     return truncate
   })
 
-  test('lists programs with their levels and each level fee', async ({
+  test('lists programs with their levels, and no fee (prices live on Plans)', async ({
     visit,
     route,
     browserContext,
@@ -53,12 +53,12 @@ test.group('Programs index', (group) => {
     const cards = page.getByRole('list', { name: 'Programs', exact: true })
     await page.assertVisible(cards.getByText('Learn to Swim'))
 
-    // The program's page lists its levels with age group and fee.
+    // The program's page lists its levels with age group; no fee.
     const programPage = await visit(`${route('programs.index')}?programId=${program.id}`)
     const details = programPage.getByRole('region', { name: 'Details', exact: true })
     await programPage.assertVisible(details.getByText('Beginners'))
     await programPage.assertVisible(details.getByText('4-7'))
-    await programPage.assertVisible(details.getByText('GHS 50.00'))
+    await programPage.assertNotExists(details.getByText(/GHS/))
   })
 
   test('shows an empty-catalog message', async ({ visit, route, browserContext }) => {
@@ -71,7 +71,7 @@ test.group('Programs index', (group) => {
     await page.assertVisible('text=No programs yet')
   })
 
-  test('a level fee and availability reflect the viewing school, not another school', async ({
+  test('a level availability reflects the viewing school, not another school', async ({
     visit,
     route,
     browserContext,
@@ -104,8 +104,8 @@ test.group('Programs index', (group) => {
     await browserContext.loginAs(userB)
 
     const page = await visit(`${route('programs.index')}?programId=${program.id}`)
-    await page.assertVisible('text=GHS 50.00')
-    await page.assertNotExists('text=GHS 40.00')
+    await page.assertVisible('text=Beginners')
+    await page.assertNotExists(page.getByText(/GHS/))
     await page.assertNotExists('text=Unavailable')
   })
 

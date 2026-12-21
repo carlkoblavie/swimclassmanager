@@ -33,7 +33,6 @@ const levelObject = {
   name: vine.string().trim().minLength(1).maxLength(120),
   ageGroup: vine.string().trim().minLength(1).maxLength(80),
   description: vine.string().trim().minLength(1).maxLength(2000),
-  defaultFee: vine.number().min(0).decimal([0, 2]), // cedis; converted to minor units in the service
   classesCount: vine.number().withoutDecimals().positive(),
   audience: vine.enum([LevelAudience.CHILD, LevelAudience.ADULT]),
   curriculumId: vine.number().withoutDecimals().positive().nullable().optional(),

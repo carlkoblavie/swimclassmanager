@@ -197,7 +197,7 @@ router
 
 // Swim programs — curriculum management plus stage staffing (Admin/Head Coach).
 // The index also opens read-only to anyone who schedules lessons (lead
-// instructors schedule their stages there). Also per-level fee/availability.
+// instructors schedule their stages there). Also per-level availability (prices live on Plans).
 router
   .group(() => {
     router
@@ -226,6 +226,21 @@ router
   .use(middleware.forcePasswordChange())
   .use(middleware.completeProfile())
   .use(middleware.activeSchool())
+
+// Plans — everything sold on the website (price, lessons per cycle, the cohort
+// Level it gives access to), with per-school price and availability.
+router
+  .group(() => {
+    router
+      .resource('plans', controllers.Plans)
+      .except(['show'])
+      .where('id', router.matchers.number())
+  })
+  .use(middleware.auth())
+  .use(middleware.forcePasswordChange())
+  .use(middleware.completeProfile())
+  .use(middleware.activeSchool())
+  .use(middleware.authorize('program.manage'))
 
 // School settings — swim years and terms, managed by Admin/Head Coach.
 router

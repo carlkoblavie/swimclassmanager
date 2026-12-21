@@ -5,7 +5,7 @@ import Organisation from '#models/organisation'
 import SchoolLevelSetting from '#models/school_level_setting'
 import SwimYear from '#models/swim_year'
 import { DateTime } from 'luxon'
-import { seedRoles, seedCurriculum } from '#tests/helpers'
+import { putLevelsOnSale, seedRoles, seedCurriculum } from '#tests/helpers'
 
 async function publishedSchool() {
   const school = await SchoolFactory.merge({ slug: 'seaside-main' }).create()
@@ -27,6 +27,7 @@ test.group('Customer plans API', (group) => {
   }) => {
     const { school } = await publishedSchool()
     const { program, level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale()
 
     const swimYear = await SwimYear.create({
       schoolId: school.id,
@@ -70,6 +71,7 @@ test.group('Customer plans API', (group) => {
     const { school } = await publishedSchool()
     const { level } = await seedCurriculum({ organisationId: school.organisationId })
     await SchoolLevelSetting.create({ schoolId: school.id, levelId: level.id, available: false })
+    await putLevelsOnSale()
 
     const response = await client.get('/api/register/seaside-swim/seaside-main/plans')
 
@@ -80,6 +82,7 @@ test.group('Customer plans API', (group) => {
   test('a single program is fetched by its public id', async ({ client, assert }) => {
     const { school } = await publishedSchool()
     const { program, level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale()
 
     const response = await client.get(
       `/api/register/seaside-swim/seaside-main/programs/${program.publicId}/levels`
@@ -100,6 +103,7 @@ test.group('Customer plans API', (group) => {
     const { school } = await publishedSchool()
     await seedCurriculum({ program: 'Own Program', organisationId: school.organisationId })
     await seedCurriculum({ program: 'Other Program' })
+    await putLevelsOnSale()
 
     const response = await client.get('/api/register/seaside-swim/seaside-main/plans')
 

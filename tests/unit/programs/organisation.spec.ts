@@ -16,7 +16,6 @@ const payload = (name: string) => ({
       name: 'Beginner',
       ageGroup: '4-7',
       description: 'x',
-      defaultFee: 50,
       classesCount: 8,
       audience: 'child' as const,
     },

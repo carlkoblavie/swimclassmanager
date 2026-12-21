@@ -12,7 +12,7 @@ import TermPayment from '#models/term_payment'
 import SwimYear from '#models/swim_year'
 import PaystackClient from '#services/paystack_client'
 import { SchoolFactory } from '#database/factories/school_factory'
-import { seedCurriculum, seedRoles } from '#tests/helpers'
+import { putLevelsOnSale, seedCurriculum, seedRoles } from '#tests/helpers'
 
 class FakePaystackClient extends PaystackClient {
   initialized: any[] = []
@@ -73,6 +73,7 @@ async function seedPurchasableContext() {
     level: 'Swim without Stress',
     organisationId: school.organisationId,
   })
+  await putLevelsOnSale(school.organisationId)
   const swimYear = await SwimYear.create({
     schoolId: school.id,
     name: '2026',
@@ -134,6 +135,7 @@ test.group('Customer purchases API', (group) => {
     cleanup(() => app.container.restore(PaystackClient))
     await seedPurchasableContext()
     const { level: foreignLevel } = await seedCurriculum({ program: 'Other Program' })
+    await putLevelsOnSale()
 
     const response = await client
       .post('/api/register/seaside-swim/seaside-main/purchases')
@@ -213,7 +215,7 @@ test.group('Customer purchases API', (group) => {
     )
   })
 
-  test('captures a registration submission without checkout', async (ctx) => {
+  test('captures a registration as a pending manual-invoice purchase without checkout', async (ctx) => {
     const { school, level } = await seedPurchasableContext()
     const response = await ctx.client
       .post('/api/register/seaside-swim/seaside-main/purchases')
@@ -230,13 +232,15 @@ test.group('Customer purchases API', (group) => {
     ctx.assert.equal(signup.contactName, 'Ama Mensah')
     ctx.assert.lengthOf(signup.learners, 1)
     ctx.assert.equal(signup.learners[0].firstName, 'Kofi')
-    ctx.assert.equal(
-      await Purchase.query()
-        .count('* as total')
-        .first()
-        .then((row) => Number(row!.$extras.total)),
-      0
-    )
+
+    // A registration enters the manual-invoice pipeline: one PENDING purchase,
+    // priced like a checkout, but never sent to Paystack.
+    const purchases = await Purchase.query().preload('items')
+    ctx.assert.lengthOf(purchases, 1)
+    ctx.assert.equal(purchases[0].signupId, signup.id)
+    ctx.assert.equal(purchases[0].status, 'pending')
+    ctx.assert.equal(purchases[0].totalAmount, level.defaultFee)
+    ctx.assert.lengthOf(purchases[0].items, 1)
     ctx.assert.equal(
       await PaymentTransaction.query()
         .count('* as total')
@@ -277,7 +281,10 @@ test.group('Customer purchases API', (group) => {
     const payments = await TermPayment.query().where('enrollmentId', enrollment.id)
     ctx.assert.isTrue(
       payments.every(
-        (payment) => payment.status === 'success' && payment.paymentTransactionId === transaction.id
+        (payment) =>
+          payment.status === 'success' &&
+          payment.paymentTransactionId === transaction.id &&
+          payment.amountPaid === payment.amount
       )
     )
   })

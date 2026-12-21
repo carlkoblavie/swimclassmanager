@@ -619,6 +619,78 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/level_curricula_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'plans.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/plans'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['index']>>>
+    }
+  }
+  'plans.create': {
+    methods: ["GET","HEAD"]
+    pattern: '/plans/create'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/plan').newPlanQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['create']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'plans.store': {
+    methods: ["POST"]
+    pattern: '/plans'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/plan').planValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/plan').planValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'plans.edit': {
+    methods: ["GET","HEAD"]
+    pattern: '/plans/:id/edit'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['edit']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['edit']>>>
+    }
+  }
+  'plans.update': {
+    methods: ["PUT","PATCH"]
+    pattern: '/plans/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/plan').planValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/plan').planValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'plans.destroy': {
+    methods: ["DELETE"]
+    pattern: '/plans/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plans_controller').default['destroy']>>>
+    }
+  }
   'swim_years.index': {
     methods: ["GET","HEAD"]
     pattern: '/settings/swim-years'

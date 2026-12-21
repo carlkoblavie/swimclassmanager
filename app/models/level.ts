@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { LevelSchema } from '#database/schema'
 import Curriculum from '#models/curriculum'
 import LevelStage from '#models/level_stage'
+import Plan from '#models/plan'
 import Program from '#models/program'
 import SchoolLevelSetting from '#models/school_level_setting'
 import SwimmingClass from '#models/swimming_class'
@@ -28,6 +29,9 @@ export default class Level extends LevelSchema {
 
   @hasMany(() => SchoolLevelSetting)
   declare schoolLevelSettings: HasMany<typeof SchoolLevelSetting>
+
+  @hasMany(() => Plan)
+  declare plans: HasMany<typeof Plan>
 
   /** Levels whose Program belongs to the organisation. */
   static forOrganisation = scope((query, organisationId: number) => {

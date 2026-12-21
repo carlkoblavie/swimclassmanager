@@ -11,6 +11,7 @@ import SwimmingClass from '#models/swimming_class'
 import Term from '#models/term'
 import ClassLesson from '#models/class_lesson'
 import EnrollmentStage from '#models/enrollment_stage'
+import EnrollmentPlan from '#models/enrollment_plan'
 
 export default class Enrollment extends EnrollmentSchema {
   @beforeCreate()
@@ -43,6 +44,9 @@ export default class Enrollment extends EnrollmentSchema {
 
   @hasMany(() => EnrollmentStage)
   declare enrollmentStages: HasMany<typeof EnrollmentStage>
+
+  @hasMany(() => EnrollmentPlan)
+  declare plans: HasMany<typeof EnrollmentPlan>
 
   @manyToMany(() => ClassLesson, {
     pivotTable: 'enrollment_lessons',
