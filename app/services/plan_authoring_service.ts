@@ -22,12 +22,19 @@ export default class PlanAuthoringService {
     return this.save(plan, data, schoolId)
   }
 
-  /** A sold plan keeps its level: enrolments already bought into that cohort. */
+  /**
+   * A sold plan keeps its level: enrolments already bought into that cohort.
+   * An unsold plan moved to another level drops its legacy level id, so the
+   * website's old level id no longer enrols children into the new level.
+   */
   async update(plan: Plan, data: PlanData, schoolId: number): Promise<Plan> {
-    if (data.levelId !== plan.levelId && (await this.isSold(plan))) {
-      throw new PlanAuthoringException(
-        `${plan.name} has been bought, so its cohort level can't change.`
-      )
+    if (data.levelId !== plan.levelId) {
+      if (await this.isSold(plan)) {
+        throw new PlanAuthoringException(
+          `${plan.name} has been bought, so its cohort level can't change.`
+        )
+      }
+      plan.legacyLevelPublicId = null
     }
     return this.save(plan, data, schoolId)
   }

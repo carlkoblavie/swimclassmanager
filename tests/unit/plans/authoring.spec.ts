@@ -188,4 +188,40 @@ test.group('Plan authoring', (group) => {
     const moved = await Plan.findOrFail(plan.id)
     assert.equal(moved.levelId, levels[0].id)
   })
+
+  test("moving an unsold plan to another level clears its legacy level id", async ({
+    assert,
+  }) => {
+    const { school, levels } = await programWithLevels(['Starter', 'Watersmart'])
+    const plan = await Plan.findByOrFail('levelId', levels[1].id)
+    assert.equal(plan.legacyLevelPublicId, levels[1].publicId)
+
+    await new PlanAuthoringService().update(
+      plan,
+      planInput(plan, { levelId: levels[0].id }),
+      school.id
+    )
+
+    const moved = await Plan.findOrFail(plan.id)
+    assert.isNull(moved.legacyLevelPublicId)
+    // The old level id no longer resolves to the moved plan.
+    const resolved = await new PlanCatalogLookup().resolve(school, [levels[1].publicId!])
+    assert.notEqual(resolved.get(levels[1].publicId!)?.plan?.id, plan.id)
+  })
+
+  test("saving an unsold plan on the same level keeps its legacy level id", async ({
+    assert,
+  }) => {
+    const { school, levels } = await programWithLevels(['Starter'])
+    const plan = await Plan.findByOrFail('levelId', levels[0].id)
+
+    await new PlanAuthoringService().update(
+      plan,
+      planInput(plan, { name: 'Renamed' }),
+      school.id
+    )
+
+    const fresh = await Plan.findOrFail(plan.id)
+    assert.equal(fresh.legacyLevelPublicId, levels[0].publicId)
+  })
 })
