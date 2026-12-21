@@ -6,7 +6,6 @@ import type SwimmingClass from '#models/swimming_class'
 import type Term from '#models/term'
 import PlanUsageService, { type PlanUsage } from '#services/plan_usage_service'
 import { nextCycle } from '#services/school_cycles'
-import { WEEKDAY_NAMES } from '#transformers/swimming_class_transformer'
 import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
 import { EnrollmentStatus } from '#values/enrollment_status'
 
@@ -27,26 +26,8 @@ export type RosterChild = {
 }
 
 export type ClassRoster = {
-  termId: number
   termName: string
-  /** The class's weekly slots with lessons still to come in the cycle. */
-  slots: {
-    weekday: number
-    label: string
-    startTime: string | null
-    upcoming: number
-  }[]
   children: RosterChild[]
-  /** Children of the class's Level not on the roster yet, to schedule. */
-  others: { enrollmentId: number; name: string; planName: string | null }[]
-}
-
-function formatTime(value: string | null): string {
-  if (!value) {
-    return 'time not set'
-  }
-  const parsed = DateTime.fromFormat(value, 'HH:mm')
-  return parsed.isValid ? parsed.toFormat('h:mm a') : value
 }
 
 /**
@@ -149,44 +130,6 @@ export default class ClassRosterService {
       })
       .sort((a, b) => a.name.localeCompare(b.name))
 
-    const rosterIds = new Set(children.map((child) => child.enrollmentId))
-    const others = levelChildren
-      .filter((enrollment) => !rosterIds.has(enrollment.id))
-      .map((enrollment) => ({
-        enrollmentId: enrollment.id,
-        name: name(enrollment),
-        planName:
-          thisCycle.find((candidate) => candidate.enrollmentId === enrollment.id)?.plan.name ??
-          null,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name))
-
-    const today = DateTime.now().toISODate()!
-    const slots = new Map<string, ClassRoster['slots'][number]>()
-    for (const lesson of lessons) {
-      if (lesson.date.toISODate()! < today) {
-        continue
-      }
-      const startTime = lesson.startTime ?? swimmingClass.startTime
-      const key = `${lesson.date.weekday}:${startTime}`
-      const slot = slots.get(key) ?? {
-        weekday: lesson.date.weekday,
-        label: `${WEEKDAY_NAMES[lesson.date.weekday]}s at ${formatTime(startTime)}`,
-        startTime,
-        upcoming: 0,
-      }
-      slot.upcoming += 1
-      slots.set(key, slot)
-    }
-
-    return {
-      termId: term.id,
-      termName: term.name,
-      slots: [...slots.values()].sort(
-        (a, b) => a.weekday - b.weekday || (a.startTime ?? '').localeCompare(b.startTime ?? '')
-      ),
-      children,
-      others,
-    }
+    return { termName: term.name, children }
   }
 }

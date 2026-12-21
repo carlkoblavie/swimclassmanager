@@ -71,9 +71,7 @@ export type PlanUsageSummary = {
 
 /** A class's children in one cycle with their plan usage (ClassRosterService). */
 export type ClassRoster = {
-  termId: number
   termName: string
-  slots: { weekday: number; label: string; startTime: string | null; upcoming: number }[]
   children: {
     enrollmentId: number
     name: string
@@ -81,5 +79,4 @@ export type ClassRoster = {
     lessonIds: number[]
     warnings: PlanWarning[]
   }[]
-  others: { enrollmentId: number; name: string; planName: string | null }[]
 }

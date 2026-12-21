@@ -444,9 +444,7 @@ export default function ClassPageBody({
           </Card>
         )}
 
-        {!focusedLessonId && roster && (
-          <ClassRoster classId={swimmingClass.id} roster={roster} lessons={swimmingClass.lessons} />
-        )}
+        {!focusedLessonId && roster && <ClassRoster roster={roster} />}
 
         {/* Lessons */}
         {!focusedLessonId && (

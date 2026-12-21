@@ -1,5 +1,4 @@
 import { test } from '@japa/runner'
-import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import { UserFactory } from '#database/factories/user_factory'
@@ -177,35 +176,6 @@ test.group('Plan usage', (group) => {
     await page.assertVisible(row('Esi Mensah'))
     await page.assertNotExists(row('Ama Mensah'))
     await page.assertNotExists(row('Kojo Mensah'))
-  })
-
-  test('scheduling a child past their plan from the roster is refused with what is left', async ({
-    visit,
-    route,
-    browserContext,
-    assert,
-  }) => {
-    const { manager, quarter, child, classQs, swimmingClass } = await setup()
-    // Kojo's Quarter plan is used up: all 10 lessons scheduled.
-    const { enrollment } = await child('Kojo', quarter, 10)
-    await browserContext.loginAs(manager)
-
-    const page = await visit(route('programs.index', {}, { qs: classQs }))
-    await page.getByLabel('Schedule a child').first().click()
-    await page.getByRole('option', { name: 'Kojo Mensah' }).click()
-    await page.getByLabel('Onto').first().click()
-    await page.getByRole('option', { name: /^Mondays at 9:00 AM/ }).click()
-    await page.getByRole('button', { name: 'Schedule', exact: true }).click()
-
-    await page.assertVisible(
-      page.getByText(/Kojo Mensah has 0 lessons left on this plan for Cycle Two/).first()
-    )
-    const booked = await db
-      .from('enrollment_lessons')
-      .join('class_lessons', 'class_lessons.id', 'enrollment_lessons.class_lesson_id')
-      .where('enrollment_lessons.enrollment_id', enrollment.id)
-      .where('class_lessons.swimming_class_id', swimmingClass.id)
-    assert.lengthOf(booked, 10)
   })
 
   test('the learner and enrolment pages show the plan’s usage', async ({
