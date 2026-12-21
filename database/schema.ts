@@ -679,7 +679,7 @@ export class ProgramSchema extends BaseModel {
 }
 
 export class PurchaseItemSchema extends BaseModel {
-  static $columns = ['amount', 'createdAt', 'currency', 'enrollmentId', 'id', 'learnerId', 'levelId', 'levelName', 'levelPublicId', 'purchaseId', 'updatedAt'] as const
+  static $columns = ['amount', 'createdAt', 'currency', 'enrollmentId', 'id', 'learnerId', 'levelId', 'levelName', 'levelPublicId', 'planId', 'planName', 'purchaseId', 'updatedAt'] as const
   $columns = PurchaseItemSchema.$columns
   @column()
   declare amount: number
@@ -699,6 +699,10 @@ export class PurchaseItemSchema extends BaseModel {
   declare levelName: string
   @column()
   declare levelPublicId: string
+  @column()
+  declare planId: number | null
+  @column()
+  declare planName: string | null
   @column()
   declare purchaseId: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })

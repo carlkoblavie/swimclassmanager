@@ -6,19 +6,18 @@ import env from '#start/env'
 import { appUrl } from '#config/app'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import Enrollment from '#models/enrollment'
-import Level from '#models/level'
 import PaymentTransaction from '#models/payment_transaction'
 import Purchase from '#models/purchase'
 import Signup from '#models/signup'
 import SwimYear from '#models/swim_year'
 import TermPayment from '#models/term_payment'
 import PaystackClient from '#services/paystack_client'
+import PlanCatalogLookup, { type CatalogEntry } from '#services/plan_catalog_lookup'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { PaymentStatus } from '#values/payment_status'
 import { PurchaseStatus } from '#values/purchase_status'
+import type Level from '#models/level'
 import type School from '#models/school'
-import type Program from '#models/program'
-import type SchoolLevelSetting from '#models/school_level_setting'
 import type Term from '#models/term'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { Infer } from '@vinejs/vine/types'
@@ -28,10 +27,14 @@ const RESERVATION_MINUTES = 30
 const BILLABLE_TERMS_COUNT = 1
 
 type CheckoutInput = Infer<typeof initializeCustomerPurchaseValidator>
+type LearnerInput = NonNullable<CheckoutInput['learners']>[number]
 
 @inject()
 export default class CustomerPurchaseService {
-  constructor(protected paystack: PaystackClient) {}
+  constructor(
+    protected paystack: PaystackClient,
+    protected catalog: PlanCatalogLookup
+  ) {}
 
   async captureInquiry(school: School, input: CheckoutInput): Promise<Signup> {
     return Signup.create({
@@ -58,9 +61,9 @@ export default class CustomerPurchaseService {
     }
     const billableTerms = terms.slice(0, BILLABLE_TERMS_COUNT)
 
-    const levels = await this.loadLevels(
+    const entries = await this.catalog.resolve(
       school,
-      learnerInputs.map((learner) => learner.levelPublicId)
+      learnerInputs.map((learner) => this.productPublicId(learner))
     )
 
     // A registration is a manual-invoice purchase: it is created PENDING (no
@@ -95,54 +98,18 @@ export default class CustomerPurchaseService {
       let totalAmount = 0
 
       for (const learnerInput of learnerInputs) {
-        const level = levels.get(learnerInput.levelPublicId)
-        if (!level) {
-          throw new CustomerPurchaseException('One or more selected levels are not available.')
-        }
-
-        const price = this.effectiveLevelFee(level)
-        const itemAmount = price * billableTerms.length
-        totalAmount += itemAmount
-
-        await this.assertCapacityAvailable(level, swimYear.id, trx)
-
-        const { levelPublicId: _levelPublicId, ...learnerData } = learnerInput
-        const learner = await created.related('learners').create(learnerData)
-        learner.useTransaction(trx)
-
-        const enrollment = await Enrollment.create(
-          {
-            schoolId: school.id,
-            levelId: level.id,
-            swimYearId: swimYear.id,
-            learnerId: learner.id,
-            termId: billableTerms[0]?.id ?? null,
-            status: EnrollmentStatus.PENDING,
-            price,
-            currency: 'GHS',
-            reservedUntil: null,
-          },
-          { client: trx }
-        )
-
-        await enrollment.related('termPayments').createMany(
-          billableTerms.map((term) => ({
-            termId: term.id,
-            amount: price,
-            currency: 'GHS',
-            status: PaymentStatus.PENDING,
-          }))
-        )
-
-        await purchase.related('items').create({
-          enrollmentId: enrollment.id,
-          learnerId: learner.id,
-          levelId: level.id,
-          levelPublicId: level.publicId!,
-          levelName: level.name,
-          amount: itemAmount,
-          currency: 'GHS',
+        const { itemAmount } = await this.purchaseLearner({
+          school,
+          signup: created,
+          purchase,
+          swimYear,
+          billableTerms,
+          learnerInput,
+          entry: entries.get(this.productPublicId(learnerInput)),
+          reservedUntil: null,
+          trx,
         })
+        totalAmount += itemAmount
       }
 
       purchase.useTransaction(trx)
@@ -173,9 +140,9 @@ export default class CustomerPurchaseService {
     }
     const billableTerms = terms.slice(0, BILLABLE_TERMS_COUNT)
 
-    const levels = await this.loadLevels(
+    const entries = await this.catalog.resolve(
       school,
-      learnerInputs.map((learner) => learner.levelPublicId)
+      learnerInputs.map((learner) => this.productPublicId(learner))
     )
     const reference = this.makeReference()
 
@@ -209,55 +176,19 @@ export default class CustomerPurchaseService {
       const purchasedLevels: Array<{ publicId: string; name: string }> = []
 
       for (const learnerInput of learnerInputs) {
-        const level = levels.get(learnerInput.levelPublicId)
-        if (!level) {
-          throw new CustomerPurchaseException('One or more selected levels are not available.')
-        }
-
-        const price = this.effectiveLevelFee(level)
-        const itemAmount = price * billableTerms.length
+        const { level, itemAmount } = await this.purchaseLearner({
+          school,
+          signup,
+          purchase,
+          swimYear,
+          billableTerms,
+          learnerInput,
+          entry: entries.get(this.productPublicId(learnerInput)),
+          reservedUntil: DateTime.now().plus({ minutes: RESERVATION_MINUTES }),
+          trx,
+        })
         totalAmount += itemAmount
         purchasedLevels.push({ publicId: level.publicId!, name: level.name })
-
-        await this.assertCapacityAvailable(level, swimYear.id, trx)
-
-        const { levelPublicId: _levelPublicId, ...learnerData } = learnerInput
-        const learner = await signup.related('learners').create(learnerData)
-        learner.useTransaction(trx)
-
-        const enrollment = await Enrollment.create(
-          {
-            schoolId: school.id,
-            levelId: level.id,
-            swimYearId: swimYear.id,
-            learnerId: learner.id,
-            termId: billableTerms[0]?.id ?? null,
-            status: EnrollmentStatus.PENDING,
-            price,
-            currency: 'GHS',
-            reservedUntil: DateTime.now().plus({ minutes: RESERVATION_MINUTES }),
-          },
-          { client: trx }
-        )
-
-        await enrollment.related('termPayments').createMany(
-          billableTerms.map((term) => ({
-            termId: term.id,
-            amount: price,
-            currency: 'GHS',
-            status: PaymentStatus.PENDING,
-          }))
-        )
-
-        await purchase.related('items').create({
-          enrollmentId: enrollment.id,
-          learnerId: learner.id,
-          levelId: level.id,
-          levelPublicId: level.publicId!,
-          levelName: level.name,
-          amount: itemAmount,
-          currency: 'GHS',
-        })
       }
 
       purchase.merge({ totalAmount })
@@ -485,31 +416,107 @@ export default class CustomerPurchaseService {
     return swimYear
   }
 
-  private async loadLevels(school: School, publicIds: string[]): Promise<Map<string, Level>> {
-    const levels = await Level.query()
-      .whereIn('publicId', [...new Set(publicIds)])
-      .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
-      .preload('program')
-      .preload('schoolLevelSettings', (settingsQuery) => settingsQuery.where('schoolId', school.id))
-
-    const map = new Map<string, Level>()
-    for (const level of levels) {
-      const preloaded = level.$preloaded as {
-        program?: Program
-        schoolLevelSettings?: SchoolLevelSetting[]
-      }
-      const setting = preloaded.schoolLevelSettings?.[0]
-      if (preloaded.program?.isActive && setting?.available !== false && level.publicId) {
-        map.set(level.publicId, level)
-      }
+  /**
+   * One learner's share of a purchase: the learner, their pending enrolment
+   * on the bought level, a pending payment per billable term, the purchase
+   * item, and — when what was bought is a plan — one `enrollment_plans` row
+   * per billable term. A plan-less level (no plan yet) is bought exactly as
+   * before plans existed: level fee, no enrollment plan. Capacity is always
+   * checked on the level.
+   */
+  private async purchaseLearner(input: {
+    school: School
+    signup: Signup
+    purchase: Purchase
+    swimYear: SwimYear
+    billableTerms: Term[]
+    learnerInput: LearnerInput
+    entry: CatalogEntry | undefined
+    reservedUntil: DateTime | null
+    trx: TransactionClientContract
+  }): Promise<{ level: Level; itemAmount: number }> {
+    const { school, signup, purchase, swimYear, billableTerms, entry, trx } = input
+    if (!entry) {
+      throw new CustomerPurchaseException('One or more selected levels are not available.')
     }
 
-    return map
+    const { level, plan } = entry
+    const price = entry.fee
+    const itemAmount = price * billableTerms.length
+
+    await this.assertCapacityAvailable(level, swimYear.id, trx)
+
+    const learner = await signup
+      .related('learners')
+      .create(this.learnerAttributes(input.learnerInput))
+    learner.useTransaction(trx)
+
+    const enrollment = await Enrollment.create(
+      {
+        schoolId: school.id,
+        levelId: level.id,
+        swimYearId: swimYear.id,
+        learnerId: learner.id,
+        termId: billableTerms[0]?.id ?? null,
+        status: EnrollmentStatus.PENDING,
+        price,
+        currency: 'GHS',
+        reservedUntil: input.reservedUntil,
+      },
+      { client: trx }
+    )
+
+    await enrollment.related('termPayments').createMany(
+      billableTerms.map((term) => ({
+        termId: term.id,
+        amount: price,
+        currency: 'GHS',
+        status: PaymentStatus.PENDING,
+      }))
+    )
+
+    const item = await purchase.related('items').create({
+      enrollmentId: enrollment.id,
+      learnerId: learner.id,
+      levelId: level.id,
+      levelPublicId: level.publicId!,
+      levelName: level.name,
+      planId: plan?.id ?? null,
+      planName: plan?.name ?? null,
+      amount: itemAmount,
+      currency: 'GHS',
+    })
+
+    if (plan) {
+      await enrollment.related('plans').createMany(
+        billableTerms.map((term) => ({
+          termId: term.id,
+          planId: plan.id,
+          price,
+          currency: 'GHS',
+          lessonsAllowed: plan.lessonsPerCycle,
+          purchaseItemId: item.id,
+        }))
+      )
+    }
+
+    return { level, itemAmount }
   }
 
-  private effectiveLevelFee(level: Level): number {
-    const preloaded = level.$preloaded as { schoolLevelSettings?: SchoolLevelSetting[] }
-    return preloaded.schoolLevelSettings?.[0]?.fee ?? level.defaultFee
+  // The id the customer bought by: a plan's public id, or a level's public id
+  // (which resolves to that level's backfilled plan, or to a plan-less level).
+  private productPublicId(learner: LearnerInput): string {
+    return 'planPublicId' in learner ? learner.planPublicId : learner.levelPublicId
+  }
+
+  // The learner's own fields, without the id of what they bought.
+  private learnerAttributes(learner: LearnerInput) {
+    const attributes: Partial<LearnerInput & { levelPublicId: string; planPublicId: string }> = {
+      ...learner,
+    }
+    delete attributes.levelPublicId
+    delete attributes.planPublicId
+    return attributes as Omit<LearnerInput, 'levelPublicId' | 'planPublicId'>
   }
 
   private async assertCapacityAvailable(

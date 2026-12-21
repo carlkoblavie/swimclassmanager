@@ -5,6 +5,7 @@ import Purchase from '#models/purchase'
 import Enrollment from '#models/enrollment'
 import Learner from '#models/learner'
 import Level from '#models/level'
+import Plan from '#models/plan'
 
 export default class PurchaseItem extends PurchaseItemSchema {
   @belongsTo(() => Purchase)
@@ -18,4 +19,7 @@ export default class PurchaseItem extends PurchaseItemSchema {
 
   @belongsTo(() => Level)
   declare level: BelongsTo<typeof Level>
+
+  @belongsTo(() => Plan)
+  declare plan: BelongsTo<typeof Plan>
 }
