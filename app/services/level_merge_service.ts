@@ -1,6 +1,7 @@
 import db from '@adonisjs/lucid/services/db'
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 import LevelMergeException from '#exceptions/level_merge_exception'
+import LevelStageFoldService from '#services/level_stage_fold_service'
 
 export type MergeOptions = {
   /** New name for the merged (target) level. Left as it is when omitted. */
@@ -101,6 +102,8 @@ function count(record: Record<string, number>, key: string, by: number) {
  * service doesn't know about refuses the merge instead of being cascaded away.
  */
 export default class LevelMergeService {
+  constructor(private stages: LevelStageFoldService = new LevelStageFoldService()) {}
+
   async merge(
     intoLevelId: number,
     fromLevelIds: number[],
@@ -151,9 +154,13 @@ export default class LevelMergeService {
     }
     const fromIds = from.map((level) => level.id)
 
+    const tally = {
+      moved: run.summary.moved,
+      deduplicated: run.summary.deduplicated,
+      problems: run.problems,
+    }
     for (const [fromStageId, targetStageId] of stageMap) {
-      await this.moveStageContent(run, fromStageId, targetStageId)
-      await this.moveStageReferences(run, fromStageId, targetStageId)
+      await this.stages.fold(trx, fromStageId, targetStageId, tally)
     }
     await this.moveClasses(run, into, fromIds)
     await this.moveLevelReferences(run, into, fromIds)
@@ -164,7 +171,12 @@ export default class LevelMergeService {
       .update({ name: levelName, capacity, updated_at: nowTimestamp() })
 
     if (run.problems.length === 0) {
-      await this.refuseLeftoverReferences(run, fromIds, [...stageMap.keys()])
+      run.problems.push(
+        ...(await this.stages.leftoverReferences(trx, [
+          { table: 'levels', ids: fromIds, noun: 'level', skip: ['level_stages'] },
+          { table: 'level_stages', ids: [...stageMap.keys()], noun: 'stage' },
+        ]))
+      )
     }
     if (run.problems.length > 0) {
       throw new LevelMergeException(run.problems)
@@ -297,216 +309,6 @@ export default class LevelMergeService {
         rows.map(
           (row) =>
             `${`${row.first_name} ${row.last_name}`.trim()} (learner ${row.learner_id}) would have two enrolments in "${into.name}" for ${row.swim_year}.`
-        )
-      )
-    }
-  }
-
-  /**
-   * Skills of a from-stage: a skill the target stage already has (same name)
-   * is folded into the target's (drills matched the same way), the rest move.
-   */
-  private async moveStageContent(run: Run, fromStageId: number, targetStageId: number) {
-    const { trx, summary } = run
-    const skills = await trx.from('level_stage_skills').where('level_stage_id', fromStageId)
-
-    for (const skill of skills) {
-      const match = await this.findByName(
-        trx,
-        'level_stage_skills',
-        'level_stage_id',
-        targetStageId,
-        skill.name
-      )
-      if (!match) {
-        await trx
-          .from('level_stage_skills')
-          .where('id', skill.id)
-          .update({ level_stage_id: targetStageId })
-        count(summary.moved, 'level_stage_skills', 1)
-        continue
-      }
-
-      const activities = await trx
-        .from('level_stage_activities')
-        .where('level_stage_skill_id', skill.id)
-      for (const activity of activities) {
-        await this.foldActivity(run, activity, match.id)
-      }
-
-      count(
-        summary.moved,
-        'class_skills.level_stage_skill_id',
-        affected(
-          await trx
-            .from('class_skills')
-            .where('level_stage_skill_id', skill.id)
-            .update({ level_stage_skill_id: match.id })
-        )
-      )
-      count(
-        summary.moved,
-        'school_activities.level_stage_skill_id',
-        affected(
-          await trx
-            .from('school_activities')
-            .where('level_stage_skill_id', skill.id)
-            .update({ level_stage_skill_id: match.id })
-        )
-      )
-      const remaining = await trx
-        .from('level_stage_activities')
-        .where('level_stage_skill_id', skill.id)
-        .count('* as total')
-      if (Number(remaining[0].total) === 0) {
-        await trx.from('level_stage_skills').where('id', skill.id).delete()
-        count(summary.deduplicated, 'level_stage_skills', 1)
-      }
-    }
-  }
-
-  private async foldActivity(
-    run: Run,
-    activity: { id: number; name: string },
-    targetSkillId: number
-  ) {
-    const { trx, summary } = run
-    const match = await this.findByName(
-      trx,
-      'level_stage_activities',
-      'level_stage_skill_id',
-      targetSkillId,
-      activity.name
-    )
-    if (!match) {
-      await trx
-        .from('level_stage_activities')
-        .where('id', activity.id)
-        .update({ level_stage_skill_id: targetSkillId })
-      count(summary.moved, 'level_stage_activities', 1)
-      return
-    }
-
-    const clashes = await trx
-      .from('lesson_activities as mine')
-      .join('lesson_activities as theirs', 'theirs.class_lesson_id', 'mine.class_lesson_id')
-      .where('mine.level_stage_activity_id', activity.id)
-      .where('theirs.level_stage_activity_id', match.id)
-      .select('mine.class_lesson_id as class_lesson_id')
-    if (clashes.length > 0) {
-      run.problems.push(
-        `Drill "${activity.name}" (${activity.id}) and its duplicate (${match.id}) are both on lesson(s) ${clashes
-          .map((row) => row.class_lesson_id)
-          .join(', ')}.`
-      )
-      return
-    }
-
-    count(
-      summary.moved,
-      'lesson_activities.level_stage_activity_id',
-      affected(
-        await trx
-          .from('lesson_activities')
-          .where('level_stage_activity_id', activity.id)
-          .update({ level_stage_activity_id: match.id })
-      )
-    )
-    count(
-      summary.moved,
-      'school_activities.level_stage_activity_id',
-      affected(
-        await trx
-          .from('school_activities')
-          .where('level_stage_activity_id', activity.id)
-          .update({ level_stage_activity_id: match.id })
-      )
-    )
-    await trx.from('level_stage_activities').where('id', activity.id).delete()
-    count(summary.deduplicated, 'level_stage_activities', 1)
-  }
-
-  private async findByName(
-    trx: QueryClientContract,
-    table: string,
-    parentColumn: string,
-    parentId: number,
-    name: string
-  ): Promise<{ id: number } | null> {
-    const rows = await trx
-      .from(table)
-      .select('id', 'name')
-      .where(parentColumn, parentId)
-      .orderBy('id')
-    return rows.find((row) => normalise(row.name) === normalise(name)) ?? null
-  }
-
-  /** Everything else that points at a from-stage: progress, instructors, classes, activities. */
-  private async moveStageReferences(run: Run, fromStageId: number, targetStageId: number) {
-    const { trx, summary } = run
-
-    const clashes = await trx
-      .from('enrollment_stages as mine')
-      .join('enrollment_stages as theirs', 'theirs.enrollment_id', 'mine.enrollment_id')
-      .where('mine.level_stage_id', fromStageId)
-      .where('theirs.level_stage_id', targetStageId)
-      .select('mine.enrollment_id as enrollment_id')
-    if (clashes.length > 0) {
-      run.problems.push(
-        `Enrolment(s) ${clashes.map((row) => row.enrollment_id).join(', ')} already have progress on both stage ${fromStageId} and stage ${targetStageId}.`
-      )
-    } else {
-      count(
-        summary.moved,
-        'enrollment_stages',
-        affected(
-          await trx
-            .from('enrollment_stages')
-            .where('level_stage_id', fromStageId)
-            .update({ level_stage_id: targetStageId })
-        )
-      )
-    }
-
-    const instructors = await trx.from('stage_instructors').where('level_stage_id', fromStageId)
-    for (const instructor of instructors) {
-      const duplicate = await trx
-        .from('stage_instructors')
-        .where('school_id', instructor.school_id)
-        .where('level_stage_id', targetStageId)
-        .where((query) => {
-          if (instructor.membership_id !== null) {
-            query.where('membership_id', instructor.membership_id)
-          } else {
-            query.where('invitation_id', instructor.invitation_id)
-          }
-        })
-        .first()
-      if (duplicate) {
-        await trx.from('stage_instructors').where('id', instructor.id).delete()
-        count(summary.deduplicated, 'stage_instructors', 1)
-      } else {
-        await trx
-          .from('stage_instructors')
-          .where('id', instructor.id)
-          .update({ level_stage_id: targetStageId })
-        count(summary.moved, 'stage_instructors', 1)
-      }
-    }
-
-    for (const [table, column] of [
-      ['swimming_classes', 'level_stage_id'],
-      ['swimming_classes', 'prerequisite_stage_id'],
-      ['school_activities', 'level_stage_id'],
-    ]) {
-      count(
-        summary.moved,
-        `${table}.${column}`,
-        affected(
-          await trx
-            .from(table)
-            .where(column, fromStageId)
-            .update({ [column]: targetStageId })
         )
       )
     }
@@ -666,44 +468,6 @@ export default class LevelMergeService {
           .where('id', setting.id)
           .update({ level_id: into.id })
         count(summary.moved, 'school_level_settings', 1)
-      }
-    }
-  }
-
-  /**
-   * Walks every foreign key in the schema that points at `levels` or
-   * `level_stages`, and refuses if any row still names a from-level or
-   * from-stage (other than the from-stages themselves, which are deleted).
-   * Deleting would otherwise cascade or null such a row away silently.
-   */
-  private async refuseLeftoverReferences(run: Run, fromIds: number[], fromStageIds: number[]) {
-    const { trx } = run
-    const tables = await trx.rawQuery(
-      "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'"
-    )
-    for (const { name: table } of tables as { name: string }[]) {
-      const keys = await trx.rawQuery(`pragma foreign_key_list(\`${table}\`)`)
-      for (const key of keys as { table: string; from: string }[]) {
-        let ids: number[]
-        if (key.table === 'levels') {
-          if (table === 'level_stages') continue
-          ids = fromIds
-        } else if (key.table === 'level_stages') {
-          ids = fromStageIds
-        } else {
-          continue
-        }
-        if (ids.length === 0) continue
-
-        const [row] = await trx.from(table).whereIn(key.from, ids).count('* as total')
-        const total = Number(row.total)
-        if (total > 0) {
-          run.problems.push(
-            `${table}.${key.from}: ${total} row(s) still point at a merged-away ${
-              key.table === 'levels' ? 'level' : 'stage'
-            } and could not be moved.`
-          )
-        }
       }
     }
   }
