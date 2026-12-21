@@ -125,6 +125,9 @@ export type ScannedRoutes = {
     'class_lessons.update_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'stages.assign_instructors': { paramsTuple?: []; params?: {} }
     'class_lessons.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_bookings.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_bookings.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'enrollmentId': ParamValue} }
+    'lesson_bookings.store_slot': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -255,6 +258,8 @@ export type ScannedRoutes = {
     'class_lessons.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.store': { paramsTuple?: []; params?: {} }
     'class_lessons.copy_activities': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_bookings.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_bookings.store_slot': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
@@ -320,6 +325,7 @@ export type ScannedRoutes = {
     'curriculum_class_skills.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'classId': ParamValue,'id': ParamValue} }
     'curriculum_class_prerequisites.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'classId': ParamValue,'id': ParamValue} }
     'class_lessons.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_bookings.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'enrollmentId': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

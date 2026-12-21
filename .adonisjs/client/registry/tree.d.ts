@@ -217,6 +217,11 @@ export interface ApiDefinition {
   stages: {
     assignInstructors: typeof routes['stages.assign_instructors']
   }
+  lessonBookings: {
+    store: typeof routes['lesson_bookings.store']
+    destroy: typeof routes['lesson_bookings.destroy']
+    storeSlot: typeof routes['lesson_bookings.store_slot']
+  }
   attendance: {
     show: typeof routes['attendance.show']
     save: typeof routes['attendance.save']

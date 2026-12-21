@@ -732,6 +732,24 @@ const routes = {
     tokens: [{"old":"/class-lessons/:id","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['class_lessons.destroy']['types'],
   },
+  'lesson_bookings.store': {
+    methods: ["POST"],
+    pattern: '/class-lessons/:id/bookings',
+    tokens: [{"old":"/class-lessons/:id/bookings","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/bookings","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/bookings","type":0,"val":"bookings","end":""}],
+    types: placeholder as Registry['lesson_bookings.store']['types'],
+  },
+  'lesson_bookings.destroy': {
+    methods: ["DELETE"],
+    pattern: '/class-lessons/:id/bookings/:enrollmentId',
+    tokens: [{"old":"/class-lessons/:id/bookings/:enrollmentId","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/bookings/:enrollmentId","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/bookings/:enrollmentId","type":0,"val":"bookings","end":""},{"old":"/class-lessons/:id/bookings/:enrollmentId","type":1,"val":"enrollmentId","end":""}],
+    types: placeholder as Registry['lesson_bookings.destroy']['types'],
+  },
+  'lesson_bookings.store_slot': {
+    methods: ["POST"],
+    pattern: '/classes/:id/slot-bookings',
+    tokens: [{"old":"/classes/:id/slot-bookings","type":0,"val":"classes","end":""},{"old":"/classes/:id/slot-bookings","type":1,"val":"id","end":""},{"old":"/classes/:id/slot-bookings","type":0,"val":"slot-bookings","end":""}],
+    types: placeholder as Registry['lesson_bookings.store_slot']['types'],
+  },
   'attendance.show': {
     methods: ["GET","HEAD"],
     pattern: '/class-lessons/:id/attendance',

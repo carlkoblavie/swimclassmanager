@@ -464,6 +464,24 @@ router
       .where('id', router.matchers.number())
       .use(middleware.authorize('class.manage'))
 
+    // Scheduling children onto lessons, within their plan for each lesson's cycle.
+    router
+      .post('class-lessons/:id/bookings', [controllers.LessonBookings, 'store'])
+      .as('lesson_bookings.store')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('enrolment.place'))
+    router
+      .delete('class-lessons/:id/bookings/:enrollmentId', [controllers.LessonBookings, 'destroy'])
+      .as('lesson_bookings.destroy')
+      .where('id', router.matchers.number())
+      .where('enrollmentId', router.matchers.number())
+      .use(middleware.authorize('enrolment.place'))
+    router
+      .post('classes/:id/slot-bookings', [controllers.LessonBookings, 'storeSlot'])
+      .as('lesson_bookings.store_slot')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('enrolment.place'))
+
     router
       .get('class-lessons/:id/attendance', [controllers.Attendance, 'show'])
       .as('attendance.show')

@@ -1459,6 +1459,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['destroy']>>>
     }
   }
+  'lesson_bookings.store': {
+    methods: ["POST"]
+    pattern: '/class-lessons/:id/bookings'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').bookLessonValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').bookLessonValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_bookings_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_bookings_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'lesson_bookings.destroy': {
+    methods: ["DELETE"]
+    pattern: '/class-lessons/:id/bookings/:enrollmentId'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; enrollmentId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_bookings_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_bookings_controller').default['destroy']>>>
+    }
+  }
+  'lesson_bookings.store_slot': {
+    methods: ["POST"]
+    pattern: '/classes/:id/slot-bookings'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').bookSlotValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').bookSlotValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_bookings_controller').default['storeSlot']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_bookings_controller').default['storeSlot']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'attendance.show': {
     methods: ["GET","HEAD"]
     pattern: '/class-lessons/:id/attendance'

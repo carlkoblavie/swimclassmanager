@@ -129,3 +129,20 @@ export type UpdateLessonPlanInput = Awaited<ReturnType<typeof updateLessonPlanVa
 export type AssignStageInstructorsInput = Awaited<
   ReturnType<typeof assignStageInstructorsValidator.validate>
 >
+
+/** Schedule one child onto one lesson. */
+export const bookLessonValidator = vine.create({
+  enrollmentId: vine.number().withoutDecimals().positive(),
+})
+
+/** Schedule one child onto a class's weekly slot (weekday and start time) in one cycle. */
+export const bookSlotValidator = vine.create({
+  enrollmentId: vine.number().withoutDecimals().positive(),
+  termId: vine.number().withoutDecimals().positive(),
+  weekday: vine.number().withoutDecimals().min(1).max(7),
+  startTime: vine
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/)
+    .nullable(),
+})
