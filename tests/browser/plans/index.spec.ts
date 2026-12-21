@@ -40,11 +40,15 @@ async function cataloguePlans(school: School) {
   return catalogue.programs.flatMap((program) => program.plans)
 }
 
+/**
+ * A plan named plainly, as the admin now types it ("Half") — the catalogue
+ * prefixes the level name itself ("Watersmart · Half") when the two differ.
+ */
 async function watersmartHalf(organisationId: number, levelId: number) {
   return Plan.create({
     organisationId,
     levelId,
-    name: 'Watersmart · Half',
+    name: 'Half',
     description: null,
     lessonsPerCycle: 20,
     defaultFee: 340_000,
@@ -74,14 +78,17 @@ test.group('Plans menu', (group) => {
     await page.assertVisible(page.getByText('Not on the website'))
     await page.getByRole('link', { name: 'Add plan' }).click()
 
-    await page.getByLabel('Plan name').fill('Watersmart · Half')
+    await page.getByLabel('Plan name').fill('Half')
     await page.getByLabel('Cohort level').selectOption({ label: 'Learn to Swim · Watersmart' })
     await page.getByLabel('Lessons per cycle').fill('20')
     await page.getByLabel('Price (GHS)').fill('3400')
     await page.getByRole('button', { name: 'Save plan' }).click()
 
     await page.assertPath(route('plans.index'))
-    const row = page.getByRole('row', { name: /Watersmart · Half/ })
+    // Plans are grouped under a level sub-heading, so a short plan name
+    // ("Half") still reads unambiguously.
+    await page.assertVisible(page.getByRole('heading', { name: 'Watersmart', exact: true }))
+    const row = page.getByRole('row', { name: /Half/ })
     await page.assertVisible(row)
     await page.assertVisible(row.getByText('20 lessons'))
     await page.assertVisible(row.getByText('GHS 3,400.00'))
@@ -92,9 +99,45 @@ test.group('Plans menu', (group) => {
 
     const plans = await cataloguePlans(school)
     assert.lengthOf(plans, 1)
+    // The catalogue prefixes the level name since the plan is named "Half" only.
     assert.equal(plans[0].name, 'Watersmart · Half')
     assert.equal(plans[0].lessonsPerCycle, 20)
     assert.equal(plans[0].fee.raw, 340_000)
+  })
+
+  test('plans are grouped under a level sub-heading, disambiguating same-named plans', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { admin, school, program, level } = await adminWithWatersmart()
+    const elementary = await LevelFactory.merge({
+      programId: program.id,
+      name: 'Elementary',
+      defaultFee: 0,
+    }).create()
+    await watersmartHalf(school.organisationId, level.id)
+    await Plan.create({
+      organisationId: school.organisationId,
+      levelId: elementary.id,
+      name: 'Half',
+      description: null,
+      lessonsPerCycle: 20,
+      defaultFee: 400_000,
+      position: 1,
+      isActive: true,
+    })
+    await browserContext.loginAs(admin)
+
+    const page = await visit(route('plans.index'))
+
+    await page.assertVisible(page.getByRole('heading', { name: 'Watersmart', exact: true }))
+    await page.assertVisible(page.getByRole('heading', { name: 'Elementary', exact: true }))
+
+    const watersmartGroup = page.getByTestId('level-plan-group').filter({ hasText: 'Watersmart' })
+    const elementaryGroup = page.getByTestId('level-plan-group').filter({ hasText: 'Elementary' })
+    await page.assertVisible(watersmartGroup.getByText('GHS 3,400.00'))
+    await page.assertVisible(elementaryGroup.getByText('GHS 4,000.00'))
   })
 
   test('editing the price changes the catalogue price', async ({
@@ -156,7 +199,7 @@ test.group('Plans menu', (group) => {
     await page.getByRole('button', { name: 'Save plan' }).click()
 
     await page.assertPath(route('plans.index'))
-    const row = page.getByRole('row', { name: /Watersmart · Half/ })
+    const row = page.getByRole('row', { name: /Half/ })
     await page.assertVisible(row.getByText('Hidden'))
     assert.lengthOf(await cataloguePlans(school), 0)
   })
@@ -167,10 +210,10 @@ test.group('Plans menu', (group) => {
     await browserContext.loginAs(admin)
 
     const page = await visit(route('plans.index'))
-    await page.getByRole('button', { name: 'Remove Watersmart · Half' }).click()
+    await page.getByRole('button', { name: 'Remove Half' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Remove plan' }).click()
 
-    await page.assertVisible(page.getByText('Plan Watersmart · Half deleted.'))
+    await page.assertVisible(page.getByText('Plan Half deleted.'))
     assert.isNull(await Plan.find(plan.id))
   })
 
@@ -208,11 +251,11 @@ test.group('Plans menu', (group) => {
     await browserContext.loginAs(admin)
 
     const page = await visit(route('plans.index'))
-    await page.getByRole('button', { name: 'Remove Watersmart · Half' }).click()
+    await page.getByRole('button', { name: 'Remove Half' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Remove plan' }).click()
 
     await page.assertVisible(
-      page.getByText('Plan Watersmart · Half has been bought, so it was deactivated instead.')
+      page.getByText('Plan Half has been bought, so it was deactivated instead.')
     )
     await plan.refresh()
     assert.isFalse(plan.isActive)

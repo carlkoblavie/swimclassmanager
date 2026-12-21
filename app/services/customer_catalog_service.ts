@@ -19,6 +19,15 @@ function money(minorUnits: number) {
   }
 }
 
+// A catalogue entry's display name. Pre-merge/pre-rename plans are named
+// exactly like their level (the plan backfill's doing), so they still show
+// exactly as today. After a level merge + rename, a plan's name ("Half")
+// differs from its level's new name ("Watersmart"), so the level name is
+// prefixed to disambiguate: "Watersmart · Half".
+function storeLabel(levelName: string, planName: string): string {
+  return planName === levelName ? planName : `${levelName} · ${planName}`
+}
+
 function dateOut(value: DateTime) {
   return {
     raw: value.toISODate() ?? '',
@@ -125,7 +134,7 @@ export default class CustomerCatalogService {
     return {
       publicId: entry.publicId,
       code: level.code,
-      name: plan.name,
+      name: storeLabel(level.name, plan.name),
       description: plan.description ?? level.description,
       ageGroup: level.ageGroup,
       audience: level.audience,
@@ -141,7 +150,7 @@ export default class CustomerCatalogService {
     return {
       publicId: plan.publicId,
       levelPublicId: entry.level.publicId,
-      name: plan.name,
+      name: storeLabel(entry.level.name, plan.name),
       fee: money(entry.fee),
       lessonsPerCycle: plan.lessonsPerCycle,
     }

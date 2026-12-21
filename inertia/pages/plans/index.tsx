@@ -112,7 +112,7 @@ function RemovePlan({ plan }: { plan: PlanRow }) {
 }
 
 function ProgramCard({ program }: { program: ProgramPlans }) {
-  const rows = program.levels.flatMap((level) => level.plans.map((plan) => ({ level, plan })))
+  const levelsWithPlans = program.levels.filter((level) => level.plans.length > 0)
 
   return (
     <Card>
@@ -137,51 +137,63 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
               <Table.Th aria-label="Actions" />
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
-            {rows.map(({ level, plan }) => (
-              <Table.Tr key={plan.id}>
-                <Table.Td>
-                  <Text fw={600} size="sm">
-                    {plan.name}
-                  </Text>
-                  {!level.availableAtSchool && (
-                    <Text size="xs" c="dimmed">
-                      Its level is unavailable at this school
-                    </Text>
-                  )}
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{plan.lessonsPerCycle} lessons</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{plan.price.formatted}</Text>
-                  {plan.hasSchoolPrice && (
-                    <Text size="xs" c="dimmed">
-                      This school&apos;s price
-                    </Text>
-                  )}
-                </Table.Td>
-                <Table.Td>
-                  <SaleState program={program} level={level} plan={plan} />
-                </Table.Td>
-                <Table.Td>
-                  <Group gap="xs" justify="flex-end" wrap="nowrap">
-                    <Tooltip label="Edit plan">
-                      <ActionIcon
-                        component={Link}
-                        href={urlFor('plans.edit', { id: plan.id })}
-                        variant="default"
-                        aria-label={`Edit ${plan.name}`}
-                      >
-                        <IconPencil size={16} />
-                      </ActionIcon>
-                    </Tooltip>
-                    {plan.isActive && <RemovePlan plan={plan} />}
-                  </Group>
+          {levelsWithPlans.map((level) => (
+            // A level sub-heading, so "Full"/"Half"/"Quarter" plan names
+            // (unambiguous only alongside their level) read clearly without
+            // a repeated "Cohort level" column on every row.
+            <Table.Tbody key={level.id} data-testid="level-plan-group">
+              <Table.Tr>
+                <Table.Td colSpan={5} bg="gray.0">
+                  <Title order={4} fz="xs" tt="uppercase" c="dimmed">
+                    {level.name}
+                  </Title>
                 </Table.Td>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
+              {level.plans.map((plan) => (
+                <Table.Tr key={plan.id}>
+                  <Table.Td>
+                    <Text fw={600} size="sm">
+                      {plan.name}
+                    </Text>
+                    {!level.availableAtSchool && (
+                      <Text size="xs" c="dimmed">
+                        Its level is unavailable at this school
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{plan.lessonsPerCycle} lessons</Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{plan.price.formatted}</Text>
+                    {plan.hasSchoolPrice && (
+                      <Text size="xs" c="dimmed">
+                        This school&apos;s price
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <SaleState program={program} level={level} plan={plan} />
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <Tooltip label="Edit plan">
+                        <ActionIcon
+                          component={Link}
+                          href={urlFor('plans.edit', { id: plan.id })}
+                          variant="default"
+                          aria-label={`Edit ${plan.name}`}
+                        >
+                          <IconPencil size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                      {plan.isActive && <RemovePlan plan={plan} />}
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          ))}
         </Table>
       </Stack>
     </Card>

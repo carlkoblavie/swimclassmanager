@@ -28,6 +28,8 @@ import PlanBackfillService from '#services/plan_backfill_service'
 import PlanCatalogLookup from '#services/plan_catalog_lookup'
 import LevelMergeService from '#services/level_merge_service'
 import LevelMergeException from '#exceptions/level_merge_exception'
+import PlanRenameService from '#services/plan_rename_service'
+import CustomerCatalogService from '#services/customer_catalog_service'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { seedBankSkill } from '#tests/helpers'
 
@@ -427,6 +429,38 @@ test.group('LevelMergeService.merge', (group) => {
     const fullEntry = resolved.get(full.level.publicId!)
     assert.equal(fullEntry!.level.id, full.level.id)
     assert.equal(fullEntry!.fee, 600_000)
+  })
+
+  test('after a merge and rename, the catalogue shows "Level · Plan" with new lessons and unchanged fees/public ids', async ({
+    assert,
+  }) => {
+    const { full, half, fullPlan, halfPlan, school } = await seedGaia()
+
+    await new LevelMergeService().merge(full.level.id, [half.level.id], { rename: 'Watersmart' })
+    await new PlanRenameService().rename([
+      { planId: fullPlan.id, name: 'Full', lessonsPerCycle: 30 },
+      { planId: halfPlan.id, name: 'Half', lessonsPerCycle: 20 },
+    ])
+
+    const result = await new CustomerCatalogService(new PlanCatalogLookup()).plansFor(school)
+    const programCard = result.programs[0]
+    const byPublicId = new Map(programCard.levels.map((entry) => [entry.publicId, entry]))
+
+    const fullCard = byPublicId.get(full.level.publicId!)
+    assert.exists(fullCard)
+    assert.equal(fullCard!.name, 'Watersmart · Full')
+    assert.equal(fullCard!.lessonsToComplete, 30)
+    assert.equal(fullCard!.fee.raw, 600_000)
+
+    // The Half plan's old (legacy level) public id still resolves, unchanged.
+    const halfCard = byPublicId.get(half.level.publicId!)
+    assert.exists(halfCard)
+    assert.equal(halfCard!.name, 'Watersmart · Half')
+    assert.equal(halfCard!.lessonsToComplete, 20)
+    assert.equal(halfCard!.fee.raw, 340_000)
+
+    const planNames = programCard.plans.map((plan) => plan.name).sort()
+    assert.deepEqual(planNames, ['Watersmart · Full', 'Watersmart · Half'])
   })
 
   test('refuses when a learner would have two enrolments in the merged level for one year', async ({

@@ -72,7 +72,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.lengthOf(programCard!.plans, 1)
   })
 
-  test('a level with an active plan is listed as one entry per plan, plus plans[]', async ({
+  test('a level with an active plan whose name differs is shown as "Level · Plan"', async ({
     assert,
   }) => {
     const { organisation, school } = await seedOrgAndSchool()
@@ -101,7 +101,9 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.lengthOf(programCard.levels, 1)
     const card = programCard.levels[0]
     assert.equal(card.publicId, plan.publicId)
-    assert.equal(card.name, 'Bronze plan')
+    // The level ("Base level") and plan ("Bronze plan") names differ, so
+    // the store label prefixes the level name.
+    assert.equal(card.name, 'Base level · Bronze plan')
     assert.equal(card.description, 'Bronze plan description')
     assert.equal(card.code, level.code)
     assert.equal(card.audience, level.audience)
@@ -111,7 +113,7 @@ test.group('Catalog lists plans, same shape', (group) => {
     assert.lengthOf(programCard.plans, 1)
     assert.equal(programCard.plans[0].publicId, plan.publicId)
     assert.equal(programCard.plans[0].levelPublicId, level.publicId)
-    assert.equal(programCard.plans[0].name, 'Bronze plan')
+    assert.equal(programCard.plans[0].name, 'Base level · Bronze plan')
     assert.equal(programCard.plans[0].fee.raw, 7_500)
     assert.equal(programCard.plans[0].lessonsPerCycle, 8)
   })
