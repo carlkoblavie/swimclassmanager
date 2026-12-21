@@ -5,6 +5,7 @@ import type Purchase from '#models/purchase'
 import type PurchaseItem from '#models/purchase_item'
 import type Signup from '#models/signup'
 import { PurchaseStatus } from '#values/purchase_status'
+import { currentCyclePlan } from '#services/enrollment_plan_summary'
 
 function formatCedis(minorUnits: number, currency = 'GHS'): string {
   return `${currency} ${(minorUnits / 100).toLocaleString('en-US', {
@@ -36,6 +37,7 @@ type TermPaymentForDisplay = {
 }
 
 type EnrollmentPlanForDisplay = {
+  id: number
   termId: number
   price: number
   currency: string
@@ -54,13 +56,11 @@ function hasOutstandingPayment(enrollment: EnrollmentForDisplay | undefined): bo
   )
 }
 
-// The enrolment's plan for its own cycle (term), falling back to the most
-// recently created plan row when the enrolment has no term of its own yet.
+// The enrolment's current plan (see `currentCyclePlan`).
 function currentPlanDisplay(
   enrollment: EnrollmentForDisplay | undefined
 ): { name: string; price: { raw: number; formatted: string } } | null {
-  const plans = enrollment?.$preloaded?.plans ?? []
-  const match = plans.find((row) => row.termId === enrollment?.termId) ?? plans[0]
+  const match = currentCyclePlan(enrollment?.$preloaded?.plans ?? [], enrollment?.termId)
   const name = match?.$preloaded?.plan?.name
   if (!match || !name) {
     return null

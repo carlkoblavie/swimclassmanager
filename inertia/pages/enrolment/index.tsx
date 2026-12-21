@@ -20,7 +20,8 @@ import {
 } from '@mantine/core'
 import { IconSearch } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { InertiaProps } from '~/types'
+import type { InertiaProps, PlanUsageSummary, PlanWarning } from '~/types'
+import PlanUsage from '~/components/plans/plan_usage'
 import { urlFor } from '~/client'
 import { Guard } from '~/utils/permissions'
 
@@ -45,7 +46,12 @@ type Learner = {
   age: number
   guardianName: string
   signupLevel: { id: number; name: string }
-  plan: { name: string; price: string } | null
+  plan: {
+    name: string
+    price: string
+    usage: Omit<PlanUsageSummary, 'name'> | null
+    warnings: PlanWarning[]
+  } | null
   stages: AssignedStage[]
 }
 
@@ -462,6 +468,12 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''}{' '}
                             · age {learner.age} · {learner.guardianName}
                           </Text>
+                          {learner.plan?.usage && (
+                            <PlanUsage
+                              usage={{ name: learner.plan.name, ...learner.plan.usage }}
+                              warnings={learner.plan.warnings}
+                            />
+                          )}
                         </Box>
                       </Group>
 

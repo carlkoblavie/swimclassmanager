@@ -3,6 +3,7 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Enrollment from '#models/enrollment'
 import type Learner from '#models/learner'
 import { WEEKDAY_NAMES } from '#transformers/swimming_class_transformer'
+import { currentCyclePlan, type EnrollmentPlanSummary } from '#services/enrollment_plan_summary'
 
 export type LearnerProfile = {
   learner: {
@@ -44,7 +45,14 @@ export type LearnerProfile = {
     paymentStatus: 'paid' | 'part_paid' | 'pending'
     price: number
     currency: string
-    plan: { name: string; price: number; currency: string } | null
+    plan: {
+      name: string
+      price: number
+      currency: string
+      usage: EnrollmentPlanSummary['usage'] | null
+      warnings: EnrollmentPlanSummary['warnings']
+    } | null
+    plans: EnrollmentPlanSummary[]
     termName: string | null
     lessons: Array<{
       id: number
@@ -97,15 +105,22 @@ function paymentStatus(enrollment: Enrollment): 'paid' | 'part_paid' | 'pending'
   return 'pending'
 }
 
-// The enrolment's plan for its own cycle (term), falling back to the most
-// recently created plan row when the enrolment has no term of its own yet.
+// The enrolment's current plan (see `currentCyclePlan`), with its usage when summarised.
 function currentPlan(
-  enrollment: Enrollment
-): { name: string; price: number; currency: string } | null {
+  enrollment: Enrollment,
+  summaries: Map<number, EnrollmentPlanSummary>
+): {
+  name: string
+  price: number
+  currency: string
+  usage: EnrollmentPlanSummary['usage'] | null
+  warnings: EnrollmentPlanSummary['warnings']
+} | null {
   const plans =
     (
       enrollment.$preloaded as {
         plans?: Array<{
+          id: number
           termId: number
           price: number
           currency: string
@@ -113,12 +128,19 @@ function currentPlan(
         }>
       }
     ).plans ?? []
-  const match = plans.find((row) => row.termId === enrollment.termId) ?? plans[0]
+  const match = currentCyclePlan(plans, enrollment.termId)
   const name = match?.$preloaded?.plan?.name
   if (!match || !name) {
     return null
   }
-  return { name, price: match.price, currency: match.currency }
+  const summary = summaries.get(match.id)
+  return {
+    name,
+    price: match.price,
+    currency: match.currency,
+    usage: summary?.usage ?? null,
+    warnings: summary?.warnings ?? [],
+  }
 }
 
 export default class LearnerProfileTransformer extends BaseTransformer<Learner> {
@@ -128,7 +150,9 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
     protected currentStageInstructors: { lead: string | null; assistants: string[] } = {
       lead: null,
       assistants: [],
-    }
+    },
+    // Usage and warnings of the current enrolment's plans, keyed by enrolment plan id.
+    protected planSummaries: Map<number, EnrollmentPlanSummary> = new Map()
   ) {
     super(resource)
   }
@@ -238,7 +262,9 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
             paymentStatus: paymentStatus(currentEnrollment),
             price: currentEnrollment.price,
             currency: currentEnrollment.currency,
-            plan: currentPlan(currentEnrollment),
+            plan: currentPlan(currentEnrollment, this.planSummaries),
+            // Every cycle's plan, latest cycle first.
+            plans: [...this.planSummaries.values()].toSorted((a, b) => b.termId - a.termId),
             termName: currentPreloaded?.term
               ? `${currentPreloaded.term.swimYear?.name ?? ''} ${currentPreloaded.term.name}`.trim()
               : null,

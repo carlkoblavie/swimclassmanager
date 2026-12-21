@@ -28,6 +28,8 @@ import AttendanceDrawer from '~/components/attendance_drawer'
 import LessonSkillTiles from '~/components/lesson_skill_tiles'
 import MetaStrip from '~/components/meta_strip'
 import ScheduleLessonsForm from '~/components/schedule_lessons_form'
+import ClassRoster from '~/components/classes/class_roster'
+import type { ClassRoster as ClassRosterData } from '~/types'
 import { programsHref } from '~/components/programs/programs_href'
 
 type Term = Data.SwimYear['terms'][number]
@@ -45,6 +47,8 @@ export type ClassPage = {
   lessonSkillBank: Data.SwimmingClass['skills']
   // Whether the current user may generate/plan/edit this class's lessons.
   canManageLessons: boolean
+  // The cycle's children with their plan usage (members who see enrolments, in the tree).
+  roster?: ClassRosterData | null
 }
 
 /** A link to this class's own page with a lesson focused or opened for editing. */
@@ -191,6 +195,7 @@ export default function ClassPageBody({
   activityBank,
   lessonSkillBank,
   canManageLessons,
+  roster,
   lessonHref: hrefFor,
   schedule,
   standalone = false,
@@ -437,6 +442,10 @@ export default function ClassPageBody({
               </Stack>
             </Box>
           </Card>
+        )}
+
+        {!focusedLessonId && roster && (
+          <ClassRoster classId={swimmingClass.id} roster={roster} lessons={swimmingClass.lessons} />
         )}
 
         {/* Lessons */}

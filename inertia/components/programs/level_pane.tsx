@@ -152,9 +152,9 @@ export default function LevelPane({
     if (classPage) {
       const curriculumClassId = classPage.swimmingClass.curriculumClassId
       return (
-        // Keyed by class instance: another term's instance starts with fresh page state.
+        // Keyed by class and term: another term's lessons start with fresh page state.
         <ClassPageBody
-          key={classPage.swimmingClass.id}
+          key={`${classPage.swimmingClass.id}:${termId}`}
           {...classPage}
           schedule={{ term: schedule.term }}
           lessonHref={(query) =>

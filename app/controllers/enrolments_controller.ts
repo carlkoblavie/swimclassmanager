@@ -8,6 +8,11 @@ import School from '#models/school'
 import SwimYear from '#models/swim_year'
 import LearnerEnrolmentService from '#services/learner_enrolment_service'
 import EnrollmentStageService from '#services/enrollment_stage_service'
+import {
+  currentCyclePlan,
+  summarizePlans,
+  type EnrollmentPlanSummary,
+} from '#services/enrollment_plan_summary'
 import EnrollmentException from '#exceptions/enrollment_exception'
 import {
   advanceStageValidator,
@@ -34,15 +39,27 @@ function formatCedis(minorUnits: number, currency = 'GHS'): string {
   })}`
 }
 
-// The enrolment's plan for its own cycle (term), falling back to the most
-// recently created plan row when the enrolment has no term of its own yet.
-function currentPlanFor(enrollment: Enrollment): { name: string; price: string } | null {
-  const plans = enrollment.plans ?? []
-  const match = plans.find((row) => row.termId === enrollment.termId) ?? plans[0]
+/** The enrolment's current plan (see `currentCyclePlan`) with its usage and warnings. */
+function currentPlanFor(
+  enrollment: Enrollment,
+  summaries: Map<number, EnrollmentPlanSummary>
+): {
+  name: string
+  price: string
+  usage: EnrollmentPlanSummary['usage'] | null
+  warnings: EnrollmentPlanSummary['warnings']
+} | null {
+  const match = currentCyclePlan(enrollment.plans ?? [], enrollment.termId)
   if (!match) {
     return null
   }
-  return { name: match.plan.name, price: formatCedis(match.price, match.currency) }
+  const summary = summaries.get(match.id)
+  return {
+    name: match.plan.name,
+    price: formatCedis(match.price, match.currency),
+    usage: summary?.usage ?? null,
+    warnings: summary?.warnings ?? [],
+  }
 }
 
 export default class EnrolmentsController {
@@ -114,6 +131,13 @@ export default class EnrolmentsController {
       .orderBy('name')
 
     const enrollments = await enrollmentsQuery
+    const planSummaries = await summarizePlans(
+      school.id,
+      enrollments.flatMap((enrollment) => {
+        const current = currentCyclePlan(enrollment.plans ?? [], enrollment.termId)
+        return current ? [current.id] : []
+      })
+    )
 
     return inertia.render('enrolment/index', {
       schoolName: school.name,
@@ -143,7 +167,7 @@ export default class EnrolmentsController {
         guardianName: enrollment.learner.signup?.contactName ?? 'Adult learner',
         // The level the learner signed up for.
         signupLevel: { id: enrollment.levelId, name: enrollment.level.name },
-        plan: currentPlanFor(enrollment),
+        plan: currentPlanFor(enrollment, planSummaries),
         stages: enrollment.enrollmentStages.map((stage) => ({
           levelStageId: stage.levelStageId,
           name: stage.levelStage?.name ?? 'Stage',

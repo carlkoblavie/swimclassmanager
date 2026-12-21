@@ -57,6 +57,8 @@ export type ProgramAccess = {
   canViewClasses: boolean
   /** Picks instructors, so may receive the member list. */
   canStaff: boolean
+  /** Sees enrolled children and their plan usage (the class roster). */
+  canViewEnrolments: boolean
   /** Set for teachers and assistant coaches: they only see the stages they staff. */
   instructorMembershipId: number | null
 }
@@ -90,6 +92,7 @@ export default class ProgramTreeService {
       canOpenTree: canManage || (access?.allows('lesson.generate') ?? false),
       canViewClasses: access?.allows('class.view') ?? false,
       canStaff: canManage || (access?.allows('class.manage') ?? false),
+      canViewEnrolments: access?.allows('enrolment.view') ?? false,
       instructorMembershipId: instructor && membership ? membership.id : null,
     }
   }

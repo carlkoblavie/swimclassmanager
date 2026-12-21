@@ -5,6 +5,7 @@ import SwimmingClass from '#models/swimming_class'
 import Term from '#models/term'
 import type User from '#models/user'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
+import ClassRosterService from '#services/class_roster_service'
 import { skillContent } from '#services/curriculum_class_content'
 import SchoolActivityBankService from '#services/school_activity_bank_service'
 import StageInstructorService from '#services/stage_instructor_service'
@@ -40,6 +41,8 @@ export default class ClassPageService {
       instructorMembershipId: number | null
       withInstructorEmails: boolean
       termId?: number | null
+      /** With `termId`: the cycle's class roster, children with their plan usage. */
+      withRoster?: boolean
     }
   ) {
     const schoolId = user.activeSchoolId!
@@ -75,6 +78,7 @@ export default class ClassPageService {
     }
 
     let canManageLessons = options.instructorMembershipId === null
+    let staffsStage = true
     if (options.instructorMembershipId !== null) {
       const staffing = await StageInstructor.query()
         .where('schoolId', schoolId)
@@ -82,9 +86,15 @@ export default class ClassPageService {
         .where('membershipId', options.instructorMembershipId)
       if (staffing.length === 0) {
         swimmingClass.$setRelated('lessons', [])
+        staffsStage = false
       }
       canManageLessons = staffing.some((row) => row.role === ClassInstructorRole.LEAD)
     }
+    const term = (swimmingClass.$preloaded as { term?: Term }).term
+    const roster =
+      options.withRoster && term && staffsStage
+        ? await new ClassRosterService().forClass(swimmingClass, term)
+        : null
 
     // Lessons keep their own skills (history): resolve every lesson's skill ids against the
     // bank, not against the class's current curriculum skills.
@@ -132,6 +142,7 @@ export default class ClassPageService {
       activityBank: SchoolActivityCategoryTransformer.transform(bank),
       lessonSkillBank: lessonSkillBank.map(skillContent),
       canManageLessons,
+      roster,
     }
   }
 }

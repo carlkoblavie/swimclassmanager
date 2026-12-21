@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import Learner from '#models/learner'
 import LearnerProfileTransformer from '#transformers/learner_profile_transformer'
 import StageInstructorService from '#services/stage_instructor_service'
+import { summarizePlans } from '#services/enrollment_plan_summary'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 
 export default class LearnersController {
@@ -45,14 +46,20 @@ export default class LearnersController {
       ])
       const instructors = map.get(currentStage.levelStageId) ?? []
       stageInstructors.lead =
-        instructors.find((instructor) => instructor.role === ClassInstructorRole.LEAD)?.label ?? null
+        instructors.find((instructor) => instructor.role === ClassInstructorRole.LEAD)?.label ??
+        null
       stageInstructors.assistants = instructors
         .filter((instructor) => instructor.role !== ClassInstructorRole.LEAD)
         .map((instructor) => instructor.label)
     }
 
+    const planSummaries = await summarizePlans(
+      schoolId,
+      (currentEnrollment?.plans ?? []).map((plan) => plan.id)
+    )
+
     return inertia.render('learners/show', {
-      profile: LearnerProfileTransformer.transform(learner, stageInstructors),
+      profile: LearnerProfileTransformer.transform(learner, stageInstructors, planSummaries),
     })
   }
 }

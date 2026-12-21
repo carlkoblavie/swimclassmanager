@@ -37,6 +37,7 @@ type PageProps = InertiaProps<{
   activityBank: ClassPage['activityBank']
   lessonSkillBank: ClassPage['lessonSkillBank']
   canManageLessons: boolean
+  roster: ClassPage['roster']
   // Level and stage panes: light class cards per Level stage.
   classCards: Record<number, ProgramClassCard[]>
   // The selected term's lessons per Level, keyed by levelId.
@@ -64,6 +65,7 @@ export default function ProgramsIndex({
   activityBank,
   lessonSkillBank,
   canManageLessons,
+  roster,
   classCards,
   levelLessonCounts,
   leadStageIds,
@@ -113,7 +115,9 @@ export default function ProgramsIndex({
       <LevelPane
         level={level}
         classPage={
-          swimmingClass ? { swimmingClass, activityBank, lessonSkillBank, canManageLessons } : null
+          swimmingClass
+            ? { swimmingClass, activityBank, lessonSkillBank, canManageLessons, roster }
+            : null
         }
         stageRows={stageRows}
         classCards={classCards}

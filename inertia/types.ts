@@ -55,3 +55,31 @@ export type ProgramClassCard = {
   // Lessons this member can see in the selected term.
   lessonCount: number
 }
+
+/** A plan warning on the class roster (see ClassRosterService.planWarnings). */
+export type PlanWarning = 'low' | 'used_up' | 'no_plan' | 'no_next_plan'
+
+/** A plan's usage in one cycle: every scheduled lesson counts, attended or missed. */
+export type PlanUsageSummary = {
+  name: string
+  allowed: number
+  used: number
+  attended: number
+  missed: number
+  left: number
+}
+
+/** A class's children in one cycle with their plan usage (ClassRosterService). */
+export type ClassRoster = {
+  termId: number
+  termName: string
+  slots: { weekday: number; label: string; startTime: string | null; upcoming: number }[]
+  children: {
+    enrollmentId: number
+    name: string
+    plan: PlanUsageSummary | null
+    lessonIds: number[]
+    warnings: PlanWarning[]
+  }[]
+  others: { enrollmentId: number; name: string; planName: string | null }[]
+}

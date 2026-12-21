@@ -45,6 +45,7 @@ export default class ProgramsController {
       activityBank: [],
       lessonSkillBank: [],
       canManageLessons: false,
+      roster: null,
       stageRows: {},
       classCards: {},
       levelLessonCounts: {},
@@ -91,6 +92,7 @@ export default class ProgramsController {
               instructorMembershipId: access.instructorMembershipId,
               withInstructorEmails: access.canStaff,
               termId,
+              withRoster: access.canViewEnrolments,
             })
           : {}),
         stageRows: node.stageRows,

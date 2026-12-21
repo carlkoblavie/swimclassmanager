@@ -19,6 +19,7 @@ import {
 import { IconCalendar, IconMail, IconPhone } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
+import PlanUsage from '~/components/plans/plan_usage'
 
 type PageProps = InertiaProps<{
   profile: Data.LearnerProfile
@@ -181,6 +182,26 @@ export default function LearnerShow({ profile }: PageProps) {
                           </Text>
                         )}
                       </div>
+                      {currentEnrollment.plans.length > 0 && (
+                        <div>
+                          <Text size="sm" fw={700} mb="xs">
+                            Plan lessons
+                          </Text>
+                          <Stack gap="xs">
+                            {currentEnrollment.plans.map((plan) => (
+                              <div key={plan.id}>
+                                <Text size="sm" fw={600}>
+                                  {plan.cycleName} · {plan.name}
+                                </Text>
+                                <PlanUsage
+                                  usage={{ name: plan.name, ...plan.usage }}
+                                  warnings={plan.warnings}
+                                />
+                              </div>
+                            ))}
+                          </Stack>
+                        </div>
+                      )}
                       <div>
                         <Text size="sm" fw={700} mb="xs">
                           Assigned stages
