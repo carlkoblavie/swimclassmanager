@@ -1,4 +1,4 @@
-import { beforeCreate, belongsTo, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import { beforeCreate, belongsTo, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { ClassLessonSchema } from '#database/schema'
 import SwimmingClass from '#models/swimming_class'
@@ -8,6 +8,14 @@ import Membership from '#models/membership'
 import Term from '#models/term'
 
 export default class ClassLesson extends ClassLessonSchema {
+  // A make-up lesson, for children who bought mid-cycle: counts against their plan but not the
+  // class's or Level's lessons per cycle. SQLite stores booleans as 0/1.
+  @column({
+    consume: (value) => Boolean(value),
+    prepare: (value: boolean) => (value ? 1 : 0),
+  })
+  declare isMakeup: boolean
+
   /**
    * A lesson saved without its cycle takes the school's cycle covering its date (else its
    * class's old cycle), the rule the 1795800000022 backfill applied to existing lessons.

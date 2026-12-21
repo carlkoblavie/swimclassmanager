@@ -25,6 +25,7 @@ export const controllers = {
   CustomerPlans: () => import('#controllers/customer_plans_controller'),
   CustomerPurchases: () => import('#controllers/customer_purchases_controller'),
   Docs: () => import('#controllers/docs_controller'),
+  EnrollmentPlanCycles: () => import('#controllers/enrollment_plan_cycles_controller'),
   Enrolments: () => import('#controllers/enrolments_controller'),
   Home: () => import('#controllers/home_controller'),
   Invitations: () => import('#controllers/invitations_controller'),

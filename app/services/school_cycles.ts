@@ -43,3 +43,20 @@ export async function nextCycle(
 ): Promise<Term | null> {
   return schoolCycles(schoolId, client).where('startsOn', '>', term.startsOn.toISODate()!).first()
 }
+
+/**
+ * The cycle a purchase on `today` is for: the one running today, else the next one to start
+ * (between cycles), else null when every cycle has ended. `terms` are one swim year's.
+ */
+export function purchaseCycle<T extends Pick<Term, 'startsOn' | 'endsOn'>>(
+  terms: T[],
+  today: DateTime
+): T | null {
+  const day = today.toISODate()!
+  const sorted = terms.toSorted((a, b) => a.startsOn.toMillis() - b.startsOn.toMillis())
+  return (
+    sorted.find((term) => term.startsOn.toISODate()! <= day && term.endsOn.toISODate()! >= day) ??
+    sorted.find((term) => term.startsOn.toISODate()! > day) ??
+    null
+  )
+}

@@ -341,6 +341,7 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
           // The cycle (term) this lesson runs in.
           termId: lesson.termId,
           cycle: this.cycleName(lesson.termId),
+          isMakeup: lesson.isMakeup,
           location: lesson.location ?? this.resource.location,
           coachMembershipId: lesson.coachMembershipId,
           objectives: lesson.objectives,

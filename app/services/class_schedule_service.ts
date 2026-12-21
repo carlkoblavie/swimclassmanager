@@ -75,6 +75,7 @@ export default class ClassScheduleService {
           startDate: data.startDate,
           endDate: data.endDate,
           location: data.location,
+          isMakeup: data.isMakeup,
         },
         trx
       )

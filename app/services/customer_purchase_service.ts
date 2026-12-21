@@ -22,9 +22,9 @@ import type Term from '#models/term'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { Infer } from '@vinejs/vine/types'
 import type { initializeCustomerPurchaseValidator } from '#validators/customer_purchase'
+import { purchaseCycle } from '#services/school_cycles'
 
 const RESERVATION_MINUTES = 30
-const BILLABLE_TERMS_COUNT = 1
 
 type CheckoutInput = Infer<typeof initializeCustomerPurchaseValidator>
 type LearnerInput = NonNullable<CheckoutInput['learners']>[number]
@@ -59,7 +59,7 @@ export default class CustomerPurchaseService {
     if (terms.length === 0) {
       throw new CustomerPurchaseException('No terms are set up for this swim year.')
     }
-    const billableTerms = terms.slice(0, BILLABLE_TERMS_COUNT)
+    const billableTerms = this.billableTerms(terms)
 
     const entries = await this.catalog.resolve(
       school,
@@ -138,7 +138,7 @@ export default class CustomerPurchaseService {
     if (terms.length === 0) {
       throw new CustomerPurchaseException('No terms are set up for this swim year.')
     }
-    const billableTerms = terms.slice(0, BILLABLE_TERMS_COUNT)
+    const billableTerms = this.billableTerms(terms)
 
     const entries = await this.catalog.resolve(
       school,
@@ -398,6 +398,18 @@ export default class CustomerPurchaseService {
           status: PaymentStatus.FAILED,
         })
     }
+  }
+
+  /**
+   * A purchase buys a plan for one cycle: the one running today, else the next to start, with
+   * the plan's full allowance whenever in the cycle it is bought.
+   */
+  private billableTerms(terms: Term[]): Term[] {
+    const term = purchaseCycle(terms, DateTime.now())
+    if (!term) {
+      throw new CustomerPurchaseException('Every cycle of this swim year has ended.')
+    }
+    return [term]
   }
 
   private async loadSwimYear(school: School): Promise<SwimYear> {

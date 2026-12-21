@@ -499,6 +499,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/enrolments_controller').default['advanceStage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'enrollment_plans.move_cycle': {
+    methods: ["PATCH"]
+    pattern: '/enrollment-plans/:id/cycle'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/enrollment_plan_cycles_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/enrollment_plan_cycles_controller').default['update']>>>
+    }
+  }
   'programs.index': {
     methods: ["GET","HEAD"]
     pattern: '/programs'

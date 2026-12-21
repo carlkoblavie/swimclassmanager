@@ -252,6 +252,12 @@ const routes = {
     tokens: [{"old":"/enrolment/advance","type":0,"val":"enrolment","end":""},{"old":"/enrolment/advance","type":0,"val":"advance","end":""}],
     types: placeholder as Registry['enrolment.advance_stage']['types'],
   },
+  'enrollment_plans.move_cycle': {
+    methods: ["PATCH"],
+    pattern: '/enrollment-plans/:id/cycle',
+    tokens: [{"old":"/enrollment-plans/:id/cycle","type":0,"val":"enrollment-plans","end":""},{"old":"/enrollment-plans/:id/cycle","type":1,"val":"id","end":""},{"old":"/enrollment-plans/:id/cycle","type":0,"val":"cycle","end":""}],
+    types: placeholder as Registry['enrollment_plans.move_cycle']['types'],
+  },
   'programs.index': {
     methods: ["GET","HEAD"],
     pattern: '/programs',

@@ -1,4 +1,5 @@
 import { Link } from '@adonisjs/inertia/react'
+import { router } from '@inertiajs/react'
 import {
   Anchor,
   Avatar,
@@ -20,6 +21,8 @@ import { IconCalendar, IconMail, IconPhone } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import PlanUsage from '~/components/plans/plan_usage'
+import { urlFor } from '~/client'
+import { Guard } from '~/utils/permissions'
 
 type PageProps = InertiaProps<{
   profile: Data.LearnerProfile
@@ -188,11 +191,39 @@ export default function LearnerShow({ profile }: PageProps) {
                             Plan lessons
                           </Text>
                           <Stack gap="xs">
-                            {currentEnrollment.plans.map((plan) => (
+                            {currentEnrollment.plans.map((plan, index) => (
                               <div key={plan.id}>
-                                <Text size="sm" fw={600}>
-                                  {plan.cycleName} · {plan.name}
-                                </Text>
+                                <Group justify="space-between" gap="xs" wrap="nowrap">
+                                  <Text size="sm" fw={600}>
+                                    {plan.cycleName} · {plan.name}
+                                  </Text>
+                                  {/* Only the latest plan can move on: a later one holds the next cycle. */}
+                                  {index === 0 && (
+                                    <Guard for="enrolment.place">
+                                      <Button
+                                        size="compact-xs"
+                                        variant="subtle"
+                                        onClick={() => {
+                                          if (
+                                            confirm(
+                                              `Move ${plan.name} and its payment from ${plan.cycleName} to the next cycle?`
+                                            )
+                                          ) {
+                                            router.patch(
+                                              urlFor('enrollment_plans.move_cycle', {
+                                                id: plan.id,
+                                              }),
+                                              {},
+                                              { preserveScroll: true }
+                                            )
+                                          }
+                                        }}
+                                      >
+                                        Move to next cycle
+                                      </Button>
+                                    </Guard>
+                                  )}
+                                </Group>
                                 <PlanUsage
                                   usage={{ name: plan.name, ...plan.usage }}
                                   warnings={plan.warnings}

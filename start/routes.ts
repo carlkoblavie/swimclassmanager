@@ -188,6 +188,12 @@ router
       .post('enrolment/advance', [controllers.Enrolments, 'advanceStage'])
       .as('enrolment.advance_stage')
       .use(middleware.authorize('enrolment.place'))
+    // A plan bought mid-cycle starts in the next cycle instead, with its payment.
+    router
+      .patch('enrollment-plans/:id/cycle', [controllers.EnrollmentPlanCycles, 'update'])
+      .as('enrollment_plans.move_cycle')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('enrolment.place'))
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

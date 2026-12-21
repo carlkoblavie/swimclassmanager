@@ -45,6 +45,7 @@ export type ScannedRoutes = {
     'enrolment.assign_stages': { paramsTuple?: []; params?: {} }
     'enrolment.remove_stages': { paramsTuple?: []; params?: {} }
     'enrolment.advance_stage': { paramsTuple?: []; params?: {} }
+    'enrollment_plans.move_cycle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.index': { paramsTuple?: []; params?: {} }
     'programs.create': { paramsTuple?: []; params?: {} }
     'programs.store': { paramsTuple?: []; params?: {} }
@@ -267,6 +268,7 @@ export type ScannedRoutes = {
     'account_passwords.update': { paramsTuple?: []; params?: {} }
     'active_schools.update': { paramsTuple?: []; params?: {} }
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'enrollment_plans.move_cycle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

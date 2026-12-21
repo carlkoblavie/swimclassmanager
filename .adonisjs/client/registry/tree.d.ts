@@ -87,6 +87,9 @@ export interface ApiDefinition {
   learners: {
     show: typeof routes['learners.show']
   }
+  enrollmentPlans: {
+    moveCycle: typeof routes['enrollment_plans.move_cycle']
+  }
   programs: {
     index: typeof routes['programs.index']
     create: typeof routes['programs.create']

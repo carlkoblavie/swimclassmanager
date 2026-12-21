@@ -543,6 +543,11 @@ export default function ClassPageBody({
                     )}
                   </Group>
                   <Text size="xs" c="dimmed">
+                    {lesson.isMakeup && (
+                      <Text span inherit fw={700} c="grape.7">
+                        Make-up ·{' '}
+                      </Text>
+                    )}
                     {lessonStartFormatted ? `${lessonStartFormatted} · ` : ''}
                     {lesson.durationMinutes} min · {plannedMinutes} planned
                     {lesson.location ? ` · ${lesson.location}` : ''}

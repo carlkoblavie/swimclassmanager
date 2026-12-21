@@ -93,6 +93,7 @@ export const generateClassLessonsValidator = vine.create({
     .maxLength(7)
     .distinct(),
   location: vine.string().trim().maxLength(255).nullable().optional(),
+  isMakeup: vine.boolean().optional(),
 })
 
 export const copyLessonActivitiesValidator = vine.create({

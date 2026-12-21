@@ -49,6 +49,7 @@ export class ClassLessonSchema extends BaseModel {
     'durationMinutes',
     'equipment',
     'id',
+    'isMakeup',
     'location',
     'notes',
     'objectives',
@@ -74,6 +75,8 @@ export class ClassLessonSchema extends BaseModel {
   declare equipment: string | null
   @column({ isPrimary: true })
   declare id: number
+  @column()
+  declare isMakeup: boolean
   @column()
   declare location: string | null
   @column()

@@ -19,6 +19,8 @@ export type LessonSlot = {
   startDate?: DateTime
   endDate?: DateTime
   location?: string | null
+  /** Make-up lessons for children who bought mid-cycle: outside the class and Level caps. */
+  isMakeup?: boolean
 }
 
 function plural(count: number, word: string) {
@@ -39,7 +41,8 @@ export default class LessonSlotService {
   /**
    * One lesson per slot weekday in the window, each storing the slot's cycle, time and place.
    * Dates the class already has a lesson on are skipped. Refused as a whole, creating nothing,
-   * past the class's or the Level's lessons per cycle.
+   * past the class's or the Level's lessons per cycle; make-ups are outside those caps (each
+   * child's plan still caps them when they're booked).
    */
   async generate(
     swimmingClass: SwimmingClass,
@@ -72,10 +75,11 @@ export default class LessonSlotService {
       const classCountRow = await ClassLesson.query({ client: trx })
         .where('swimmingClassId', swimmingClass.id)
         .where('termId', term.id)
+        .where('isMakeup', false)
         .count('* as total')
         .first()
       const classCount = Number(classCountRow?.$extras.total ?? 0)
-      if (classCount + dates.length > swimmingClass.maxLessons) {
+      if (!slot.isMakeup && classCount + dates.length > swimmingClass.maxLessons) {
         const remaining = Math.max(swimmingClass.maxLessons - classCount, 0)
         throw new ClassAuthoringException(
           `This class can only have ${plural(swimmingClass.maxLessons, 'lesson')} in ${term.name}. You're trying to add ${dates.length} more, but only ${plural(remaining, 'slot')} remaining.`
@@ -84,7 +88,7 @@ export default class LessonSlotService {
 
       // The Level's lesson cap is shared by its classes within a cycle.
       const level = await Level.findOrFail(swimmingClass.levelId, { client: trx })
-      if (level.classesCount !== null) {
+      if (!slot.isMakeup && level.classesCount !== null) {
         const levelCount = await this.capacity.countForLevel(
           swimmingClass.schoolId,
           swimmingClass.levelId,
@@ -114,6 +118,7 @@ export default class LessonSlotService {
             termId: term.id,
             startTime: slot.startTime,
             location,
+            isMakeup: slot.isMakeup ?? false,
             objectives: null,
             notes: null,
             observation: null,

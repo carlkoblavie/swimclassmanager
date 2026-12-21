@@ -101,6 +101,7 @@ export default class ClassSeriesAuthoringService {
       const classLessonCount = await ClassLesson.query({ client: trx })
         .where('swimmingClassId', swimmingClass.id)
         .where('termId', term.id)
+        .where('isMakeup', false)
         .count('* as total')
         .first()
       const count = Number(classLessonCount?.$extras.total ?? 0)

@@ -8,7 +8,8 @@ export function levelTermKey(levelId: number, termId: number | null): string {
 
 /**
  * A Level's lesson cap (`levels.classes_count`) applies per term: these count
- * the lessons of a Level's classes that run in one term (each lesson's own cycle).
+ * the lessons of a Level's classes that run in one term (each lesson's own cycle). Make-up
+ * lessons are outside the cap.
  */
 export default class ClassLessonCapacityService {
   /** Lessons per Level in one term (`null` = lessons with no term). */
@@ -44,6 +45,7 @@ export default class ClassLessonCapacityService {
       .join('swimming_classes', 'swimming_classes.id', 'class_lessons.swimming_class_id')
       .where('swimming_classes.school_id', schoolId)
       .whereIn('swimming_classes.level_id', uniqueLevelIds)
+      .where('class_lessons.is_makeup', false)
       .select('swimming_classes.level_id as levelId', 'class_lessons.term_id as termId')
       .count('class_lessons.id as total')
       .groupBy('swimming_classes.level_id', 'class_lessons.term_id')
