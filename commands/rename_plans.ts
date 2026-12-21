@@ -1,5 +1,5 @@
 import { BaseCommand, args, flags } from '@adonisjs/core/ace'
-import PlanRenameService, { type PlanRename } from '#services/plan_rename_service'
+import type { PlanRename } from '#services/plan_rename_service'
 import PlanRenameException from '#exceptions/plan_rename_exception'
 
 const RENAME_PATTERN = /^(\d+)=(.+)$/
@@ -53,6 +53,10 @@ export default class RenamePlans extends BaseCommand {
       return
     }
 
+    // Loaded here, not at the top: the service pulls in a validator that needs
+    // Lucid's vine rules, which only exist once the app has booted. A top-level
+    // import breaks every ace command while ace scans the commands folder.
+    const { default: PlanRenameService } = await import('#services/plan_rename_service')
     const service = await this.app.container.make(PlanRenameService)
     let summary
     try {
