@@ -15,6 +15,10 @@ import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
+import LevelStageSkill from '#models/level_stage_skill'
+import LevelStageActivity from '#models/level_stage_activity'
+import SkillBankSkill from '#models/skill_bank_skill'
+import { SkillBankFamilyKey } from '#values/skill_bank_family'
 import SwimYear from '#models/swim_year'
 import SwimmingClass from '#models/swimming_class'
 import ClassLesson from '#models/class_lesson'
@@ -179,6 +183,8 @@ async function snapshot() {
     'curriculum_stage_classes',
     'swimming_classes',
     'class_lessons',
+    'class_skills',
+    'lesson_activities',
     'enrollments',
   ]) {
     result[table] = await db.from(table).orderBy('id')
@@ -378,6 +384,164 @@ test.group('CurriculumClassMoveService.move', (group) => {
 
     assert.instanceOf(error, CurriculumClassMoveException)
     assert.include(error.message, 'curriculum:repair-links')
+  })
+})
+
+test.group('CurriculumClassMoveService.move: legacy stage links', (group) => {
+  group.each.setup(() => testUtils.db().truncate())
+
+  async function stageSkill(stage: LevelStage, name: string) {
+    return LevelStageSkill.create({
+      levelStageId: stage.id,
+      name,
+      passCriteria: 'Can do it',
+      description: null,
+    })
+  }
+
+  async function classSkill(
+    fixture: Awaited<ReturnType<typeof seed>>,
+    skill: LevelStageSkill | null,
+    bankName: string
+  ) {
+    const bank = await SkillBankSkill.create({
+      organisationId: fixture.organisation.id,
+      sourceType: 'legacy',
+      sourceKey: `bank:${bankName}`,
+      sourceVersion: null,
+      family: SkillBankFamilyKey.WATER_COMFORT_ORIENTATION,
+      name: bankName,
+      description: null,
+      passCriteria: 'Can do it',
+      position: 1,
+      isActive: true,
+      createdByUserId: null,
+    })
+    const [id] = await db.table('class_skills').insert({
+      swimming_class_id: fixture.scheduled.id,
+      level_stage_skill_id: skill?.id ?? null,
+      skill_bank_skill_id: bank.id,
+      created_at: '2026-09-01 00:00:00',
+    })
+    return Number(id)
+  }
+
+  async function lessonDrill(
+    fixture: Awaited<ReturnType<typeof seed>>,
+    activity: LevelStageActivity
+  ) {
+    const lesson = await ClassLesson.query()
+      .where('swimmingClassId', fixture.scheduled.id)
+      .orderBy('id')
+      .firstOrFail()
+    const [id] = await db.table('lesson_activities').insert({
+      class_lesson_id: lesson.id,
+      level_stage_activity_id: activity.id,
+      position: 1,
+      created_at: '2026-09-01 00:00:00',
+    })
+    return { id: Number(id), lessonId: lesson.id }
+  }
+
+  async function linkOf(table: string, id: number, column: string) {
+    const row = await db.from(table).where('id', id).firstOrFail()
+    return row[column] as number | null
+  }
+
+  test("a class skill tied to the old stage is re-pointed at the new stage's same-named skill, its drill too", async ({
+    assert,
+  }) => {
+    const fixture = await seed()
+    const oldSkill = await stageSkill(fixture.watersmartLevel.stages.Starter, 'Floating')
+    const newSkill = await stageSkill(fixture.intermediateLevel.stages.Survivor, '  floating ')
+    const oldDrill = await LevelStageActivity.create({
+      levelStageSkillId: oldSkill.id,
+      name: 'Star float',
+    })
+    const newDrill = await LevelStageActivity.create({
+      levelStageSkillId: newSkill.id,
+      name: 'STAR FLOAT',
+    })
+    const skillRow = await classSkill(fixture, oldSkill, 'Floating')
+    const drill = await lessonDrill(fixture, oldDrill)
+
+    const summary = await new CurriculumClassMoveService().move(
+      fixture.survival.id,
+      'Intermediate',
+      'Survivor'
+    )
+
+    await fixture.scheduled.refresh()
+    assert.equal(fixture.scheduled.levelStageId, fixture.intermediateLevel.stages.Survivor.id)
+    assert.equal(await linkOf('class_skills', skillRow, 'level_stage_skill_id'), newSkill.id)
+    assert.equal(
+      await linkOf('lesson_activities', drill.id, 'level_stage_activity_id'),
+      newDrill.id
+    )
+    assert.deepEqual(summary.movedClasses[0].skillLinks, { repointed: 1, cleared: 0 })
+    assert.deepEqual(summary.movedClasses[0].drillLinks, { repointed: 1, cleared: 0 })
+  })
+
+  test('a class skill with no same-named skill in the new stage drops the stage link and keeps its bank skill', async ({
+    assert,
+  }) => {
+    const fixture = await seed()
+    const oldSkill = await stageSkill(fixture.watersmartLevel.stages.Starter, 'Kicking')
+    await stageSkill(fixture.intermediateLevel.stages.Survivor, 'Treading water')
+    const skillRow = await classSkill(fixture, oldSkill, 'Kicking')
+
+    const summary = await new CurriculumClassMoveService().move(
+      fixture.survival.id,
+      'Intermediate',
+      'Survivor'
+    )
+
+    await fixture.scheduled.refresh()
+    assert.equal(fixture.scheduled.levelId, fixture.intermediateLevel.level.id)
+    assert.isNull(await linkOf('class_skills', skillRow, 'level_stage_skill_id'))
+    assert.isNotNull(await linkOf('class_skills', skillRow, 'skill_bank_skill_id'))
+    assert.deepEqual(summary.movedClasses[0].skillLinks, { repointed: 0, cleared: 1 })
+  })
+
+  test('a class skill with only a skill-bank skill does not block the move', async ({ assert }) => {
+    const fixture = await seed()
+    const skillRow = await classSkill(fixture, null, 'Breathing')
+
+    const summary = await new CurriculumClassMoveService().move(
+      fixture.survival.id,
+      'Intermediate',
+      'Survivor'
+    )
+
+    await fixture.scheduled.refresh()
+    assert.equal(fixture.scheduled.levelId, fixture.intermediateLevel.level.id)
+    assert.isNull(await linkOf('class_skills', skillRow, 'level_stage_skill_id'))
+    assert.deepEqual(summary.movedClasses[0].skillLinks, { repointed: 0, cleared: 0 })
+  })
+
+  test('a lesson drill with no same-named drill in the new stage refuses, naming it', async ({
+    assert,
+  }) => {
+    const fixture = await seed()
+    const oldSkill = await stageSkill(fixture.watersmartLevel.stages.Starter, 'Floating')
+    await stageSkill(fixture.intermediateLevel.stages.Survivor, 'Floating')
+    const oldDrill = await LevelStageActivity.create({
+      levelStageSkillId: oldSkill.id,
+      name: 'Mushroom float',
+    })
+    const drill = await lessonDrill(fixture, oldDrill)
+    const before = await snapshot()
+
+    const error = await new CurriculumClassMoveService()
+      .move(fixture.survival.id, 'Intermediate', 'Survivor')
+      .catch((caught) => caught)
+
+    assert.instanceOf(error, CurriculumClassMoveException)
+    assert.include(
+      error.message,
+      `lesson ${drill.lessonId} drill ${drill.id} ("Floating" / "Mushroom float")`
+    )
+    assert.deepEqual(await snapshot(), before)
   })
 })
 

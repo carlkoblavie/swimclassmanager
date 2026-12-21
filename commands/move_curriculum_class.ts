@@ -57,6 +57,13 @@ export default class MoveCurriculumClass extends BaseCommand {
         `  moved class ${moved.code} (${moved.id}), cycle ${moved.termId ?? 'none'}, ${moved.lessons} lesson(s): ` +
           `level ${moved.fromLevelId} stage ${moved.fromStageId} -> level ${moved.toLevelId} stage ${moved.toStageId}`
       )
+      const { skillLinks: skills, drillLinks: drills } = moved
+      if (skills.repointed + skills.cleared + drills.repointed + drills.cleared > 0) {
+        this.logger.info(
+          `    stage links: skills ${skills.repointed} re-pointed, ${skills.cleared} cleared; ` +
+            `drills ${drills.repointed} re-pointed, ${drills.cleared} cleared`
+        )
+      }
     }
     if (summary.movedClasses.length === 0) {
       this.logger.info('  no scheduled classes to move')

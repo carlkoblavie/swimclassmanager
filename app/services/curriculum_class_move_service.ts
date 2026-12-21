@@ -23,6 +23,23 @@ export type MovedClass = {
   toLevelId: number
   fromStageId: number
   toStageId: number
+  /**
+   * Legacy links into the old stage that followed the class: re-pointed at
+   * the new stage's same-named skill/drill, or cleared when not needed.
+   */
+  skillLinks: { repointed: number; cleared: number }
+  drillLinks: { repointed: number; cleared: number }
+}
+
+/** One legacy stage link on a moving class, and what it becomes. */
+type LinkFix = {
+  classId: number
+  kind: 'skill' | 'drill'
+  table: 'class_skills' | 'lesson_activities'
+  id: number
+  column: 'level_stage_skill_id' | 'level_stage_activity_id'
+  /** The target stage's same-named row, or null to clear the link. */
+  to: number | null
 }
 
 export type MoveSummary = {
@@ -83,6 +100,14 @@ function nowTimestamp() {
 
 function normalise(name: string) {
   return name.trim().toLowerCase()
+}
+
+function tally(fixes: LinkFix[], classId: number, kind: LinkFix['kind']) {
+  const mine = fixes.filter((fix) => fix.classId === classId && fix.kind === kind)
+  return {
+    repointed: mine.filter((fix) => fix.to !== null).length,
+    cleared: mine.filter((fix) => fix.to === null).length,
+  }
 }
 
 /** A whole number given as a number or a string of digits, else null. */
@@ -198,6 +223,12 @@ export default class CurriculumClassMoveService {
         level_stage_id: moved.toStageId,
         updated_at: nowTimestamp(),
       })
+    }
+    for (const fix of plan.fixes) {
+      await trx
+        .from(fix.table)
+        .where('id', fix.id)
+        .update({ [fix.column]: fix.to, updated_at: nowTimestamp() })
     }
 
     return {
@@ -365,6 +396,7 @@ export default class CurriculumClassMoveService {
     const levelOf = new Map(levels.map((level) => [level.id, level]))
 
     const moving: MovedClass[] = []
+    const fixes: LinkFix[] = []
     const untouched: MoveSummary['untouchedClasses'] = []
     const toMove = classes.filter((row) => {
       if (levelOf.get(row.level_id)?.curriculum_id === source.id) return true
@@ -374,9 +406,9 @@ export default class CurriculumClassMoveService {
     if (toMove.length === 0 || source.id === target.id) {
       // Within one curriculum the classes stay on their level; only their stage changes.
       if (source.id === target.id) {
-        await this.planSameLevelStage(trx, toMove, targetStage, moving, problems)
+        await this.planSameLevelStage(trx, toMove, targetStage, moving, problems, fixes)
       }
-      return { moving, untouched }
+      return { moving, untouched, fixes }
     }
 
     const targetLevels = (await trx
@@ -388,7 +420,7 @@ export default class CurriculumClassMoveService {
       problems.push(
         `No level follows curriculum "${target.name}", so the ${toMove.length} scheduled class(es) of "${curriculumClass.name}" have nowhere to go.`
       )
-      return { moving, untouched }
+      return { moving, untouched, fixes }
     }
     if (targetLevels.length > 1) {
       problems.push(
@@ -396,17 +428,17 @@ export default class CurriculumClassMoveService {
           .map((level) => `${level.name} (${level.id})`)
           .join(', ')}); merge them first.`
       )
-      return { moving, untouched }
+      return { moving, untouched, fixes }
     }
     const targetLevel = targetLevels[0]
     const levelStage = await this.levelStageNamed(trx, targetLevel, targetStage.name, problems)
-    if (!levelStage) return { moving, untouched }
+    if (!levelStage) return { moving, untouched, fixes }
 
     for (const row of toMove) {
-      await this.checkClass(trx, row, targetLevel.id, levelStage.id, problems)
-      moving.push(await this.movedEntry(trx, row, targetLevel.id, levelStage.id))
+      await this.checkClass(trx, row, targetLevel.id, levelStage.id, problems, fixes)
+      moving.push(await this.movedEntry(trx, row, targetLevel.id, levelStage.id, fixes))
     }
-    return { moving, untouched }
+    return { moving, untouched, fixes }
   }
 
   private async planSameLevelStage(
@@ -414,7 +446,8 @@ export default class CurriculumClassMoveService {
     toMove: ClassRow[],
     targetStage: StageRow,
     moving: MovedClass[],
-    problems: string[]
+    problems: string[],
+    fixes: LinkFix[]
   ) {
     for (const row of toMove) {
       const level = (await trx
@@ -425,8 +458,8 @@ export default class CurriculumClassMoveService {
       const levelStage = await this.levelStageNamed(trx, level, targetStage.name, problems)
       if (!levelStage) continue
       if (levelStage.id === row.level_stage_id) continue
-      await this.checkClass(trx, row, level.id, levelStage.id, problems)
-      moving.push(await this.movedEntry(trx, row, level.id, levelStage.id))
+      await this.checkClass(trx, row, level.id, levelStage.id, problems, fixes)
+      moving.push(await this.movedEntry(trx, row, level.id, levelStage.id, fixes))
     }
   }
 
@@ -458,7 +491,8 @@ export default class CurriculumClassMoveService {
     row: ClassRow,
     toLevelId: number,
     toStageId: number,
-    problems: string[]
+    problems: string[],
+    fixes: LinkFix[]
   ) {
     const label = `Class ${row.code} (${row.id})`
 
@@ -506,19 +540,38 @@ export default class CurriculumClassMoveService {
       }
     }
 
-    const skills = await trx
+    // Legacy stage-skill links follow the class: re-pointed at the target
+    // stage's same-named skill, or cleared when the row stands without them.
+    const skills = (await trx
       .from('class_skills')
       .join('level_stage_skills', 'level_stage_skills.id', 'class_skills.level_stage_skill_id')
       .where('class_skills.swimming_class_id', row.id)
       .whereNot('level_stage_skills.level_stage_id', toStageId)
-      .count('* as total')
-    if (Number(skills[0].total) > 0) {
-      problems.push(
-        `${label} has ${skills[0].total} skill(s) taken from its current stage; they would point outside the new stage.`
+      .select(
+        'class_skills.id as id',
+        'class_skills.skill_bank_skill_id as bankSkillId',
+        'level_stage_skills.name as name'
       )
+      .orderBy('class_skills.id')) as { id: number; bankSkillId: number | null; name: string }[]
+    for (const skill of skills) {
+      const match = await this.stageSkillNamed(trx, toStageId, skill.name)
+      if (match || skill.bankSkillId !== null) {
+        fixes.push({
+          classId: row.id,
+          kind: 'skill',
+          table: 'class_skills',
+          id: skill.id,
+          column: 'level_stage_skill_id',
+          to: match?.id ?? null,
+        })
+      } else {
+        problems.push(
+          `${label}: class skill ${skill.id} ("${skill.name}") comes from its current stage, the new stage has no skill of that name, and it has no skill-bank skill to fall back on.`
+        )
+      }
     }
 
-    const drills = await trx
+    const drills = (await trx
       .from('lesson_activities')
       .join('class_lessons', 'class_lessons.id', 'lesson_activities.class_lesson_id')
       .join(
@@ -533,19 +586,66 @@ export default class CurriculumClassMoveService {
       )
       .where('class_lessons.swimming_class_id', row.id)
       .whereNot('level_stage_skills.level_stage_id', toStageId)
-      .count('* as total')
-    if (Number(drills[0].total) > 0) {
-      problems.push(
-        `${label} has ${drills[0].total} lesson drill(s) taken from its current stage; they would point outside the new stage.`
+      .select(
+        'lesson_activities.id as id',
+        'lesson_activities.class_lesson_id as lessonId',
+        'lesson_activities.school_activity_id as schoolActivityId',
+        'level_stage_activities.name as name',
+        'level_stage_skills.name as skillName'
       )
+      .orderBy('lesson_activities.id')) as {
+      id: number
+      lessonId: number
+      schoolActivityId: number | null
+      name: string
+      skillName: string
+    }[]
+    for (const drill of drills) {
+      const skill = await this.stageSkillNamed(trx, toStageId, drill.skillName)
+      const activities = skill
+        ? ((await trx
+            .from('level_stage_activities')
+            .where('level_stage_skill_id', skill.id)
+            .select('id', 'name')
+            .orderBy('id')) as { id: number; name: string }[])
+        : []
+      const match = activities.find(
+        (activity) => normalise(activity.name) === normalise(drill.name)
+      )
+      // Without a same-named drill, a lesson activity that shows its
+      // activity-bank item doesn't need the stage drill link.
+      if (match || drill.schoolActivityId !== null) {
+        fixes.push({
+          classId: row.id,
+          kind: 'drill',
+          table: 'lesson_activities',
+          id: drill.id,
+          column: 'level_stage_activity_id',
+          to: match?.id ?? null,
+        })
+      } else {
+        problems.push(
+          `${label}: lesson ${drill.lessonId} drill ${drill.id} ("${drill.skillName}" / "${drill.name}") comes from its current stage and the new stage has no drill of that name.`
+        )
+      }
     }
+  }
+
+  private async stageSkillNamed(trx: TransactionClientContract, stageId: number, name: string) {
+    const rows = (await trx
+      .from('level_stage_skills')
+      .where('level_stage_id', stageId)
+      .select('id', 'name')
+      .orderBy('id')) as { id: number; name: string }[]
+    return rows.find((row) => normalise(row.name) === normalise(name)) ?? null
   }
 
   private async movedEntry(
     trx: TransactionClientContract,
     row: ClassRow,
     toLevelId: number,
-    toStageId: number
+    toStageId: number,
+    fixes: LinkFix[]
   ): Promise<MovedClass> {
     const [lessons] = await trx
       .from('class_lessons')
@@ -560,6 +660,8 @@ export default class CurriculumClassMoveService {
       toLevelId,
       fromStageId: row.level_stage_id,
       toStageId,
+      skillLinks: tally(fixes, row.id, 'skill'),
+      drillLinks: tally(fixes, row.id, 'drill'),
     }
   }
 
