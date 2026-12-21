@@ -259,10 +259,7 @@ test.group('Purchases resolve to plans', (group) => {
 
     await assert.rejects(
       () =>
-        purchaseService().captureRegistration(
-          school,
-          checkout({ levelPublicId: level.publicId! })
-        ),
+        purchaseService().captureRegistration(school, checkout({ levelPublicId: level.publicId! })),
       CustomerPurchaseException
     )
     assert.lengthOf(await Enrollment.all(), 0)

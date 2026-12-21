@@ -24,7 +24,6 @@ const levelPayload = (extra: Record<string, unknown>) => ({
   name: 'Beginners',
   ageGroup: '4-7',
   description: 'x',
-  defaultFee: 50,
   classesCount: 8,
   audience: 'child',
   ...extra,
@@ -55,7 +54,6 @@ test.group('Programs store', (group) => {
     await page.getByLabel('Level name').fill('Beginners')
     await page.getByLabel('From age').selectOption('4')
     await page.getByLabel('To age').selectOption('7')
-    await page.getByLabel('Fee (GHS)').fill('50')
     await page.getByLabel('Lessons required to complete this Level').fill('10')
     await page.getByLabel('Level description').fill('Intro level.')
     await page.getByRole('button', { name: 'Save level' }).click()
@@ -76,7 +74,8 @@ test.group('Programs store', (group) => {
     assert.equal(created.organisationId, user.activeOrganisationId)
     await db.assertHas('levels', {
       name: 'Beginners',
-      default_fee: 5000,
+      // Fees live on Plans; a new level carries none.
+      default_fee: 0,
       classes_count: 10,
       audience: 'child',
     })
@@ -99,7 +98,6 @@ test.group('Programs store', (group) => {
     await page.getByLabel('Level name').fill('Adult Beginners')
     await page.getByLabel('From age').selectOption('18')
     await page.getByLabel('To age').selectOption('plus')
-    await page.getByLabel('Fee (GHS)').fill('80')
     await page.getByLabel('Lessons required to complete this Level').fill('8')
     await page.getByLabel('Audience').selectOption('adult')
     await page.getByLabel('Level description').fill('Intro level for adults.')
@@ -190,7 +188,6 @@ test.group('Programs store', (group) => {
     await page.getByLabel('Level name').fill('Beginners')
     await page.getByLabel('From age').selectOption('4')
     await page.getByLabel('To age').selectOption('7')
-    await page.getByLabel('Fee (GHS)').fill('50')
     await page.getByLabel('Lessons required to complete this Level').fill('10')
     await page.getByLabel('Level description').fill('Intro level.')
     await page.getByRole('button', { name: 'Save level' }).click()
@@ -225,7 +222,6 @@ test.group('Programs store', (group) => {
     await page.getByLabel('Level name').fill('Beginners')
     await page.getByLabel('From age').selectOption('4')
     await page.getByLabel('To age').selectOption('7')
-    await page.getByLabel('Fee (GHS)').fill('50')
     await page.getByLabel('Lessons required to complete this Level').fill('10')
     await page.getByLabel('Level description').fill('Intro level.')
     await page.getByRole('button', { name: 'Save level' }).click()
@@ -250,8 +246,8 @@ test.group('Programs store', (group) => {
 
   test('rejects an invalid submission ({case})')
     .with([
-      { case: 'missing program name', fillName: false, fee: '50' },
-      { case: 'negative fee', fillName: true, fee: '-5' },
+      { case: 'missing program name', fillName: false, lessons: '10' },
+      { case: 'zero lessons', fillName: true, lessons: '0' },
     ])
     .run(async ({ visit, route, browserContext, db }, row) => {
       await browserContext.loginAs(await manager())
@@ -265,8 +261,7 @@ test.group('Programs store', (group) => {
       await page.getByLabel('Level name').fill('Beginners')
       await page.getByLabel('From age').selectOption('4')
       await page.getByLabel('To age').selectOption('7')
-      await page.getByLabel('Fee (GHS)').fill(row.fee)
-      await page.getByLabel('Lessons required to complete this Level').fill('10')
+      await page.getByLabel('Lessons required to complete this Level').fill(row.lessons)
       await page.getByLabel('Level description').fill('Intro level.')
       await page.getByRole('button', { name: 'Save level' }).click()
       await page.getByRole('button', { name: 'Save as draft' }).click()

@@ -101,6 +101,14 @@ export interface ApiDefinition {
   levelCurricula: {
     update: typeof routes['level_curricula.update']
   }
+  plans: {
+    index: typeof routes['plans.index']
+    create: typeof routes['plans.create']
+    store: typeof routes['plans.store']
+    edit: typeof routes['plans.edit']
+    update: typeof routes['plans.update']
+    destroy: typeof routes['plans.destroy']
+  }
   swimYears: {
     index: typeof routes['swim_years.index']
     store: typeof routes['swim_years.store']

@@ -38,6 +38,7 @@ test.group('Programs edit', (group) => {
     const page = await visit(route('programs.edit', { id: program.id }))
     assert.equal(await page.getByLabel('Program name').inputValue(), 'Learn to Swim')
     await page.assertVisible('text=Beginners')
-    await page.assertVisible('text=GHS 50')
+    // Prices live on the Plans menu, not on Programs.
+    await page.assertNotExists(page.getByText(/GHS/))
   })
 })

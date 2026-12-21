@@ -18,10 +18,6 @@ import type { storeProgramValidator, updateProgramValidator } from '#validators/
 type StoreData = Infer<typeof storeProgramValidator>
 type UpdateData = Infer<typeof updateProgramValidator>
 
-function toMinorUnits(cedis: number): number {
-  return Math.round(cedis * 100)
-}
-
 // Codes are strictly system-generated with platform-continuous numbers per
 // tier; this state carries every existing code plus ones reserved in-batch.
 export type CodeState = { levelCodes: string[]; stageCodes: string[] }
@@ -112,8 +108,8 @@ export default class ProgramAuthoringService {
   }
 
   /**
-   * Create a program and its levels in one transaction, converting each
-   * level fee from cedis to minor units.
+   * Create a program and its levels in one transaction. Levels carry no
+   * price — what the website sells (and for how much) lives on Plans.
    */
   async create(data: StoreData, accountName: string, organisationId: number): Promise<Program> {
     return db.transaction(async (trx) => {
@@ -135,7 +131,8 @@ export default class ProgramAuthoringService {
           name: input.name,
           ageGroup: input.ageGroup,
           description: input.description,
-          defaultFee: toMinorUnits(input.defaultFee),
+          // Fees live on Plans; the legacy column stays for old rows.
+          defaultFee: 0,
           classesCount: input.classesCount,
           audience: input.audience,
           code: reserveLevelCode(program.code, codes),
@@ -174,7 +171,7 @@ export default class ProgramAuthoringService {
           await LevelStage.query({ client: trx }).whereIn('id', stageIds).delete()
         }
 
-        // School fee/availability settings cascade with their levels.
+        // School level settings (availability) cascade with their levels.
         await Level.query({ client: trx }).whereIn('id', levelIds).delete()
       }
 
@@ -205,7 +202,6 @@ export default class ProgramAuthoringService {
           name: input.name,
           ageGroup: input.ageGroup,
           description: input.description,
-          defaultFee: toMinorUnits(input.defaultFee),
           classesCount: input.classesCount,
           audience: input.audience,
         }
@@ -220,7 +216,8 @@ export default class ProgramAuthoringService {
         } else {
           const created = new Level()
           created.programId = program.id
-          created.merge({ ...attrs, code: reserveLevelCode(program.code, codes) })
+          // Fees live on Plans; the legacy column stays for old rows.
+          created.merge({ ...attrs, defaultFee: 0, code: reserveLevelCode(program.code, codes) })
           created.useTransaction(trx)
           await created.save()
           level = created

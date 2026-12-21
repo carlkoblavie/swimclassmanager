@@ -125,10 +125,7 @@ test.group('PlanCatalogLookup.resolve', (group) => {
       legacyLevelPublicId: level.publicId,
     })
 
-    const resolved = await new PlanCatalogLookup().resolve(school, [
-      level.publicId!,
-      plan.publicId,
-    ])
+    const resolved = await new PlanCatalogLookup().resolve(school, [level.publicId!, plan.publicId])
 
     assert.equal(resolved.size, 0)
     assert.deepEqual(await new PlanCatalogLookup().sellableEntries(school), [])

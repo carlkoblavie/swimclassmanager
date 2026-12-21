@@ -53,6 +53,12 @@ export type ScannedRoutes = {
     'levels.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.index': { paramsTuple?: []; params?: {} }
+    'plans.create': { paramsTuple?: []; params?: {} }
+    'plans.store': { paramsTuple?: []; params?: {} }
+    'plans.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.index': { paramsTuple?: []; params?: {} }
     'swim_years.store': { paramsTuple?: []; params?: {} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -146,6 +152,9 @@ export type ScannedRoutes = {
     'programs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'levels.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.index': { paramsTuple?: []; params?: {} }
+    'plans.create': { paramsTuple?: []; params?: {} }
+    'plans.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.index': { paramsTuple?: []; params?: {} }
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
@@ -187,6 +196,9 @@ export type ScannedRoutes = {
     'programs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'levels.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.index': { paramsTuple?: []; params?: {} }
+    'plans.create': { paramsTuple?: []; params?: {} }
+    'plans.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.index': { paramsTuple?: []; params?: {} }
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
@@ -219,6 +231,7 @@ export type ScannedRoutes = {
     'enrolment.remove_stages': { paramsTuple?: []; params?: {} }
     'enrolment.advance_stage': { paramsTuple?: []; params?: {} }
     'programs.store': { paramsTuple?: []; params?: {} }
+    'plans.store': { paramsTuple?: []; params?: {} }
     'swim_years.store': { paramsTuple?: []; params?: {} }
     'school_age_groups.store': { paramsTuple?: []; params?: {} }
     'skill_bank.store': { paramsTuple?: []; params?: {} }
@@ -246,6 +259,7 @@ export type ScannedRoutes = {
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -267,6 +281,7 @@ export type ScannedRoutes = {
   PUT: {
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -283,6 +298,7 @@ export type ScannedRoutes = {
   }
   DELETE: {
     'programs.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

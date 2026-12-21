@@ -36,6 +36,9 @@ declare module '@adonisjs/inertia/types' {
     'learners/show': ExtractProps<(typeof import('../../inertia/pages/learners/show.tsx'))['default']>
     'lessons/index': ExtractProps<(typeof import('../../inertia/pages/lessons/index.tsx'))['default']>
     'members/index': ExtractProps<(typeof import('../../inertia/pages/members/index.tsx'))['default']>
+    'plans/create': ExtractProps<(typeof import('../../inertia/pages/plans/create.tsx'))['default']>
+    'plans/edit': ExtractProps<(typeof import('../../inertia/pages/plans/edit.tsx'))['default']>
+    'plans/index': ExtractProps<(typeof import('../../inertia/pages/plans/index.tsx'))['default']>
     'programs/create': ExtractProps<(typeof import('../../inertia/pages/programs/create.tsx'))['default']>
     'programs/edit': ExtractProps<(typeof import('../../inertia/pages/programs/edit.tsx'))['default']>
     'programs/index': ExtractProps<(typeof import('../../inertia/pages/programs/index.tsx'))['default']>

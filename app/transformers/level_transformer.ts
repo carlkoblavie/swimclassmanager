@@ -6,13 +6,6 @@ import type Program from '#models/program'
 import type SchoolLevelSetting from '#models/school_level_setting'
 import type { TransformedInstructor } from '#transformers/swimming_class_transformer'
 
-function formatCedis(minorUnits: number): string {
-  return `GHS ${(minorUnits / 100).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`
-}
-
 export default class LevelTransformer extends BaseTransformer<Level> {
   constructor(
     resource: Level,
@@ -31,7 +24,6 @@ export default class LevelTransformer extends BaseTransformer<Level> {
     }
     const settings = preloaded.schoolLevelSettings ?? this.resource.schoolLevelSettings ?? []
     const setting = settings[0]
-    const effectiveFee = setting?.fee ?? this.resource.defaultFee
     const available = setting?.available ?? true
     const stages = preloaded.stages ?? []
     // Needs `curriculum` preloaded with its `stages` so the total is known.
@@ -50,11 +42,6 @@ export default class LevelTransformer extends BaseTransformer<Level> {
         'classesCount',
         'audience',
       ]),
-      defaultFee: {
-        raw: this.resource.defaultFee,
-        formatted: formatCedis(this.resource.defaultFee),
-      },
-      fee: { raw: effectiveFee, formatted: formatCedis(effectiveFee) },
       available,
       stageCount: this.resource.stageCount,
       curriculum: curriculum

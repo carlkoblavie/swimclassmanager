@@ -51,17 +51,6 @@ function SectionHeading({
   )
 }
 
-function formatDraftAmount(value: string): string {
-  const trimmed = value.trim()
-  if (!trimmed) {
-    return ''
-  }
-
-  const [whole, decimal] = trimmed.split('.')
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return decimal === undefined ? grouped : `${grouped}.${decimal}`
-}
-
 export default function ProgramFormBody({ errors, initial, curriculumOptions = [] }: Props) {
   const [levels, setLevels] = useState<LevelDraft[]>(initial?.levels ?? [])
   // 'new' shows the inline add form; a number edits that level in place.
@@ -156,8 +145,7 @@ export default function ProgramFormBody({ errors, initial, curriculumOptions = [
                         )}
                       </Group>
                       <Text size="sm" mt={4}>
-                        {level.ageGroup} · GHS {formatDraftAmount(level.defaultFee)} ·{' '}
-                        {level.classesCount} classes —{' '}
+                        {level.ageGroup} · {level.classesCount} classes —{' '}
                         <Text span size="sm" c="dimmed">
                           {level.description}
                         </Text>

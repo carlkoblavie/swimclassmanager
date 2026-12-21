@@ -40,6 +40,7 @@ import {
   IconSchool,
   IconSettings,
   IconStack2,
+  IconTag,
   IconTargetArrow,
   IconUser,
   IconUsersGroup,
@@ -318,6 +319,15 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   label="Programs"
                   icon={<IconStack2 size={18} stroke={1.6} />}
                   active={url.startsWith('/programs')}
+                />
+              </Guard>
+              <Guard for="program.manage">
+                <SidebarLink
+                  rail={rail}
+                  route="plans.index"
+                  label="Plans"
+                  icon={<IconTag size={18} stroke={1.6} />}
+                  active={url.startsWith('/plans')}
                 />
               </Guard>
               <Guard for="class.view">

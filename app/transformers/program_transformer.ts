@@ -1,7 +1,10 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import LevelTransformer from '#transformers/level_transformer'
+import PlanTransformer from '#transformers/plan_transformer'
 import type Program from '#models/program'
 import type Level from '#models/level'
+import type Plan from '#models/plan'
+import type SchoolLevelSetting from '#models/school_level_setting'
 import type { TransformedInstructor } from '#transformers/swimming_class_transformer'
 
 export default class ProgramTransformer extends BaseTransformer<Program> {
@@ -44,7 +47,6 @@ export default class ProgramTransformer extends BaseTransformer<Program> {
         name: level.name,
         ageGroup: level.ageGroup,
         description: level.description,
-        defaultFee: level.defaultFee / 100,
         classesCount: level.classesCount,
         audience: level.audience,
         curriculumId: level.curriculumId,
@@ -56,6 +58,39 @@ export default class ProgramTransformer extends BaseTransformer<Program> {
           position: stage.position,
         })),
       })),
+    }
+  }
+
+  /**
+   * A program on the Plans menu: its Levels with their plans as this school
+   * sells them. Needs `levels` preloaded with `schoolLevelSettings` (this
+   * school) and `plans` (with `schoolPlanSettings` for this school).
+   */
+  forPlans() {
+    const preloaded = this.resource.$preloaded as { levels?: Level[] }
+    const levels = preloaded.levels ?? []
+
+    return {
+      ...this.pick(this.resource, ['id', 'name']),
+      isActive: this.resource.isActive,
+      levels: levels.map((level) => {
+        const levelPreloaded = level.$preloaded as {
+          schoolLevelSettings?: SchoolLevelSetting[]
+          plans?: Plan[]
+        }
+        const setting = (levelPreloaded.schoolLevelSettings ?? []).find(
+          (row) => row.schoolId === this.schoolId
+        )
+        return {
+          id: level.id,
+          name: level.name,
+          availableAtSchool: setting?.available ?? true,
+          // Built directly: a nested transformer inside a mapped array is not unwrapped.
+          plans: (levelPreloaded.plans ?? []).map((plan) =>
+            new PlanTransformer(plan, this.schoolId).toObject()
+          ),
+        }
+      }),
     }
   }
 }

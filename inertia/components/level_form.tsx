@@ -46,7 +46,6 @@ export type LevelDraft = {
   name: string
   ageGroup: string
   description: string
-  defaultFee: string // cedis, as entered
   classesCount: string // sessions to complete the level; stages inherit it
   audience: string // 'child' | 'adult' — selects the public signup form
   curriculumId: string // '' = no curriculum
@@ -55,23 +54,15 @@ export type LevelDraft = {
   stages: { name: string; position: number }[] // the level's own stages, shown read-only
 }
 
-type LevelField =
-  | 'name'
-  | 'ageGroup'
-  | 'description'
-  | 'defaultFee'
-  | 'classesCount'
-  | 'audience'
-  | 'stageCount'
+type LevelField = 'name' | 'ageGroup' | 'description' | 'classesCount' | 'audience' | 'stageCount'
 
-const REQUIRED: LevelField[] = ['name', 'ageGroup', 'description', 'defaultFee', 'classesCount']
+const REQUIRED: LevelField[] = ['name', 'ageGroup', 'description', 'classesCount']
 
 function emptyDraft(): LevelDraft {
   return {
     name: '',
     ageGroup: '',
     description: '',
-    defaultFee: '',
     classesCount: '',
     audience: 'child',
     curriculumId: '',
@@ -184,14 +175,6 @@ export default function LevelForm({
                 label: `${age} yrs`,
               })),
             ]}
-          />
-          <TextInput
-            label="Fee (GHS)"
-            type="number"
-            flex={1}
-            value={draft.defaultFee}
-            onChange={set('defaultFee')}
-            error={errors.defaultFee}
           />
           <NativeSelect
             label="Audience"

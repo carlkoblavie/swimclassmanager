@@ -13,6 +13,7 @@ import type LearnerTransformer from '#transformers/learner_transformer'
 import type LevelTransformer from '#transformers/level_transformer'
 import type MembershipTransformer from '#transformers/membership_transformer'
 import type OrganisationTransformer from '#transformers/organisation_transformer'
+import type PlanTransformer from '#transformers/plan_transformer'
 import type ProgramTransformer from '#transformers/program_transformer'
 import type SchoolActivityCategoryTransformer from '#transformers/school_activity_category_transformer'
 import type SchoolTransformer from '#transformers/school_transformer'
@@ -50,6 +51,10 @@ export namespace Data {
   export type Organisation = InferData<OrganisationTransformer>
   export namespace Organisation {
     export type Variants = InferVariants<OrganisationTransformer>
+  }
+  export type Plan = InferData<PlanTransformer>
+  export namespace Plan {
+    export type Variants = InferVariants<PlanTransformer>
   }
   export type Program = InferData<ProgramTransformer>
   export namespace Program {

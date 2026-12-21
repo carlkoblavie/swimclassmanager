@@ -143,7 +143,7 @@ test.group('Programs tree panes', (group) => {
     await programPage.assertNotExists(programTree.getByRole('link', { name: 'Level One' }))
   })
 
-  test("program pane lists its levels with age group, fee and this term's lesson count", async ({
+  test("program pane lists its levels with age group and this term's lesson count, no fee", async ({
     visit,
     route,
     browserContext,
@@ -179,7 +179,8 @@ test.group('Programs tree panes', (group) => {
     )
     await page.assertVisible(main.getByText('4-7', { exact: true }))
     await page.assertVisible(main.getByText('Available', { exact: true }))
-    await page.assertVisible(main.getByText(/GHS 50\.00/))
+    // Prices live on the Plans menu.
+    await page.assertNotExists(main.getByText(/GHS/))
     await page.assertVisible(main.getByText(/2 of 10 lessons generated/))
     await page.assertVisible(main.getByText('Stages from Watersmart, 1–2 of 2'))
   })
@@ -217,7 +218,7 @@ test.group('Programs tree panes', (group) => {
     await page.assertNotExists(page.getByText('Level settings'))
   })
 
-  test('managers see Edit/Activate/Remove, and a Settings drawer with the fee and curriculum link', async ({
+  test('managers see Edit/Activate/Remove, and a Settings drawer with availability and curriculum link', async ({
     visit,
     route,
     browserContext,
@@ -235,11 +236,14 @@ test.group('Programs tree panes', (group) => {
 
     const levelPage = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
     // Settings live in a drawer opened from the Level header.
-    await levelPage.assertNotExists(levelPage.getByLabel('Your fee (GHS)'))
+    await levelPage.assertNotExists(
+      levelPage.getByRole('switch', { name: 'Available to your school' })
+    )
     await levelPage.getByRole('button', { name: 'Settings', exact: true }).click()
     const drawer = levelPage.getByRole('dialog', { name: 'Level settings' })
     await levelPage.assertVisible(drawer)
-    await levelPage.assertVisible(drawer.getByLabel('Your fee (GHS)'))
+    // Prices moved to the Plans menu: no fee in the drawer.
+    await levelPage.assertNotExists(drawer.getByLabel('Your fee (GHS)'))
     await levelPage.assertVisible(drawer.getByRole('switch', { name: 'Available to your school' }))
     await levelPage.assertVisible(
       levelPage
@@ -397,27 +401,12 @@ test.group('Programs tree panes', (group) => {
     )
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     // Wait for the drawer to finish sliding in.
-    await page.getByLabel('Your fee (GHS)').click()
-    await page.getByLabel('Your fee (GHS)').fill('75')
+    await page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByText('Prices are set on the Plans menu.')
+      .click()
     await page.getByRole('switch', { name: 'Available to your school' }).uncheck({ force: true })
     await page.getByRole('button', { name: 'Save settings' }).click()
-
-    // A changed fee asks first; Cancel saves nothing.
-    const confirm = page.getByRole('dialog', { name: 'Confirm change' })
-    await page.assertVisible(
-      confirm.getByText('Change the fee for Level One from GHS 50.00 to GHS 75.00?')
-    )
-    await confirm.getByRole('button', { name: 'Cancel' }).click()
-    await page.assertNotExists(page.getByRole('dialog', { name: 'Confirm change' }))
-    assert.isNull(
-      await SchoolLevelSetting.query()
-        .where('schoolId', school.id)
-        .where('levelId', level.id)
-        .first()
-    )
-
-    await page.getByRole('button', { name: 'Save settings' }).click()
-    await confirm.getByRole('button', { name: 'Change fee' }).click()
 
     await page.assertVisible(page.getByText('Level settings updated.'))
     await page.assertPath(route('programs.index'))
@@ -425,13 +414,12 @@ test.group('Programs tree panes', (group) => {
     await page.assertVisible(
       page.getByRole('region', { name: 'Details' }).getByText('Unavailable', { exact: true })
     )
-    await page.assertVisible(page.getByRole('region', { name: 'Details' }).getByText(/GHS 75\.00/))
 
     const setting = await SchoolLevelSetting.query()
       .where('schoolId', school.id)
       .where('levelId', level.id)
       .firstOrFail()
-    assert.equal(setting.fee, 7500)
+    assert.isNull(setting.fee)
     assert.isFalse(Boolean(setting.available))
   })
 
@@ -448,7 +436,10 @@ test.group('Programs tree panes', (group) => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     // Availability alone saves without a prompt.
     // Wait for the drawer to finish sliding in.
-    await page.getByLabel('Your fee (GHS)').click()
+    await page
+      .getByRole('dialog', { name: 'Level settings' })
+      .getByText('Prices are set on the Plans menu.')
+      .click()
     await page.getByRole('switch', { name: 'Available to your school' }).uncheck({ force: true })
     await page.getByRole('button', { name: 'Save settings' }).click()
     await page.assertVisible(page.getByText('Level settings updated.'))

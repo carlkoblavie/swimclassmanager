@@ -49,13 +49,13 @@ test.group('Programs update', (group) => {
     await page.getByLabel('Program name').fill('Learn to Swim (Kids)')
     await page.getByRole('button', { name: 'Edit' }).click()
     await page.getByLabel('Lessons required to complete this Level').fill('8')
-    await page.getByLabel('Fee (GHS)').fill('60')
     await page.getByRole('button', { name: 'Save level' }).click()
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     await page.assertPath(route('programs.index'))
     await db.assertHas('programs', { id: program.id, name: 'Learn to Swim (Kids)' })
-    await db.assertHas('levels', { program_id: program.id, default_fee: 6000 })
+    // Programs no longer edit fees: the legacy column is left as it was.
+    await db.assertHas('levels', { program_id: program.id, default_fee: 5000, classes_count: 8 })
   })
 
   test('update ignores stages in the payload', async ({ visit, route, browserContext, assert }) => {
@@ -86,7 +86,6 @@ test.group('Programs update', (group) => {
           name: 'Beginners Renamed',
           ageGroup: '4-7',
           description: 'x',
-          defaultFee: 50,
           classesCount: 8,
           audience: 'child',
           stages: [{ name: 'Hacked', position: 1, classesCount: 3 }],
@@ -129,7 +128,6 @@ test.group('Programs update', (group) => {
             name: 'Beginners',
             ageGroup: '4-7',
             description: 'x',
-            defaultFee: 50,
             classesCount: 8,
             audience: 'child',
             ...levelExtra,
@@ -173,7 +171,6 @@ test.group('Programs update', (group) => {
     await page.getByLabel('From age').selectOption('8')
     await page.getByLabel('To age').selectOption('12')
     await page.getByLabel('Lessons required to complete this Level').fill('8')
-    await page.getByLabel('Fee (GHS)').fill('70')
     await page.getByLabel('Level description').fill('Next level.')
     await page.getByRole('button', { name: 'Save level' }).click()
     await page.getByRole('button', { name: 'Save changes' }).click()
@@ -182,7 +179,8 @@ test.group('Programs update', (group) => {
     await db.assertHas('levels', {
       program_id: program.id,
       name: 'Intermediate',
-      default_fee: 7000,
+      // Fees live on Plans; a new level carries none.
+      default_fee: 0,
     })
     await db.assertCount('levels', 2)
   })
