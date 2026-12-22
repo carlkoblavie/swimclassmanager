@@ -24,6 +24,11 @@ export const storeCurriculumPlacementValidator = vine.create({
   classId: vine.number().positive().optional(),
   name: vine.string().trim().minLength(1).maxLength(120).optional(),
   durationMinutes: vine.number().withoutDecimals().min(1).max(600).optional(),
+  // A new class's details, saved with it in one step.
+  mainObjective: vine.string().trim().maxLength(2000).nullable().optional(),
+  goals: vine.array(vine.string().trim().minLength(1).maxLength(500)).maxLength(50).optional(),
+  skillBankSkillIds: vine.array(vine.number().positive()).distinct().maxLength(100).optional(),
+  prerequisiteClassIds: vine.array(vine.number().positive()).distinct().maxLength(50).optional(),
 })
 
 export const updateCurriculumPlacementValidator = vine.create({

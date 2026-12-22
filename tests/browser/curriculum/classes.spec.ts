@@ -100,6 +100,58 @@ test.group('Curriculum classes and placements', (group) => {
     assert.equal(created.organisationId, school.organisationId)
   })
 
+  test('the drawer saves a class with its objective, entry, goals and skills in one step', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    const { stages } = await curriculumWithStages(school.organisationId, 1)
+    const entry = await libraryClass(school.organisationId, 'Water Confidence WTS001')
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curriculum_stages.show', { id: stages[0].id }))
+    await page.getByRole('button', { name: 'Add class 1.1' }).click()
+    await page.getByLabel('Class name').fill('Floating basics')
+    await page.getByLabel('Duration (minutes)').fill('30')
+    await page.getByLabel('Main objective').fill('Float on the front for five seconds')
+    await page.getByRole('combobox', { name: 'Entry (pre-requisite)' }).click()
+    await page.getByRole('option', { name: 'Water Confidence WTS001' }).click()
+    await page.getByLabel('New goal').fill('Float unaided')
+    await page.getByRole('button', { name: 'Add goal' }).click()
+    await page.getByLabel('New goal').fill('Recover to standing')
+    await page.getByLabel('New goal').press('Enter')
+    // "Front float" is one of the global default skills every organisation sees.
+    await page.getByRole('combobox', { name: 'Other skills' }).click()
+    await page.getByRole('combobox', { name: 'Other skills' }).fill('Front fl')
+    await page.getByRole('option', { name: 'Front float' }).click()
+    await page.getByRole('button', { name: 'Save and add next' }).click()
+
+    // The drawer stays open, cleared, for class 1.2.
+    await page.assertVisible(page.getByText('Add class 1.2').first())
+    await page.assertVisible('text=30 min · 2 goals · 1 skill')
+    assert.equal(await page.getByLabel('Class name').inputValue(), '')
+
+    const created = await CurriculumClass.findByOrFail('name', 'Floating basics')
+    assert.equal(created.mainObjective, 'Float on the front for five seconds')
+    await created.load('goals')
+    await created.load('skills')
+    await created.load('prerequisites')
+    assert.deepEqual(
+      created.goals.toSorted((a, b) => a.position - b.position).map((goal) => goal.text),
+      ['Float unaided', 'Recover to standing']
+    )
+    assert.deepEqual(
+      created.skills.map((skill) => skill.name),
+      ['Front float']
+    )
+    assert.deepEqual(
+      created.prerequisites.map((prerequisite) => prerequisite.id),
+      [entry.id]
+    )
+  })
+
   test('a duplicate class name is refused in the library', async ({
     assert,
     visit,

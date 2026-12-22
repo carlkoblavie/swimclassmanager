@@ -2,11 +2,15 @@ import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type { HttpContext } from '@adonisjs/core/http'
 import CurriculumClass, { CLASS_NAME_TAKEN } from '#models/curriculum_class'
+import CurriculumClassGoal from '#models/curriculum_class_goal'
+import CurriculumClassPrerequisite from '#models/curriculum_class_prerequisite'
+import CurriculumClassSkill from '#models/curriculum_class_skill'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
 import CurriculumOutlineService from '#services/curriculum_outline_service'
 import CurriculumClassViewService from '#services/curriculum_class_view_service'
 import PositionService from '#services/position_service'
+import SkillBankService from '#services/skill_bank_service'
 import {
   storeCurriculumPlacementValidator,
   updateCurriculumPlacementValidator,
@@ -30,8 +34,15 @@ async function ownedStage(id: number, organisationId: number) {
 }
 
 export default class CurriculumPlacementsController {
-  /** Places an existing library class (`classId`) or creates a new one and places it. */
-  async store({ auth, params, request, response, session }: HttpContext) {
+  /**
+   * Places an existing library class (`classId`) or creates a new one and places it. A new class
+   * may bring its objective, assessment goals, skills and pre-requisites, all saved in one step.
+   */
+  @inject()
+  async store(
+    { auth, params, request, response, session }: HttpContext,
+    skillBank: SkillBankService
+  ) {
     const organisationId = auth.getUserOrFail().activeOrganisationId!
     const payload = await request.validateUsing(storeCurriculumPlacementValidator)
     const stage = await ownedStage(params.stageId, organisationId)
@@ -46,6 +57,25 @@ export default class CurriculumPlacementsController {
     if (!existing && (payload.name === undefined || payload.durationMinutes === undefined)) {
       session.flash('error', 'Pick a class from the library or give the new class a name.')
       return response.redirect().back()
+    }
+
+    // Skills come from the organisation's Skill Bank; pre-requisites are its own classes.
+    const skillIds = existing ? [] : (payload.skillBankSkillIds ?? [])
+    const prerequisiteIds = existing ? [] : (payload.prerequisiteClassIds ?? [])
+    if (skillIds.length > 0) {
+      const bankSkills = await skillBank.forOrganisation(organisationId)
+      const offered = new Set(bankSkills.map((skill) => skill.id))
+      if (skillIds.some((id) => !offered.has(id))) {
+        return response.abort({ message: 'Skill not found' }, 404)
+      }
+    }
+    if (prerequisiteIds.length > 0) {
+      const owned = await CurriculumClass.query()
+        .where('organisationId', organisationId)
+        .whereIn('id', prerequisiteIds)
+      if (owned.length !== prerequisiteIds.length) {
+        return response.abort({ message: 'Class not found' }, 404)
+      }
     }
 
     const error = await db.transaction(async (trx) => {
@@ -68,9 +98,30 @@ export default class CurriculumPlacementsController {
             organisationId,
             name: payload.name!,
             durationMinutes: payload.durationMinutes!,
+            mainObjective: payload.mainObjective || null,
           },
           { client: trx }
         )
+        const classId = curriculumClass.id
+        for (const [index, text] of (payload.goals ?? []).entries()) {
+          await CurriculumClassGoal.create(
+            { curriculumClassId: classId, text, position: index + 1 },
+            { client: trx }
+          )
+        }
+        for (const skillBankSkillId of skillIds) {
+          await CurriculumClassSkill.create(
+            { curriculumClassId: classId, skillBankSkillId },
+            { client: trx }
+          )
+        }
+        // A brand-new class has no dependents, so its pre-requisites cannot form a cycle.
+        for (const prerequisiteClassId of prerequisiteIds) {
+          await CurriculumClassPrerequisite.create(
+            { curriculumClassId: classId, prerequisiteClassId },
+            { client: trx }
+          )
+        }
       }
 
       const last = await CurriculumStageClass.query({ client: trx })

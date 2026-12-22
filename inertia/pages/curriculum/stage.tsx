@@ -5,7 +5,7 @@ import { Badge, Button, Group, Loader, Modal, Stack, Text, VisuallyHidden } from
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
-import AddClassModal, { type LibraryClass } from '~/components/curriculum/add_class_modal'
+import AddClassDrawer, { type LibraryClass } from '~/components/curriculum/add_class_drawer'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import SkillSearch, { MatchButton, type SkillOption } from '~/components/curriculum/skill_search'
 import {
@@ -38,6 +38,7 @@ type PageProps = InertiaProps<{
     skillCount: number
   }[]
   library: LibraryClass[]
+  classOptions: { id: number; name: string }[]
   /** "Skills to cover": `covered` once a class placed in this stage has the skill. */
   stageSkills: (SkillOption & { covered: boolean })[]
   bank: SkillOption[]
@@ -201,6 +202,7 @@ export default function CurriculumStagePage({
   stage,
   placements,
   library,
+  classOptions,
   stageSkills,
   bank,
   nextCode,
@@ -436,12 +438,15 @@ export default function CurriculumStagePage({
         </button>
       </div>
 
-      <AddClassModal
+      <AddClassDrawer
         opened={adding}
         onClose={() => setAdding(false)}
         stageId={stage.id}
         code={nextCode}
         library={library}
+        stageSkills={stageSkills}
+        bank={bank}
+        classOptions={classOptions}
       />
 
       <Modal opened={deleting} onClose={() => setDeleting(false)} title="Delete stage" centered>

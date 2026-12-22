@@ -88,6 +88,9 @@ export default class CurriculumStagesController {
     const stageSkillIds = new Set(stage.skills.map((skill) => skill.id))
     const bank = await skillBank.forOrganisation(organisationId)
 
+    const allClasses = await CurriculumClass.query().where('organisationId', organisationId)
+    allClasses.sort((a, b) => byName(a.name, b.name))
+
     return inertia.render('curriculum/stage', {
       tree,
       warnings: await prerequisites.warningsFor(stage.curriculumId),
@@ -114,6 +117,8 @@ export default class CurriculumStagesController {
         name: entry.name,
         durationMinutes: entry.durationMinutes,
       })),
+      // Every class of the organisation, offered as a new class's entry (pre-requisite).
+      classOptions: allClasses.map((entry) => ({ id: entry.id, name: entry.name })),
       curriculum: { id: stage.curriculum.id, name: stage.curriculum.name },
       stage: { id: stage.id, name: stage.name, num: stage.position, total },
       nextCode: await outline.nextCodeFor(stage),
