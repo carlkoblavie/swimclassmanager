@@ -93,6 +93,7 @@ export type ScannedRoutes = {
     'curricula.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curriculum_stage_instructors.update': { paramsTuple: [ParamValue]; params: {'stageId': ParamValue} }
     'curriculum_stages.store': { paramsTuple: [ParamValue]; params: {'curriculumId': ParamValue} }
     'curriculum_stages.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -124,7 +125,6 @@ export type ScannedRoutes = {
     'class_lessons.activities_update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.copy_activities': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.update_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'stages.assign_instructors': { paramsTuple?: []; params?: {} }
     'class_lessons.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'enrollmentId': ParamValue} }
@@ -281,6 +281,7 @@ export type ScannedRoutes = {
     'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curriculum_stage_instructors.update': { paramsTuple: [ParamValue]; params: {'stageId': ParamValue} }
     'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -288,7 +289,6 @@ export type ScannedRoutes = {
     'class_lessons.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.activities_update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.update_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'stages.assign_instructors': { paramsTuple?: []; params?: {} }
   }
   PUT: {
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

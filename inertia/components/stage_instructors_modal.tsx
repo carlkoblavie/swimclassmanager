@@ -22,7 +22,12 @@ function invitationKey(id: number) {
 
 function initials(label: string) {
   const parts = label.split(/\s+/).filter(Boolean).slice(0, 2)
-  return parts.map((part) => part[0]).join('').toUpperCase() || '?'
+  return (
+    parts
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || '?'
+  )
 }
 
 function memberLabel(member: Membership) {
@@ -30,6 +35,25 @@ function memberLabel(member: Membership) {
 }
 function inviteeLabel(invitation: Invitation) {
   return invitation.fullName || invitation.email || invitation.label
+}
+
+/** "Lead: Ama · Assistants: Kofi, Esi", or "No instructors assigned". */
+export function stageInstructorSummary(
+  instructors: { role: number; label: string }[] | undefined
+): string {
+  if (!instructors || instructors.length === 0) {
+    return 'No instructors assigned'
+  }
+  const lead = instructors.find((instructor) => instructor.role === LEAD_ROLE)
+  const assistants = instructors.filter((instructor) => instructor.role !== LEAD_ROLE)
+  return [
+    lead ? `Lead: ${lead.label}` : 'No lead',
+    assistants.length > 0
+      ? `Assistants: ${assistants.map((assistant) => assistant.label).join(', ')}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /**
@@ -62,9 +86,7 @@ export default function StageInstructorsModal({
   useEffect(() => {
     const leadInstructor = current.find((instructor) => instructor.role === LEAD_ROLE)
     setLead(leadInstructor ? keyFor(leadInstructor) : null)
-    setAssistants(
-      current.filter((instructor) => instructor.role !== LEAD_ROLE).map(keyFor)
-    )
+    setAssistants(current.filter((instructor) => instructor.role !== LEAD_ROLE).map(keyFor))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stageId, opened])
 
@@ -94,16 +116,25 @@ export default function StageInstructorsModal({
   ].filter((option) => option.key !== lead)
 
   return (
-    <Modal opened={opened} onClose={onClose} title={`Instructors · ${stageName}`} size="lg" centered>
-      <Form route="stages.assign_instructors" onSuccess={onClose}>
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={`Instructors · ${stageName}`}
+      size="lg"
+      centered
+    >
+      <Form
+        route="curriculum_stage_instructors.update"
+        routeParams={{ stageId }}
+        options={{ preserveScroll: true }}
+        onSuccess={onClose}
+      >
         {({ processing }) => (
           <Stack gap="lg">
             <Text size="sm" c="dimmed">
-              Set the lead instructor and any assistants for this stage. Every class and lesson in
-              the stage uses this staffing.
+              Set this school&apos;s lead instructor and any supporting instructors for this stage.
+              Every Level built from it, and their classes and lessons, use this staffing.
             </Text>
-
-            <input type="hidden" name="levelStageId" value={stageId} />
 
             <Box>
               <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.14em" mb="xs">
@@ -145,7 +176,10 @@ export default function StageInstructorsModal({
                       <Box
                         key={option.key}
                         p="sm"
-                        style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 10 }}
+                        style={{
+                          border: '1px solid var(--mantine-color-gray-3)',
+                          borderRadius: 10,
+                        }}
                       >
                         <Checkbox
                           checked={checked}

@@ -119,8 +119,6 @@ export default function LevelPane({
   lessonCount,
   schedule,
   termId,
-  instructorOptions,
-  pendingInstructorOptions,
   curriculumLink,
   curriculumOptions,
   stageId,
@@ -136,8 +134,6 @@ export default function LevelPane({
   lessonCount: number
   schedule: ScheduleContext
   termId: number | null
-  instructorOptions: Data.Membership[]
-  pendingInstructorOptions: Data.Invitation[]
   // Sent to program managers only.
   curriculumLink: LevelCurriculumLink | null
   curriculumOptions: LevelCurriculumOption[]
@@ -197,8 +193,6 @@ export default function LevelPane({
         linked={linked}
         cards={classCards[stage.id] ?? []}
         termId={termId}
-        instructorOptions={instructorOptions}
-        pendingInstructorOptions={pendingInstructorOptions}
       />
     ) : null
   }

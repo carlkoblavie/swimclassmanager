@@ -25,14 +25,8 @@ const instructorFields = {
 
 // Assign a school's instructors (one lead, many assistants) to a curriculum
 // stage. Classes and lessons in that stage follow this staffing.
-export const assignStageInstructorsValidator = vine.create({
-  levelStageId: vine
-    .number()
-    .withoutDecimals()
-    .positive()
-    .exists({ table: 'level_stages', column: 'id' }),
-  ...instructorFields,
-})
+/** A school's lead and supporting instructors for a curriculum stage. */
+export const assignStageInstructorsValidator = vine.create({ ...instructorFields })
 
 export const storeClassLessonValidator = vine.create({
   objectives: vine.array(vine.string().trim().minLength(1).maxLength(500)).minLength(1),

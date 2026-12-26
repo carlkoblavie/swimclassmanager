@@ -16,6 +16,7 @@ import Level from '#models/level'
 import LevelCurriculumException from '#exceptions/level_curriculum_exception'
 import ProgramAuthoringException from '#exceptions/program_authoring_exception'
 import { byName } from '#services/natural_sort'
+import StageInstructorService from '#services/stage_instructor_service'
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -214,7 +215,7 @@ export default class LevelCurriculumService {
         continue
       }
       codes ??= await loadCodeState(trx)
-      await LevelStage.create(
+      const created = await LevelStage.create(
         {
           levelId: level.id,
           name: wanted.name,
@@ -225,6 +226,8 @@ export default class LevelCurriculumService {
         },
         { client: trx }
       )
+      // Staffing is set on the curriculum stage: the new Level stage takes it.
+      await new StageInstructorService().inheritStaffing(created, wanted, trx)
     }
   }
 

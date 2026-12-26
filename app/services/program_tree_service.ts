@@ -3,7 +3,6 @@ import { DateTime } from 'luxon'
 import CurriculumClass from '#models/curriculum_class'
 import CurriculumStage from '#models/curriculum_stage'
 import CurriculumStageClass from '#models/curriculum_stage_class'
-import Invitation from '#models/invitation'
 import Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import Membership from '#models/membership'
@@ -519,35 +518,6 @@ export default class ProgramTreeService {
       leadStageIds = leadRows.map((row) => row.levelStageId)
     }
 
-    // Teachers and head coaches feed the stage instructor picker; only staffing
-    // managers receive the member list.
-    const instructorMemberships =
-      showsStages && access.canStaff
-        ? await Membership.query()
-            .where('schoolId', schoolId)
-            .whereHas('roles', (rolesQuery) => {
-              rolesQuery.whereIn('name', [
-                RoleName.TEACHER,
-                RoleName.ASSISTANT_COACH,
-                RoleName.HEAD_COACH,
-              ])
-            })
-            .preload('user')
-            .preload('roles')
-            .orderBy('id')
-        : []
-    // Teachers who were invited but have not accepted yet are assignable too.
-    const pendingInvitations =
-      showsStages && access.canStaff
-        ? await Invitation.query()
-            .where('schoolId', schoolId)
-            .whereHas('role', (roleQuery) =>
-              roleQuery.whereIn('name', [RoleName.TEACHER, RoleName.ASSISTANT_COACH])
-            )
-            .whereNull('acceptedAt')
-            .orderBy('id')
-        : []
-
     const levelLessonCounts = await this.capacity.countByLevel(schoolId, [level.id], termId)
 
     return {
@@ -561,8 +531,6 @@ export default class ProgramTreeService {
       levelLessonCount: levelLessonCounts.get(level.id) ?? 0,
       stageInstructors,
       leadStageIds,
-      instructorMemberships,
-      pendingInvitations,
       curriculumLink: access.canManage
         ? {
             curriculumId: level.curriculumId,

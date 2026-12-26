@@ -540,6 +540,12 @@ const routes = {
     tokens: [{"old":"/curriculum/:id","type":0,"val":"curriculum","end":""},{"old":"/curriculum/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['curricula.destroy']['types'],
   },
+  'curriculum_stage_instructors.update': {
+    methods: ["PATCH"],
+    pattern: '/curriculum-stages/:stageId/instructors',
+    tokens: [{"old":"/curriculum-stages/:stageId/instructors","type":0,"val":"curriculum-stages","end":""},{"old":"/curriculum-stages/:stageId/instructors","type":1,"val":"stageId","end":""},{"old":"/curriculum-stages/:stageId/instructors","type":0,"val":"instructors","end":""}],
+    types: placeholder as Registry['curriculum_stage_instructors.update']['types'],
+  },
   'curriculum_stages.store': {
     methods: ["POST"],
     pattern: '/curriculum/:curriculumId/stages',
@@ -725,12 +731,6 @@ const routes = {
     pattern: '/class-lessons/:id/plan',
     tokens: [{"old":"/class-lessons/:id/plan","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/plan","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/plan","type":0,"val":"plan","end":""}],
     types: placeholder as Registry['class_lessons.update_plan']['types'],
-  },
-  'stages.assign_instructors': {
-    methods: ["PATCH"],
-    pattern: '/stages/instructors',
-    tokens: [{"old":"/stages/instructors","type":0,"val":"stages","end":""},{"old":"/stages/instructors","type":0,"val":"instructors","end":""}],
-    types: placeholder as Registry['stages.assign_instructors']['types'],
   },
   'class_lessons.destroy': {
     methods: ["DELETE"],

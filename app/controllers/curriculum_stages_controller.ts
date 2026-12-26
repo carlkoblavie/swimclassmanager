@@ -11,6 +11,11 @@ import LevelCurriculumService from '#services/level_curriculum_service'
 import { byName } from '#services/natural_sort'
 import PositionService from '#services/position_service'
 import SkillBankService from '#services/skill_bank_service'
+import StageInstructorService from '#services/stage_instructor_service'
+import Membership from '#models/membership'
+import { permissions } from '#start/permissions'
+import InvitationTransformer from '#transformers/invitation_transformer'
+import MembershipTransformer from '#transformers/membership_transformer'
 import {
   storeCurriculumStageValidator,
   updateCurriculumStageValidator,
@@ -91,8 +96,28 @@ export default class CurriculumStagesController {
     const allClasses = await CurriculumClass.query().where('organisationId', organisationId)
     allClasses.sort((a, b) => byName(a.name, b.name))
 
+    // The active school's staffing of the stage, for those who staff stages.
+    const user = auth.getUserOrFail()
+    const membership = await Membership.query()
+      .where('schoolId', user.activeSchoolId!)
+      .where('userId', user.id)
+      .preload('roles')
+      .first()
+    const access = membership ? await permissions.createAccessFor(membership) : undefined
+    const canStaff = access?.allows('program.manage') ?? false
+    const staffingService = new StageInstructorService()
+    const staffing = canStaff
+      ? await staffingService.forCurriculumStage(user.activeSchoolId!, stage)
+      : null
+    const options = canStaff
+      ? await staffingService.optionsForSchool(user.activeSchoolId!)
+      : { memberships: [], invitations: [] }
+
     return inertia.render('curriculum/stage', {
       tree,
+      staffing,
+      instructorOptions: MembershipTransformer.transform(options.memberships),
+      pendingInstructorOptions: InvitationTransformer.transform(options.invitations),
       warnings: await prerequisites.warningsFor(stage.curriculumId),
       placements: placements.map((placement) => ({
         id: placement.id,

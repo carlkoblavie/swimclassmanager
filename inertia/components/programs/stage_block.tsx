@@ -1,11 +1,9 @@
-import { useState } from 'react'
 import { Link } from '@adonisjs/inertia/react'
-import { Box, Button, Card, Group, Stack, Text, Title } from '@mantine/core'
-import { IconUsersGroup } from '@tabler/icons-react'
+import { Box, Card, Group, Stack, Text, Title } from '@mantine/core'
 import type { Data } from '@generated/data'
 import type { ProgramClassCard } from '~/types'
 import { Guard } from '~/utils/permissions'
-import StageInstructorsModal from '~/components/stage_instructors_modal'
+import { stageInstructorSummary } from '~/components/stage_instructors_modal'
 import { programsHref } from '~/components/programs/programs_href'
 
 type Stage = Data.Level['stages'][number]
@@ -16,23 +14,6 @@ export type ScheduleContext = {
   term: Term | null
   // Stages this user may schedule for; null = no per-stage restriction (managers).
   leadStageIds: number[] | null
-}
-
-const LEAD_ROLE = 1
-
-function stageInstructorSummary(instructors: Stage['instructors']): string {
-  if (!instructors || instructors.length === 0) {
-    return 'No instructors assigned'
-  }
-  const lead = instructors.find((instructor) => instructor.role === LEAD_ROLE)
-  const assistants = instructors.filter((instructor) => instructor.role !== LEAD_ROLE)
-  const parts = [
-    lead ? `Lead: ${lead.label}` : 'No lead',
-    assistants.length > 0
-      ? `Assistants: ${assistants.map((assistant) => assistant.label).join(', ')}`
-      : null,
-  ].filter(Boolean)
-  return parts.join(' · ')
 }
 
 /** One curriculum class as a card that opens its class selection. */
@@ -88,19 +69,13 @@ export default function StageBlock({
   linked,
   cards,
   termId,
-  instructorOptions,
-  pendingInstructorOptions,
 }: {
   stage: Stage
   levelId: number
   linked: boolean
   cards: ProgramClassCard[]
   termId: number | null
-  instructorOptions: Data.Membership[]
-  pendingInstructorOptions: Data.Invitation[]
 }) {
-  const [instructorsOpen, setInstructorsOpen] = useState(false)
-
   return (
     <Stack gap="md" component="section" aria-label={stage.name}>
       <Card withBorder shadow="none" radius="md">
@@ -124,39 +99,21 @@ export default function StageBlock({
       {/* Instructors are only sent to staffing managers. */}
       <Guard for="class.manage">
         {stage.instructors !== undefined && (
-          <>
-            <Card withBorder shadow="none" padding="sm" radius="md">
-              <Group justify="space-between" wrap="nowrap" align="center">
-                <Box style={{ minWidth: 0 }}>
-                  <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
-                    Instructors
-                  </Text>
-                  <Text size="sm" mt={2} truncate>
-                    {stageInstructorSummary(stage.instructors)}
-                  </Text>
-                </Box>
-                <Button
-                  type="button"
-                  variant="light"
-                  size="xs"
-                  leftSection={<IconUsersGroup size={15} />}
-                  onClick={() => setInstructorsOpen(true)}
-                  style={{ flexShrink: 0 }}
-                >
-                  Manage
-                </Button>
-              </Group>
-            </Card>
-            <StageInstructorsModal
-              opened={instructorsOpen}
-              stageId={stage.id}
-              stageName={stage.name}
-              current={stage.instructors}
-              instructorOptions={instructorOptions}
-              pendingInstructorOptions={pendingInstructorOptions}
-              onClose={() => setInstructorsOpen(false)}
-            />
-          </>
+          <Card withBorder shadow="none" padding="sm" radius="md">
+            <Group justify="space-between" wrap="nowrap" align="center">
+              <Box style={{ minWidth: 0 }}>
+                <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
+                  Instructors
+                </Text>
+                <Text size="sm" mt={2} truncate>
+                  {stageInstructorSummary(stage.instructors)}
+                </Text>
+              </Box>
+              <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                Set on the curriculum stage
+              </Text>
+            </Group>
+          </Card>
         )}
       </Guard>
 

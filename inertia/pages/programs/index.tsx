@@ -44,8 +44,6 @@ type PageProps = InertiaProps<{
   levelLessonCounts: Record<number, number>
   // Stages this user may schedule for; null = no per-stage restriction (managers).
   leadStageIds: number[] | null
-  instructorOptions: Data.Membership[]
-  pendingInstructorOptions: Data.Invitation[]
   // Program managers only.
   curriculumLink: LevelCurriculumLink | null
   curriculumOptions: CurriculumChoice[]
@@ -69,8 +67,6 @@ export default function ProgramsIndex({
   classCards,
   levelLessonCounts,
   leadStageIds,
-  instructorOptions,
-  pendingInstructorOptions,
   curriculumLink,
   curriculumOptions,
 }: PageProps) {
@@ -124,8 +120,6 @@ export default function ProgramsIndex({
         lessonCount={levelLessonCounts[level.id] ?? 0}
         schedule={{ term, leadStageIds }}
         termId={selectedTermId}
-        instructorOptions={instructorOptions}
-        pendingInstructorOptions={pendingInstructorOptions}
         curriculumLink={curriculumLink}
         curriculumOptions={curriculumOptions}
         pane={pane === 'stage' || pane === 'class' ? pane : 'level'}

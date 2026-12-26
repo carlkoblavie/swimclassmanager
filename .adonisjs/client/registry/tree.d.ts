@@ -165,6 +165,9 @@ export interface ApiDefinition {
     update: typeof routes['curricula.update']
     destroy: typeof routes['curricula.destroy']
   }
+  curriculumStageInstructors: {
+    update: typeof routes['curriculum_stage_instructors.update']
+  }
   curriculumStages: {
     store: typeof routes['curriculum_stages.store']
     show: typeof routes['curriculum_stages.show']
@@ -216,9 +219,6 @@ export interface ApiDefinition {
   lessons: {
     index: typeof routes['lessons.index']
     store: typeof routes['lessons.store']
-  }
-  stages: {
-    assignInstructors: typeof routes['stages.assign_instructors']
   }
   lessonBookings: {
     store: typeof routes['lesson_bookings.store']

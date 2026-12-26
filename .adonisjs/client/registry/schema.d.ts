@@ -1075,6 +1075,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['destroy']>>>
     }
   }
+  'curriculum_stage_instructors.update': {
+    methods: ["PATCH"]
+    pattern: '/curriculum-stages/:stageId/instructors'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').assignStageInstructorsValidator)>>
+      paramsTuple: [ParamValue]
+      params: { stageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').assignStageInstructorsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/stage_instructors_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/stage_instructors_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'curriculum_stages.store': {
     methods: ["POST"]
     pattern: '/curriculum/:curriculumId/stages'
@@ -1445,18 +1457,6 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').updateLessonPlanValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['updatePlan']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['updatePlan']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'stages.assign_instructors': {
-    methods: ["PATCH"]
-    pattern: '/stages/instructors'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').assignStageInstructorsValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').assignStageInstructorsValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/stage_instructors_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/stage_instructors_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'class_lessons.destroy': {
