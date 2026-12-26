@@ -277,6 +277,86 @@ test.group('Curriculum class content', (group) => {
     assert.equal((await first.curriculumClass.refresh()).name, 'Floating foundations')
   })
 
+  test('the edit drawer saves name, objective, goals, skills and entry in one step', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    const { placement, curriculumClass } = await placedClass(
+      school.organisationId,
+      'Floating basics'
+    )
+    const entry = await CurriculumClass.create({
+      organisationId: school.organisationId,
+      name: 'Water Confidence WTS001',
+      durationMinutes: 30,
+    })
+    const kept = await CurriculumClassGoal.create({
+      curriculumClassId: curriculumClass.id,
+      text: 'Float unaided',
+      position: 1,
+    })
+    await CurriculumClassGoal.create({
+      curriculumClassId: curriculumClass.id,
+      text: 'Old goal',
+      position: 2,
+    })
+    const oldSkill = await bankSkill(school.organisationId, 'Old skill')
+    await CurriculumClassSkill.create({
+      curriculumClassId: curriculumClass.id,
+      skillBankSkillId: oldSkill.id,
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('curriculum_placements.show', { id: placement.id }))
+    await page.getByRole('button', { name: 'Edit details' }).click()
+    const drawer = page.getByRole('dialog')
+    // It opens on the class as saved.
+    assert.equal(await drawer.getByLabel('Class name').inputValue(), 'Floating basics')
+    await page.assertVisible(drawer.getByText('Old goal'))
+
+    await drawer.getByLabel('Class name').fill('Floating foundations')
+    await drawer.getByLabel('Main objective').fill('Float on the front for five seconds')
+    await drawer.getByRole('button', { name: 'Remove goal Old goal' }).click()
+    await drawer.getByLabel('New goal').fill('Recover to standing')
+    await drawer.getByLabel('New goal').press('Enter')
+    await drawer.getByRole('combobox', { name: 'Entry (pre-requisite)' }).click()
+    await page.getByRole('option', { name: 'Water Confidence WTS001' }).click()
+    // Swap the old skill for "Front float", one of the global defaults.
+    const skills = drawer.getByRole('combobox', { name: 'Other skills' })
+    await skills.click()
+    await skills.press('Backspace')
+    await skills.fill('Front fl')
+    await page.getByRole('option', { name: 'Front float' }).click()
+    await skills.press('Escape')
+    await drawer.getByRole('button', { name: 'Save changes' }).click()
+
+    await page.assertVisible(page.getByRole('heading', { name: '1.1 Floating foundations' }))
+    await curriculumClass.refresh()
+    assert.equal(curriculumClass.mainObjective, 'Float on the front for five seconds')
+    const goals = await CurriculumClassGoal.query()
+      .where('curriculumClassId', curriculumClass.id)
+      .orderBy('position')
+    assert.deepEqual(
+      goals.map((goal) => goal.text),
+      ['Float unaided', 'Recover to standing']
+    )
+    // The kept goal keeps its row.
+    assert.equal(goals[0].id, kept.id)
+    await curriculumClass.load('skills')
+    await curriculumClass.load('prerequisites')
+    assert.deepEqual(
+      curriculumClass.skills.map((skill) => skill.name),
+      ['Front float']
+    )
+    assert.deepEqual(
+      curriculumClass.prerequisites.map((prerequisite) => prerequisite.id),
+      [entry.id]
+    )
+  })
+
   test('stage list counts goals and skills', async ({ visit, route, browserContext }) => {
     const { user, school } = await administrator()
     const { stage, curriculumClass } = await placedClass(school.organisationId, 'Floating basics')

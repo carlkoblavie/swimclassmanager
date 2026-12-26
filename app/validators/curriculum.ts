@@ -44,6 +44,11 @@ export const updateCurriculumClassValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120).optional(),
   durationMinutes: vine.number().withoutDecimals().min(1).max(600).optional(),
   mainObjective: vine.string().trim().maxLength(2000).nullable().optional(),
+  // The edit drawer sends the whole set of details; a missing list then means none.
+  replaceDetails: vine.boolean().optional(),
+  goals: vine.array(vine.string().trim().minLength(1).maxLength(500)).maxLength(50).optional(),
+  skillBankSkillIds: vine.array(vine.number().positive()).distinct().maxLength(100).optional(),
+  prerequisiteClassIds: vine.array(vine.number().positive()).distinct().maxLength(50).optional(),
 })
 
 export const curriculumClassGoalValidator = vine.create({

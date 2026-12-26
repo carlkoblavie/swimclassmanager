@@ -71,6 +71,8 @@ export default class CurriculumClassViewService {
       skills: curriculumClass.skills.map(skillOption),
       // "+ Add skill" lists the stage's skills first ("From this stage"), then the rest of the bank.
       stageSkills: stageSkills.map(skillOption),
+      // Every skill of the stage, covered or not, so the edit drawer can show them together.
+      stageSkillIds: [...stageSkillIds],
       bank: bank
         .filter((skill) => !coveredIds.has(skill.id) && !stageSkillIds.has(skill.id))
         .map(skillOption),

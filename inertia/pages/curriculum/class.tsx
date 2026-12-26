@@ -5,16 +5,15 @@ import {
   Button,
   Group,
   Modal,
-  NumberInput,
   Stack,
   Text,
-  Textarea,
   TextInput,
   VisuallyHidden,
 } from '@mantine/core'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
+import ClassDrawer from '~/components/curriculum/class_drawer'
 import FactStrip from '~/components/curriculum/fact_strip'
 import SkillSearch, {
   MatchButton,
@@ -55,6 +54,8 @@ type PageProps = InertiaProps<{
   skills: SkillOption[]
   /** The stage's skills this class doesn't cover yet, offered first. */
   stageSkills: SkillOption[]
+  /** Every skill of the stage, covered or not (empty in the library). */
+  stageSkillIds: number[]
   bank: SkillOption[]
   previous: Neighbour
   next: Neighbour
@@ -234,6 +235,7 @@ export default function CurriculumClassPage({
   goals,
   skills,
   stageSkills,
+  stageSkillIds,
   bank,
   previous,
   next,
@@ -747,53 +749,29 @@ export default function CurriculumClassPage({
         </div>
       )}
 
-      <Modal opened={editing} onClose={() => setEditing(false)} title="Edit class" centered>
-        <Form
-          route="curriculum_classes.update"
-          routeParams={{ id: curriculumClass.id }}
-          onSuccess={() => setEditing(false)}
-        >
-          {({ processing, errors }) => (
-            <Stack gap="sm">
-              <Text size="xs" c="dimmed">
-                This class is shared: changes show in every curriculum that uses it.
-              </Text>
-              <TextInput
-                name="name"
-                label="Name"
-                defaultValue={curriculumClass.name}
-                required
-                error={errors.name}
-              />
-              <NumberInput
-                name="durationMinutes"
-                label="Duration (minutes)"
-                defaultValue={curriculumClass.durationMinutes}
-                min={1}
-                max={600}
-                required
-                error={errors.durationMinutes}
-              />
-              <Textarea
-                name="mainObjective"
-                label="Main objective"
-                defaultValue={curriculumClass.mainObjective ?? ''}
-                autosize
-                minRows={3}
-                error={errors.mainObjective}
-              />
-              <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={() => setEditing(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" loading={processing}>
-                  Save changes
-                </Button>
-              </Group>
-            </Stack>
-          )}
-        </Form>
-      </Modal>
+      <ClassDrawer
+        // Remounted on open, so it starts from the class as saved.
+        key={editing ? 'editing' : 'closed'}
+        mode="edit"
+        opened={editing}
+        onClose={() => setEditing(false)}
+        classId={curriculumClass.id}
+        initial={{
+          name: curriculumClass.name,
+          durationMinutes: curriculumClass.durationMinutes,
+          mainObjective: curriculumClass.mainObjective ?? '',
+          goals: goals.map((goal) => goal.text),
+          skillIds: skills.map((skill) => skill.id),
+          prerequisiteIds: prerequisites.map((entry) => entry.id),
+        }}
+        stageSkills={[...skills, ...stageSkills].filter((skill) =>
+          stageSkillIds.includes(skill.id)
+        )}
+        bank={[...skills, ...bank].filter((skill) => !stageSkillIds.includes(skill.id))}
+        classOptions={[...prerequisites, ...prerequisiteOptions]
+          .map((entry) => ({ id: entry.id, name: entry.name }))
+          .toSorted((a, b) => a.name.localeCompare(b.name))}
+      />
 
       <Modal opened={deleting} onClose={() => setDeleting(false)} title="Delete class" centered>
         <Form route="curriculum_classes.destroy" routeParams={{ id: curriculumClass.id }}>

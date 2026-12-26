@@ -5,7 +5,7 @@ import { Badge, Button, Group, Loader, Modal, Stack, Text, VisuallyHidden } from
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
-import AddClassDrawer, { type LibraryClass } from '~/components/curriculum/add_class_drawer'
+import ClassDrawer, { type LibraryClass } from '~/components/curriculum/class_drawer'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import SkillSearch, { MatchButton, type SkillOption } from '~/components/curriculum/skill_search'
 import {
@@ -438,7 +438,8 @@ export default function CurriculumStagePage({
         </button>
       </div>
 
-      <AddClassDrawer
+      <ClassDrawer
+        mode="add"
         opened={adding}
         onClose={() => setAdding(false)}
         stageId={stage.id}
