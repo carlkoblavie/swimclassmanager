@@ -20,6 +20,7 @@ import {
 import { IconCopy, IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react'
 import { Form } from '@adonisjs/inertia/react'
 import { urlFor } from '~/client'
+import BankSidebar from '~/components/bank_sidebar'
 import type { InertiaProps } from '~/types'
 
 type Skill = {
@@ -163,6 +164,11 @@ function SkillForm({
 
 export default function SkillsBank({ families, skills }: PageProps) {
   const [activeFamilyKey, setActiveFamilyKey] = useState<string>('all')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  function selectFamily(key: string) {
+    setActiveFamilyKey(key)
+    setFiltersOpen(false)
+  }
   const [search, setSearch] = useState('')
   const [formMode, setFormMode] = useState<SkillFormMode>(null)
   const [managingFamilies, setManagingFamilies] = useState(false)
@@ -228,27 +234,17 @@ export default function SkillsBank({ families, skills }: PageProps) {
   }
 
   return (
-    <Container size="xl" py="xl">
-      <Group align="stretch" gap={0} wrap="nowrap">
-        <Box
-          w={300}
-          bg="white"
-          p="lg"
-          style={{ borderRight: '1px solid var(--mantine-color-gray-2)' }}
+    <Container size="xl" py="xl" px={{ base: 0, md: 'md' }}>
+      <Box display={{ base: 'block', md: 'flex' }}>
+        <BankSidebar
+          item="skill"
+          summary={`${skills.length} skills · ${families.length} families`}
+          selection={activeFamily?.displayName ?? 'All skills'}
+          opened={filtersOpen}
+          onToggle={() => setFiltersOpen(!filtersOpen)}
+          onCreate={() => setFormMode({ type: 'new', key: Date.now() })}
         >
           <Stack gap="md">
-            <div>
-              <Title order={1} fz="h2">
-                Skills bank
-              </Title>
-              <Text c="dimmed" size="sm">
-                {skills.length} skills · {families.length} families
-              </Text>
-              <Text c="dimmed" size="xs" mt={4}>
-                Shared across all locations in your organisation.
-              </Text>
-            </div>
-
             <Group justify="space-between">
               <Text size="xs" tt="uppercase" fw={800} c="dimmed">
                 Families
@@ -284,7 +280,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
                   variant={activeFamilyKey === 'all' ? 'light' : 'subtle'}
                   color={activeFamilyKey === 'all' ? 'blue' : 'gray'}
                   justify="space-between"
-                  onClick={() => setActiveFamilyKey('all')}
+                  onClick={() => selectFamily('all')}
                   rightSection={
                     <Text size="sm" fw={700}>
                       {skills.length}
@@ -422,7 +418,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
                       variant={active ? 'light' : 'subtle'}
                       color={active ? 'blue' : 'gray'}
                       justify="space-between"
-                      onClick={() => setActiveFamilyKey(family.familyKey)}
+                      onClick={() => selectFamily(family.familyKey)}
                       rightSection={
                         <Text size="sm" fw={700}>
                           {count}
@@ -436,11 +432,11 @@ export default function SkillsBank({ families, skills }: PageProps) {
               </Stack>
             )}
           </Stack>
-        </Box>
+        </BankSidebar>
 
-        <Box flex={1} p="xl">
+        <Box className="bank-results" flex={1} miw={0} p={{ base: 0, md: 'xl' }}>
           <Stack gap="lg">
-            <Group justify="space-between" align="flex-start">
+            <Group visibleFrom="md" justify="space-between" align="flex-start">
               <div>
                 <Title order={2}>{activeFamily?.displayName ?? 'All skills'}</Title>
                 <Text c="dimmed" size="sm">
@@ -451,6 +447,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
 
             <Group gap="sm" align="center">
               <TextInput
+                aria-label="Search skills"
                 placeholder="Search skills..."
                 leftSection={<IconSearch size={18} />}
                 value={search}
@@ -458,6 +455,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
                 style={{ flex: '1 1 360px' }}
               />
               <Button
+                visibleFrom="md"
                 leftSection={<IconPlus size={18} />}
                 onClick={() => setFormMode({ type: 'new', key: Date.now() })}
               >
@@ -466,7 +464,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
             </Group>
 
             {formMode && (
-              <div ref={formRef}>
+              <div ref={formRef} className="bank-editor">
                 <SkillForm
                   key={formMode.key}
                   families={families}
@@ -502,7 +500,12 @@ export default function SkillsBank({ families, skills }: PageProps) {
                             index === 0 ? undefined : '1px solid var(--mantine-color-gray-2)',
                         }}
                       >
-                        <Group justify="space-between" wrap="nowrap" align="flex-start">
+                        <Group
+                          className="bank-entry"
+                          justify="space-between"
+                          wrap="nowrap"
+                          align="flex-start"
+                        >
                           <Group gap="sm" align="flex-start" wrap="nowrap">
                             <div>
                               <Group gap="xs">
@@ -596,7 +599,7 @@ export default function SkillsBank({ families, skills }: PageProps) {
             )}
           </Stack>
         </Box>
-      </Group>
+      </Box>
     </Container>
   )
 }

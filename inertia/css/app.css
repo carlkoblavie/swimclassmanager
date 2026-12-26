@@ -50,6 +50,65 @@
   margin-inline: 0;
 }
 
+.bank-results {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.bank-editor {
+  scroll-margin-top: calc(var(--app-shell-header-offset) + var(--mantine-spacing-md));
+}
+
+@container (width < 36rem) {
+  .bank-entry {
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+  }
+
+  .bank-entry > :first-child {
+    width: 100%;
+  }
+
+  .bank-entry > :last-child {
+    align-self: flex-end;
+  }
+
+  .bank-editor .mantine-Group-root > .mantine-InputWrapper-root {
+    min-width: 100%;
+  }
+}
+
+@media (width < 62em) {
+  .bank-filters {
+    overflow-wrap: anywhere;
+  }
+
+  .bank-filters .mantine-InputWrapper-root {
+    min-width: 0;
+  }
+
+  :is(.bank-filters, .bank-results)
+    :is(.mantine-ActionIcon-root, .mantine-Button-root, .mantine-Input-input) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  :is(.bank-filters, .bank-results) :is(.mantine-Input-input, .mantine-PillsInputField-field) {
+    font-size: 16px;
+  }
+
+  .bank-filters .mantine-Button-root {
+    height: auto;
+    padding-block: 6px;
+  }
+
+  .bank-filters .mantine-Button-label {
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}
+
 .auth-page-shell {
   min-height: 100vh;
   background: var(--mantine-color-gray-0);

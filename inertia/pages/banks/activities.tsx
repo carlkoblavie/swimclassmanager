@@ -1,4 +1,4 @@
-import { Fragment, type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import {
   ActionIcon,
@@ -30,6 +30,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react'
 import { Form } from '@adonisjs/inertia/react'
+import BankSidebar from '~/components/bank_sidebar'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 
@@ -327,6 +328,13 @@ export default function ActivityBank({
   leaderOptions,
 }: PageProps) {
   const [activeCategoryId, setActiveCategoryId] = useState<number | 'all'>('all')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const selection =
+    categories.find((category) => category.id === activeCategoryId)?.name ?? 'All activities'
+  function selectCategory(id: number | 'all') {
+    setActiveCategoryId(id)
+    setFiltersOpen(false)
+  }
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [formMode, setFormMode] = useState<ActivityFormMode>(null)
@@ -441,27 +449,17 @@ export default function ActivityBank({
   }
 
   return (
-    <Container size="xl" py="xl">
-      <Group align="stretch" gap={0} wrap="nowrap">
-        <Box
-          w={300}
-          bg="white"
-          p="lg"
-          style={{ borderRight: '1px solid var(--mantine-color-gray-2)' }}
+    <Container size="xl" py="xl" px={{ base: 0, md: 'md' }}>
+      <Box display={{ base: 'block', md: 'flex' }}>
+        <BankSidebar
+          item="activity"
+          summary={`${allActivities.length} activities · ${categories.length} categories`}
+          selection={selection}
+          opened={filtersOpen}
+          onToggle={() => setFiltersOpen(!filtersOpen)}
+          onCreate={() => setFormMode({ type: 'new', key: Date.now() })}
         >
           <Stack gap="md">
-            <div>
-              <Title order={1} fz="h2">
-                Activity bank
-              </Title>
-              <Text c="dimmed" size="sm">
-                {allActivities.length} activities · {categories.length} categories
-              </Text>
-              <Text c="dimmed" size="xs" mt={4}>
-                Shared across all locations in your organisation.
-              </Text>
-            </div>
-
             <Group justify="space-between">
               <Text size="xs" tt="uppercase" fw={800} c="dimmed">
                 Categories
@@ -516,7 +514,7 @@ export default function ActivityBank({
                 variant={activeCategoryId === 'all' ? 'light' : 'subtle'}
                 color={activeCategoryId === 'all' ? 'blue' : 'gray'}
                 justify="space-between"
-                onClick={() => setActiveCategoryId('all')}
+                onClick={() => selectCategory('all')}
                 rightSection={
                   <Text size="sm" fw={700}>
                     {allActivities.length}
@@ -609,7 +607,7 @@ export default function ActivityBank({
                     variant={activeCategoryId === category.id ? 'light' : 'subtle'}
                     color={activeCategoryId === category.id ? 'blue' : 'gray'}
                     justify="space-between"
-                    onClick={() => setActiveCategoryId(category.id)}
+                    onClick={() => selectCategory(category.id)}
                     rightSection={
                       <Text size="sm" fw={700}>
                         {categoryCounts.get(category.id)}
@@ -685,7 +683,11 @@ export default function ActivityBank({
               <Stack gap={4}>
                 {activityTagOptions.map((tag) =>
                   editingTagId === tag.id ? (
-                    <Box component="form" key={tag.id} onSubmit={(event) => renameTag(event, tag.id)}>
+                    <Box
+                      component="form"
+                      key={tag.id}
+                      onSubmit={(event) => renameTag(event, tag.id)}
+                    >
                       <Stack
                         gap={8}
                         bg="gray.0"
@@ -826,23 +828,20 @@ export default function ActivityBank({
               </Text>
             )}
           </Stack>
-        </Box>
+        </BankSidebar>
 
-        <Box flex={1} p="xl">
+        <Box className="bank-results" flex={1} miw={0} p={{ base: 0, md: 'xl' }}>
           <Stack gap="lg">
-            <div>
-              <Title order={2}>
-                {activeCategoryId === 'all'
-                  ? 'All activities'
-                  : categories.find((category) => category.id === activeCategoryId)?.name}
-              </Title>
+            <Box visibleFrom="md">
+              <Title order={2}>{selection}</Title>
               <Text c="dimmed" size="sm">
                 Add, edit, and target lesson activities by age group and skill.
               </Text>
-            </div>
+            </Box>
 
             <Group gap="sm" align="center">
               <TextInput
+                aria-label="Search activities"
                 placeholder="Search activities..."
                 leftSection={<IconSearch size={18} />}
                 value={search}
@@ -850,6 +849,7 @@ export default function ActivityBank({
                 style={{ flex: '1 1 360px' }}
               />
               <Button
+                visibleFrom="md"
                 leftSection={<IconPlus size={18} />}
                 onClick={() => setFormMode({ type: 'new', key: Date.now() })}
               >
@@ -858,7 +858,7 @@ export default function ActivityBank({
             </Group>
 
             {formMode && (
-              <div ref={formRef}>
+              <div ref={formRef} className="bank-editor">
                 <ActivityForm
                   key={formMode.key}
                   categories={categories}
@@ -917,7 +917,12 @@ export default function ActivityBank({
                               : undefined,
                           }}
                         >
-                          <Group justify="space-between" wrap="nowrap" align="flex-start">
+                          <Group
+                            className="bank-entry"
+                            justify="space-between"
+                            wrap="nowrap"
+                            align="flex-start"
+                          >
                             <Group gap="sm" align="flex-start" wrap="nowrap">
                               <div>
                                 <Group gap="xs" wrap="wrap">
@@ -1026,11 +1031,9 @@ export default function ActivityBank({
                 </Stack>
               ))
             )}
-
-            <Fragment />
           </Stack>
         </Box>
-      </Group>
+      </Box>
     </Container>
   )
 }

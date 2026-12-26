@@ -82,21 +82,21 @@ function useNavbarCollapsed() {
   return [collapsed, changeCollapsed] as const
 }
 
-function Brand() {
+function Brand({ compactOnMobile = false }: { compactOnMobile?: boolean }) {
   return (
     <Link route="home" aria-label="Home" style={{ textDecoration: 'none' }}>
       <Group gap="sm" wrap="nowrap">
         <ThemeIcon size="lg" radius="md">
           <IconRipple size={22} stroke={1.8} />
         </ThemeIcon>
-        <div>
+        <Box visibleFrom={compactOnMobile ? 'xs' : undefined}>
           <Text fw={800} fz="md" c="var(--mantine-color-text)" lh={1.2}>
             Swim Class Manager
           </Text>
           <Text fz={10} tt="uppercase" c="dimmed" fw={600} lh={1.2} style={{ letterSpacing: 1 }}>
             Management
           </Text>
-        </div>
+        </Box>
       </Group>
     </Link>
   )
@@ -255,7 +255,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   )}
                 </ActionIcon>
               </Tooltip>
-              <Brand />
+              <Brand compactOnMobile />
             </Group>
             {user && <UserMenu initials={user.initials} />}
           </Group>
