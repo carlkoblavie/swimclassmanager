@@ -501,9 +501,10 @@ export default class ProgramTreeService {
             .orderBy('id')
             .first()
         : null
+    // Stage panes show their instructors; the Level's settings (program managers) edit them.
     const stageInstructors = await this.staffing.mapForSchool(
       schoolId,
-      showsStages ? level.stages.map((levelStage) => levelStage.id) : []
+      showsStages || access.canManage ? level.stages.map((levelStage) => levelStage.id) : []
     )
 
     // Which stages this user may schedule for: instructors only their LEAD
@@ -519,6 +520,10 @@ export default class ProgramTreeService {
     }
 
     const levelLessonCounts = await this.capacity.countByLevel(schoolId, [level.id], termId)
+    // Program managers staff the Level from its settings.
+    const instructorOptions = access.canManage
+      ? await this.staffing.optionsForSchool(schoolId)
+      : { memberships: [], invitations: [] }
 
     return {
       level,
@@ -531,6 +536,7 @@ export default class ProgramTreeService {
       levelLessonCount: levelLessonCounts.get(level.id) ?? 0,
       stageInstructors,
       leadStageIds,
+      instructorOptions,
       curriculumLink: access.canManage
         ? {
             curriculumId: level.curriculumId,

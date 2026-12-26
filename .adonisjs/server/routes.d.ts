@@ -55,6 +55,7 @@ export type ScannedRoutes = {
     'programs.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'levels.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'level_instructors.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'plans.index': { paramsTuple?: []; params?: {} }
     'plans.create': { paramsTuple?: []; params?: {} }
@@ -93,7 +94,6 @@ export type ScannedRoutes = {
     'curricula.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_stage_instructors.update': { paramsTuple: [ParamValue]; params: {'stageId': ParamValue} }
     'curriculum_stages.store': { paramsTuple: [ParamValue]; params: {'curriculumId': ParamValue} }
     'curriculum_stages.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -271,6 +271,7 @@ export type ScannedRoutes = {
     'enrollment_plans.move_cycle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'level_instructors.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -281,7 +282,6 @@ export type ScannedRoutes = {
     'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_stage_instructors.update': { paramsTuple: [ParamValue]; params: {'stageId': ParamValue} }
     'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'curriculum_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

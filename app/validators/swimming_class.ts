@@ -23,10 +23,12 @@ const instructorFields = {
     .optional(),
 }
 
-// Assign a school's instructors (one lead, many assistants) to a curriculum
-// stage. Classes and lessons in that stage follow this staffing.
-/** A school's lead and supporting instructors for a curriculum stage. */
-export const assignStageInstructorsValidator = vine.create({ ...instructorFields })
+/** A school's lead and supporting instructors for a Level, and so all its stages. */
+export const assignLevelInstructorsValidator = vine.create({
+  ...instructorFields,
+  // The Programs page term to return to.
+  termId: vine.number().positive().withoutDecimals().optional(),
+})
 
 export const storeClassLessonValidator = vine.create({
   objectives: vine.array(vine.string().trim().minLength(1).maxLength(500)).minLength(1),
@@ -121,8 +123,9 @@ export type ScheduleClassLessonsInput = Awaited<
   ReturnType<typeof generateClassLessonsValidator.validate>
 >
 export type UpdateLessonPlanInput = Awaited<ReturnType<typeof updateLessonPlanValidator.validate>>
-export type AssignStageInstructorsInput = Awaited<
-  ReturnType<typeof assignStageInstructorsValidator.validate>
+export type AssignStageInstructorsInput = Omit<
+  Awaited<ReturnType<typeof assignLevelInstructorsValidator.validate>>,
+  'termId'
 >
 
 /** Schedule one child onto one lesson. */

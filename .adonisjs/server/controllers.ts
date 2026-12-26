@@ -33,6 +33,7 @@ export const controllers = {
   LessonBookings: () => import('#controllers/lesson_bookings_controller'),
   LessonSchedules: () => import('#controllers/lesson_schedules_controller'),
   LevelCurricula: () => import('#controllers/level_curricula_controller'),
+  LevelInstructors: () => import('#controllers/level_instructors_controller'),
   LevelSettings: () => import('#controllers/level_settings_controller'),
   Levels: () => import('#controllers/levels_controller'),
   Members: () => import('#controllers/members_controller'),
@@ -49,7 +50,6 @@ export const controllers = {
   Signups: () => import('#controllers/signups_controller'),
   SkillBankFamilies: () => import('#controllers/skill_bank_families_controller'),
   SkillBankSkills: () => import('#controllers/skill_bank_skills_controller'),
-  StageInstructors: () => import('#controllers/stage_instructors_controller'),
   SwimYears: () => import('#controllers/swim_years_controller'),
   SwimmingClasses: () => import('#controllers/swimming_classes_controller'),
 }

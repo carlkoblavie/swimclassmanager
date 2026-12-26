@@ -6,8 +6,7 @@ import { DateTime } from 'luxon'
 import ClassAuthoringException from '#exceptions/class_authoring_exception'
 import InvitationMail from '#mails/invitation'
 import Invitation from '#models/invitation'
-import type CurriculumStage from '#models/curriculum_stage'
-import Level from '#models/level'
+import type Level from '#models/level'
 import LevelStage from '#models/level_stage'
 import Membership from '#models/membership'
 import Role from '#models/role'
@@ -94,70 +93,21 @@ export default class StageInstructorService {
   }
 
   /**
-   * The Level stages built from a curriculum stage: the stage at its position in every Level
-   * on that curriculum that covers it.
+   * Staff a Level for a school: one lead and any supporting instructors on every stage of the
+   * Level, replacing what each stage had. The stages' classes and lessons follow.
    */
-  async levelStagesFor(
-    curriculumStage: CurriculumStage,
-    trx?: TransactionClientContract
-  ): Promise<LevelStage[]> {
-    const options = trx ? { client: trx } : undefined
-    const levels = await Level.query(options)
-      .where('curriculumId', curriculumStage.curriculumId)
-      .where('stageCount', '>=', curriculumStage.position)
-      .select('id')
-    if (levels.length === 0) {
-      return []
-    }
-    return LevelStage.query(options)
-      .whereIn(
-        'levelId',
-        levels.map((level) => level.id)
-      )
-      .where('position', curriculumStage.position)
-      .orderBy('id')
-  }
-
-  /**
-   * A school's staffing of a curriculum stage, read from the Level stages built from it.
-   * `mixed` is true when those Level stages disagree (saving sets them all the same).
-   */
-  async forCurriculumStage(
-    schoolId: number,
-    curriculumStage: CurriculumStage
-  ): Promise<{ instructors: TransformedInstructor[]; levelCount: number; mixed: boolean }> {
-    const levelStages = await this.levelStagesFor(curriculumStage)
-    const map = await this.mapForSchool(
-      schoolId,
-      levelStages.map((stage) => stage.id)
-    )
-    const signature = (instructors: TransformedInstructor[]) =>
-      instructors
-        .map((instructor) => `${instructor.type}:${instructor.id}:${instructor.role}`)
-        .sort()
-        .join(',')
-    const sets = levelStages.map((stage) => map.get(stage.id) ?? [])
-    return {
-      instructors: sets.find((set) => set.length > 0) ?? [],
-      levelCount: levelStages.length,
-      mixed: new Set(sets.map(signature)).size > 1,
-    }
-  }
-
-  /**
-   * Staff a curriculum stage for a school: one lead and any supporting instructors, replacing
-   * the staffing of every Level stage built from it. Their classes and lessons follow.
-   */
-  async assignToCurriculumStage(
+  async assignToLevel(
     school: School,
-    curriculumStage: CurriculumStage,
+    level: Level,
     data: AssignStageInstructorsInput
   ): Promise<void> {
     await db.transaction(async (trx) => {
-      const levelStages = await this.levelStagesFor(curriculumStage, trx)
+      const levelStages = await LevelStage.query({ client: trx })
+        .where('levelId', level.id)
+        .orderBy('position')
       if (levelStages.length === 0) {
         throw new ClassAuthoringException(
-          'No Level uses this stage yet. Link the curriculum to a Level in Programs first.'
+          'This Level has no stages yet. Link a curriculum in Level settings first.'
         )
       }
       const resolved = await this.resolveInstructors(school, data, trx)
@@ -169,19 +119,19 @@ export default class StageInstructorService {
           levelStages.map((stage) => stage.id)
         )
         .delete()
-      for (const stage of levelStages) {
-        if (resolved.assignments.length > 0) {
-          await StageInstructor.createMany(
+      if (resolved.assignments.length > 0) {
+        await StageInstructor.createMany(
+          levelStages.flatMap((stage) =>
             resolved.assignments.map((assignment) => ({
               schoolId: school.id,
               levelStageId: stage.id,
               membershipId: assignment.membershipId,
               invitationId: assignment.invitationId,
               role: assignment.role,
-            })),
-            { client: trx }
-          )
-        }
+            }))
+          ),
+          { client: trx }
+        )
       }
 
       this.queueInvitationMail(resolved, school, trx)
@@ -189,21 +139,20 @@ export default class StageInstructorService {
   }
 
   /**
-   * A Level stage newly built from a curriculum stage takes every school's staffing of that
-   * curriculum stage, copied from another Level stage built from it.
+   * A stage newly added to a Level takes each school's staffing of that Level, copied from
+   * another of its stages. A Level's first stages start unstaffed.
    */
-  async inheritStaffing(
-    levelStage: LevelStage,
-    curriculumStage: CurriculumStage,
-    trx: TransactionClientContract
-  ): Promise<void> {
-    const built = await this.levelStagesFor(curriculumStage, trx)
-    const siblings = built.filter((stage) => stage.id !== levelStage.id)
-    const rows = await StageInstructor.query({ client: trx }).whereIn(
-      'levelStageId',
-      siblings.map((stage) => stage.id)
-    )
-    // One sibling per school is the source, so a school's staffing is copied once.
+  async inheritStaffing(levelStage: LevelStage, trx: TransactionClientContract): Promise<void> {
+    const rows = await StageInstructor.query({ client: trx })
+      .whereIn(
+        'levelStageId',
+        LevelStage.query({ client: trx })
+          .where('levelId', levelStage.levelId)
+          .whereNot('id', levelStage.id)
+          .select('id')
+      )
+      .orderBy('levelStageId')
+    // One stage per school is the source, so a school's staffing is copied once.
     const sourceBySchool = new Map<number, number>()
     for (const row of rows) {
       if (!sourceBySchool.has(row.schoolId)) {

@@ -226,8 +226,8 @@ export default class LevelCurriculumService {
         },
         { client: trx }
       )
-      // Staffing is set on the curriculum stage: the new Level stage takes it.
-      await new StageInstructorService().inheritStaffing(created, wanted, trx)
+      // Instructors are set on the Level: a stage added to it takes the Level's staffing.
+      await new StageInstructorService().inheritStaffing(created, trx)
     }
   }
 

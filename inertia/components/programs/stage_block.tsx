@@ -3,7 +3,7 @@ import { Box, Card, Group, Stack, Text, Title } from '@mantine/core'
 import type { Data } from '@generated/data'
 import type { ProgramClassCard } from '~/types'
 import { Guard } from '~/utils/permissions'
-import { stageInstructorSummary } from '~/components/stage_instructors_modal'
+import { stageInstructorSummary } from '~/components/level_instructors_modal'
 import { programsHref } from '~/components/programs/programs_href'
 
 type Stage = Data.Level['stages'][number]
@@ -110,7 +110,7 @@ export default function StageBlock({
                 </Text>
               </Box>
               <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
-                Set on the curriculum stage
+                Set in Level settings
               </Text>
             </Group>
           </Card>

@@ -105,6 +105,9 @@ export interface ApiDefinition {
   levelSettings: {
     update: typeof routes['level_settings.update']
   }
+  levelInstructors: {
+    update: typeof routes['level_instructors.update']
+  }
   levelCurricula: {
     update: typeof routes['level_curricula.update']
   }
@@ -164,9 +167,6 @@ export interface ApiDefinition {
     show: typeof routes['curricula.show']
     update: typeof routes['curricula.update']
     destroy: typeof routes['curricula.destroy']
-  }
-  curriculumStageInstructors: {
-    update: typeof routes['curriculum_stage_instructors.update']
   }
   curriculumStages: {
     store: typeof routes['curriculum_stages.store']

@@ -222,6 +222,14 @@ router
       .patch('levels/:id/settings', [controllers.LevelSettings, 'update'])
       .use(middleware.authorize('program.manage'))
 
+    // A school's lead and supporting instructors for a Level: every stage, class and lesson
+    // in it follows.
+    router
+      .patch('levels/:id/instructors', [controllers.LevelInstructors, 'update'])
+      .as('level_instructors.update')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('program.manage'))
+
     router
       .put('levels/:id/curriculum', [controllers.LevelCurricula, 'update'])
       .as('level_curricula.update')
@@ -322,14 +330,6 @@ router
       .only(['index', 'store', 'show', 'update', 'destroy'])
       .as('curricula')
       .where('id', router.matchers.number())
-
-    // A school's lead and supporting instructors for a curriculum stage (Admin/Head Coach);
-    // every Level stage built from it, and so its classes and lessons, follow.
-    router
-      .patch('curriculum-stages/:stageId/instructors', [controllers.StageInstructors, 'update'])
-      .as('curriculum_stage_instructors.update')
-      .where('stageId', router.matchers.number())
-      .use(middleware.authorize('program.manage'))
 
     router
       .post('curriculum/:curriculumId/stages', [controllers.CurriculumStages, 'store'])

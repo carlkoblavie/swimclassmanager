@@ -5,7 +5,9 @@ import Program from '#models/program'
 import ClassPageService from '#services/class_page_service'
 import ProgramAuthoringService from '#services/program_authoring_service'
 import ProgramTreeService from '#services/program_tree_service'
+import InvitationTransformer from '#transformers/invitation_transformer'
 import LevelTransformer from '#transformers/level_transformer'
+import MembershipTransformer from '#transformers/membership_transformer'
 import ProgramTransformer from '#transformers/program_transformer'
 import {
   programSelectionValidator,
@@ -48,6 +50,8 @@ export default class ProgramsController {
       classCards: {},
       levelLessonCounts: {},
       leadStageIds: null,
+      instructorOptions: [],
+      pendingInstructorOptions: [],
       curriculumLink: null,
       curriculumOptions: [],
     }
@@ -95,6 +99,10 @@ export default class ProgramsController {
         classCards: node.classCards,
         levelLessonCounts: { [node.level.id]: node.levelLessonCount },
         leadStageIds: node.leadStageIds,
+        instructorOptions: MembershipTransformer.transform(node.instructorOptions.memberships),
+        pendingInstructorOptions: InvitationTransformer.transform(
+          node.instructorOptions.invitations
+        ),
         curriculumLink: node.curriculumLink,
         curriculumOptions: node.curriculumOptions,
       })

@@ -57,25 +57,30 @@ export function stageInstructorSummary(
 }
 
 /**
- * Assign a school's instructors to a curriculum stage: one lead and any number
- * of assistants. Every class and lesson in the stage follows this staffing.
+ * Assign a school's instructors to a Level: one lead and any number of assistants, who take
+ * its learners through every stage. All its stages, classes and lessons follow this staffing.
  */
-export default function StageInstructorsModal({
+export default function LevelInstructorsModal({
   opened,
-  stageId,
-  stageName,
+  levelId,
+  levelName,
+  termId,
   current,
   instructorOptions,
   pendingInstructorOptions,
   onClose,
+  onSaved,
 }: {
   opened: boolean
-  stageId: number
-  stageName: string
+  levelId: number
+  levelName: string
+  // The Programs page term to return to.
+  termId: number | null
   current: StageInstructor[]
   instructorOptions: Membership[]
   pendingInstructorOptions: Invitation[]
   onClose: () => void
+  onSaved: () => void
 }) {
   const keyFor = (instructor: StageInstructor) =>
     instructor.type === 'membership' ? membershipKey(instructor.id) : invitationKey(instructor.id)
@@ -88,7 +93,7 @@ export default function StageInstructorsModal({
     setLead(leadInstructor ? keyFor(leadInstructor) : null)
     setAssistants(current.filter((instructor) => instructor.role !== LEAD_ROLE).map(keyFor))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageId, opened])
+  }, [levelId, opened])
 
   const leadOptions = useMemo(
     () => [
@@ -119,21 +124,21 @@ export default function StageInstructorsModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={`Instructors · ${stageName}`}
+      title={`Instructors · ${levelName}`}
       size="lg"
       centered
     >
       <Form
-        route="curriculum_stage_instructors.update"
-        routeParams={{ stageId }}
+        route="level_instructors.update"
+        routeParams={{ id: levelId }}
         options={{ preserveScroll: true }}
-        onSuccess={onClose}
+        onSuccess={onSaved}
       >
         {({ processing }) => (
           <Stack gap="lg">
             <Text size="sm" c="dimmed">
-              Set this school&apos;s lead instructor and any supporting instructors for this stage.
-              Every Level built from it, and their classes and lessons, use this staffing.
+              Set this school&apos;s lead instructor and any supporting instructors for this Level.
+              They take its learners through every stage, with all its classes and lessons.
             </Text>
 
             <Box>
@@ -206,6 +211,7 @@ export default function StageInstructorsModal({
               </Stack>
             </Box>
 
+            {termId !== null && <input type="hidden" name="termId" value={termId} />}
             {lead?.startsWith(MEMBERSHIP_PREFIX) && (
               <input
                 type="hidden"

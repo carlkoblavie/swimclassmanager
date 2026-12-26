@@ -312,6 +312,12 @@ const routes = {
     tokens: [{"old":"/levels/:id/settings","type":0,"val":"levels","end":""},{"old":"/levels/:id/settings","type":1,"val":"id","end":""},{"old":"/levels/:id/settings","type":0,"val":"settings","end":""}],
     types: placeholder as Registry['level_settings.update']['types'],
   },
+  'level_instructors.update': {
+    methods: ["PATCH"],
+    pattern: '/levels/:id/instructors',
+    tokens: [{"old":"/levels/:id/instructors","type":0,"val":"levels","end":""},{"old":"/levels/:id/instructors","type":1,"val":"id","end":""},{"old":"/levels/:id/instructors","type":0,"val":"instructors","end":""}],
+    types: placeholder as Registry['level_instructors.update']['types'],
+  },
   'level_curricula.update': {
     methods: ["PUT"],
     pattern: '/levels/:id/curriculum',
@@ -539,12 +545,6 @@ const routes = {
     pattern: '/curriculum/:id',
     tokens: [{"old":"/curriculum/:id","type":0,"val":"curriculum","end":""},{"old":"/curriculum/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['curricula.destroy']['types'],
-  },
-  'curriculum_stage_instructors.update': {
-    methods: ["PATCH"],
-    pattern: '/curriculum-stages/:stageId/instructors',
-    tokens: [{"old":"/curriculum-stages/:stageId/instructors","type":0,"val":"curriculum-stages","end":""},{"old":"/curriculum-stages/:stageId/instructors","type":1,"val":"stageId","end":""},{"old":"/curriculum-stages/:stageId/instructors","type":0,"val":"instructors","end":""}],
-    types: placeholder as Registry['curriculum_stage_instructors.update']['types'],
   },
   'curriculum_stages.store': {
     methods: ["POST"],

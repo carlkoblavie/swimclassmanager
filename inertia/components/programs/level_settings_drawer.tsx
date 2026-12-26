@@ -14,6 +14,7 @@ import {
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
 import CurriculumStageChecklist, { StageChangeNotes } from '~/components/curriculum_stage_checklist'
+import LevelInstructorsModal, { stageInstructorSummary } from '~/components/level_instructors_modal'
 
 export type LevelCurriculumLink = {
   curriculumId: number | null
@@ -112,6 +113,77 @@ function Availability({
       <Button type="button" size="xs" loading={processing} onClick={save}>
         Save settings
       </Button>
+    </Stack>
+  )
+}
+
+/**
+ * Who takes the Level's learners through its stages: one lead and any supporting instructors,
+ * set once for every stage. Stages staffed differently (from before) show as mixed until saved.
+ */
+function Instructors({
+  level,
+  termId,
+  instructorOptions,
+  pendingInstructorOptions,
+  onSaved,
+}: {
+  level: Data.Level
+  termId: number | null
+  instructorOptions: Data.Membership[]
+  pendingInstructorOptions: Data.Invitation[]
+  onSaved: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const sets = level.stages.map((stage) => stage.instructors ?? [])
+  const signature = (set: (typeof sets)[number]) =>
+    set
+      .map((instructor) => `${instructor.type}:${instructor.id}:${instructor.role}`)
+      .sort()
+      .join(',')
+  const mixed = new Set(sets.map(signature)).size > 1
+  const current = sets.find((set) => set.length > 0) ?? []
+
+  return (
+    <Stack gap="sm" align="flex-start">
+      <div>
+        <Text size="sm" fw={600}>
+          Instructors
+        </Text>
+        <Text size="sm" mt={2} data-testid="level-instructors">
+          {mixed ? 'Different instructors on each stage' : stageInstructorSummary(current)}
+        </Text>
+        <Text size="xs" c="dimmed" mt={2}>
+          {level.stages.length === 0
+            ? 'Link a curriculum below to give this Level stages first.'
+            : mixed
+              ? 'Saving sets the same instructors on every stage.'
+              : 'They take learners through every stage, with all its classes and lessons.'}
+        </Text>
+      </div>
+      <Button
+        type="button"
+        size="xs"
+        variant="default"
+        disabled={level.stages.length === 0}
+        onClick={() => setEditing(true)}
+      >
+        Manage instructors
+      </Button>
+      <LevelInstructorsModal
+        opened={editing}
+        levelId={level.id}
+        levelName={level.name}
+        termId={termId}
+        current={mixed ? [] : current}
+        instructorOptions={instructorOptions}
+        pendingInstructorOptions={pendingInstructorOptions}
+        onClose={() => setEditing(false)}
+        onSaved={() => {
+          setEditing(false)
+          onSaved()
+        }}
+      />
     </Stack>
   )
 }
@@ -227,7 +299,8 @@ function CurriculumLink({
 
 /**
  * The Level's settings for program managers, in a drawer: this school's
- * availability, and the curriculum link. Each save returns to the Level selection.
+ * availability, its instructors, and the curriculum link. Each save returns to the Level
+ * selection.
  */
 export default function LevelSettingsDrawer({
   opened,
@@ -236,6 +309,8 @@ export default function LevelSettingsDrawer({
   link,
   options,
   termId,
+  instructorOptions,
+  pendingInstructorOptions,
 }: {
   opened: boolean
   onClose: () => void
@@ -243,12 +318,22 @@ export default function LevelSettingsDrawer({
   link: LevelCurriculumLink
   options: LevelCurriculumOption[]
   termId: number | null
+  instructorOptions: Data.Membership[]
+  pendingInstructorOptions: Data.Invitation[]
 }) {
   return (
     <Drawer opened={opened} onClose={onClose} position="right" title="Level settings" size="md">
       {/* Saving closes the drawer; reopening starts from the saved values. */}
       <Stack gap="lg" key={`${level.available}-${link.curriculumId}-${link.stageCount}`}>
         <Availability level={level} termId={termId} onSaved={onClose} />
+        <Divider />
+        <Instructors
+          level={level}
+          termId={termId}
+          instructorOptions={instructorOptions}
+          pendingInstructorOptions={pendingInstructorOptions}
+          onSaved={onClose}
+        />
         <Divider />
         <CurriculumLink
           level={level}

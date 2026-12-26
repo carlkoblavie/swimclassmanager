@@ -208,16 +208,16 @@ test.group('Programs tree panes', (group) => {
     )
     const starter = page.getByRole('region', { name: 'Starter' })
     await page.assertVisible(starter.getByText('Lead: Ama Mensah'))
-    // Staffing is read-only here; it is set on the curriculum stage.
+    // Staffing is read-only on a stage; it is set in Level settings.
     await page.assertNotExists(starter.getByRole('button', { name: 'Manage' }))
-    await page.assertVisible(starter.getByText('Set on the curriculum stage'))
+    await page.assertVisible(starter.getByText('Set in Level settings'))
     await page.assertVisible(starter.getByText('Instructors', { exact: true }))
     await page.assertVisible(starter.getByText('Water Confidence WTS001', { exact: true }))
     await page.assertVisible(starter.getByText('Body Position WTS002', { exact: true }))
     await page.assertNotExists(page.getByRole('region', { name: 'Improver' }))
     await page.assertNotExists(page.getByText('Improver WTI000', { exact: true }))
     // A stage selection has no Level settings or curriculum panel.
-    await page.assertNotExists(page.getByText('Level settings'))
+    await page.assertNotExists(page.getByRole('button', { name: 'Settings', exact: true }))
   })
 
   test('managers see Edit/Activate/Remove, and a Settings drawer with availability and curriculum link', async ({

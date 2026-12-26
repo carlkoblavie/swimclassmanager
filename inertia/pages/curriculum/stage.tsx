@@ -6,8 +6,6 @@ import { IconAlertTriangle } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import ClassDrawer, { type LibraryClass } from '~/components/curriculum/class_drawer'
-import StageInstructorsModal, { stageInstructorSummary } from '~/components/stage_instructors_modal'
-import type { Data } from '@generated/data'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
 import SkillSearch, { MatchButton, type SkillOption } from '~/components/curriculum/skill_search'
 import {
@@ -40,16 +38,6 @@ type PageProps = InertiaProps<{
   }[]
   library: LibraryClass[]
   classOptions: { id: number; name: string }[]
-  /** The active school's staffing of the stage; null for those who don't staff stages. */
-  staffing: {
-    instructors: { type: 'membership' | 'invitation'; id: number; role: number; label: string }[]
-    /** How many Level stages are built from this stage. */
-    levelCount: number
-    /** True when those Level stages are staffed differently. */
-    mixed: boolean
-  } | null
-  instructorOptions: Data.Membership[]
-  pendingInstructorOptions: Data.Invitation[]
   /** "Skills to cover": `covered` once a class placed in this stage has the skill. */
   stageSkills: (SkillOption & { covered: boolean })[]
   bank: SkillOption[]
@@ -214,15 +202,11 @@ export default function CurriculumStagePage({
   placements,
   library,
   classOptions,
-  staffing,
-  instructorOptions,
-  pendingInstructorOptions,
   stageSkills,
   bank,
   nextCode,
   warnings,
 }: PageProps) {
-  const [staffingOpen, setStaffingOpen] = useState(false)
   const coveredCount = stageSkills.filter((skill) => skill.covered).length
   const warned = new Set(warnings.map((warning) => warning.placementId))
   const accent = stageTone
@@ -280,47 +264,6 @@ export default function CurriculumStagePage({
           </button>
         </div>
       </Panel>
-
-      {staffing && (
-        <Panel testId="stage-instructors" style={{ marginTop: 14, padding: '16px 20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <SmallLabel size={10} color={ui.muted}>
-                Instructors at this school
-              </SmallLabel>
-              <p style={{ margin: '4px 0 0', fontSize: 13.5, color: ui.ink }}>
-                {stageInstructorSummary(staffing.instructors)}
-              </p>
-              <p style={{ margin: '2px 0 0', fontSize: 12, color: ui.faint }}>
-                {staffing.levelCount === 0
-                  ? 'No Level uses this stage yet. Link the curriculum to a Level in Programs first.'
-                  : staffing.mixed
-                    ? `Its ${staffing.levelCount} Levels are staffed differently. Saving sets them all to the same.`
-                    : `Applies to ${plural(staffing.levelCount, 'Level', 'Levels')} built from this stage, and their classes and lessons.`}
-              </p>
-            </div>
-            {staffing.levelCount > 0 && (
-              <button
-                type="button"
-                className={classes.row}
-                style={textAction}
-                onClick={() => setStaffingOpen(true)}
-              >
-                Manage instructors
-              </button>
-            )}
-          </div>
-          <StageInstructorsModal
-            opened={staffingOpen}
-            stageId={stage.id}
-            stageName={stage.name}
-            current={staffing.instructors}
-            instructorOptions={instructorOptions}
-            pendingInstructorOptions={pendingInstructorOptions}
-            onClose={() => setStaffingOpen(false)}
-          />
-        </Panel>
-      )}
 
       <Panel testId="stage-skills" style={{ marginTop: 14, padding: '16px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>

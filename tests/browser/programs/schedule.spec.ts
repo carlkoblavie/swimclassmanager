@@ -344,12 +344,12 @@ test.group('Programs page scheduling', (group) => {
       await page.assertNotExists('text=Edit program')
     })
 
-  test('the read-only staffing sends no member list ({roleName})')
+  test('only program managers receive the member list ({roleName})')
     .with([
-      { roleName: RoleName.TEACHER },
-      { roleName: RoleName.ADMINISTRATOR },
+      { roleName: RoleName.TEACHER, receivesEmails: false },
+      { roleName: RoleName.ADMINISTRATOR, receivesEmails: true },
     ])
-    .run(async ({ assert, visit, route, browserContext }, { roleName }) => {
+    .run(async ({ assert, visit, route, browserContext }, { roleName, receivesEmails }) => {
       const owner = await UserFactory.apply('completed').create()
       const school = await SchoolFactory.merge({ createdByUserId: owner.id }).create()
       const viewer = await UserFactory.apply('completed').create()
@@ -367,8 +367,12 @@ test.group('Programs page scheduling', (group) => {
       )
       await page.assertVisible(page.getByRole('region', { name: 'Starter' }))
 
-      // Staffing is picked on the curriculum stage, so Programs never needs the members.
-      assert.notInclude(await page.content(), 'colleague.teacher@example.com')
+      // Level settings pick the instructors, so only program managers get the members.
+      if (receivesEmails) {
+        assert.include(await page.content(), 'colleague.teacher@example.com')
+      } else {
+        assert.notInclude(await page.content(), 'colleague.teacher@example.com')
+      }
     })
 
   test('instructors see lessons only for stages they staff ({roleName})')

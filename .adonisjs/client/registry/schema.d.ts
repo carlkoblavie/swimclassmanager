@@ -619,6 +619,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/level_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'level_instructors.update': {
+    methods: ["PATCH"]
+    pattern: '/levels/:id/instructors'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').assignLevelInstructorsValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').assignLevelInstructorsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/level_instructors_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/level_instructors_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'level_curricula.update': {
     methods: ["PUT"]
     pattern: '/levels/:id/curriculum'
@@ -1073,18 +1085,6 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/curricula_controller').default['destroy']>>>
-    }
-  }
-  'curriculum_stage_instructors.update': {
-    methods: ["PATCH"]
-    pattern: '/curriculum-stages/:stageId/instructors'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').assignStageInstructorsValidator)>>
-      paramsTuple: [ParamValue]
-      params: { stageId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').assignStageInstructorsValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/stage_instructors_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/stage_instructors_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'curriculum_stages.store': {

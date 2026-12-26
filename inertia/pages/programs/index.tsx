@@ -47,6 +47,8 @@ type PageProps = InertiaProps<{
   // Program managers only.
   curriculumLink: LevelCurriculumLink | null
   curriculumOptions: CurriculumChoice[]
+  instructorOptions: Data.Membership[]
+  pendingInstructorOptions: Data.Invitation[]
 }>
 
 export default function ProgramsIndex({
@@ -69,6 +71,8 @@ export default function ProgramsIndex({
   leadStageIds,
   curriculumLink,
   curriculumOptions,
+  instructorOptions,
+  pendingInstructorOptions,
 }: PageProps) {
   const term =
     termOptions
@@ -122,6 +126,8 @@ export default function ProgramsIndex({
         termId={selectedTermId}
         curriculumLink={curriculumLink}
         curriculumOptions={curriculumOptions}
+        instructorOptions={instructorOptions}
+        pendingInstructorOptions={pendingInstructorOptions}
         pane={pane === 'stage' || pane === 'class' ? pane : 'level'}
         stageId={selected.stageId}
       />

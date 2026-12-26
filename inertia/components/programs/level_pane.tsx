@@ -121,6 +121,8 @@ export default function LevelPane({
   termId,
   curriculumLink,
   curriculumOptions,
+  instructorOptions,
+  pendingInstructorOptions,
   stageId,
 }: {
   pane: 'level' | 'stage' | 'class'
@@ -137,6 +139,8 @@ export default function LevelPane({
   // Sent to program managers only.
   curriculumLink: LevelCurriculumLink | null
   curriculumOptions: LevelCurriculumOption[]
+  instructorOptions: Data.Membership[]
+  pendingInstructorOptions: Data.Invitation[]
   stageId?: number
 }) {
   const linked = level.curriculum !== null && level.curriculum !== undefined
@@ -231,6 +235,8 @@ export default function LevelPane({
             link={curriculumLink}
             options={curriculumOptions}
             termId={termId}
+            instructorOptions={instructorOptions}
+            pendingInstructorOptions={pendingInstructorOptions}
           />
         </Guard>
       )}
