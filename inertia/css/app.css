@@ -8,6 +8,13 @@
   color: var(--mantine-color-aqua-6);
 }
 
+@media (width < 48em) {
+  .app-navbar {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+}
+
 /* Sidebar: warm grey rail, the current page is a raised white pill. */
 .app-navbar .mantine-NavLink-root {
   color: var(--mantine-color-gray-8);
