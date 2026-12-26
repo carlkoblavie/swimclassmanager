@@ -2,7 +2,15 @@ import { type Data } from '@generated/data'
 import { toast, Toaster } from 'sonner'
 import { usePage } from '@inertiajs/react'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
-import { type ComponentProps, type ReactElement, type ReactNode, useEffect, useState } from 'react'
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { Guard } from '~/utils/permissions'
 import {
@@ -49,6 +57,7 @@ import {
 const NAVBAR_COLLAPSED_KEY = 'marlin.navbarCollapsed'
 const NAVBAR_WIDTH = 260
 const NAVBAR_RAIL_WIDTH = 72
+const MenuNavigation = createContext<() => void>(() => {})
 
 // Inertia renders on the client only (SSR is off), so reading storage in the initialiser
 // gives the right first paint with no flash.
@@ -61,19 +70,16 @@ function useNavbarCollapsed() {
     }
   })
 
-  function toggleCollapsed() {
-    setCollapsed((current) => {
-      const next = !current
-      try {
-        window.localStorage.setItem(NAVBAR_COLLAPSED_KEY, String(next))
-      } catch {
-        // Storage can be unavailable (private mode); the toggle still works for this page.
-      }
-      return next
-    })
+  function changeCollapsed(next: boolean) {
+    setCollapsed(next)
+    try {
+      window.localStorage.setItem(NAVBAR_COLLAPSED_KEY, String(next))
+    } catch {
+      // Storage can be unavailable (private mode); the toggle still works for this page.
+    }
   }
 
-  return [collapsed, toggleCollapsed] as const
+  return [collapsed, changeCollapsed] as const
 }
 
 function Brand() {
@@ -124,6 +130,7 @@ function SidebarLink({
   active: boolean
   rail: boolean
 }) {
+  const onNavigate = useContext(MenuNavigation)
   return (
     <Tooltip
       label={label}
@@ -135,6 +142,7 @@ function SidebarLink({
       <NavLink
         component={Link}
         route={route}
+        onSuccess={onNavigate}
         label={label}
         aria-label={label}
         leftSection={icon}
@@ -202,9 +210,9 @@ function useFlashToasts(children: ReactElement<Data.SharedProps>) {
 }
 
 export default function Layout({ children }: { children: ReactElement<Data.SharedProps> }) {
-  const [opened, { toggle }] = useDisclosure()
+  const [opened, { toggle, close }] = useDisclosure()
   const { url } = usePage()
-  const [collapsed, toggleCollapsed] = useNavbarCollapsed()
+  const [collapsed, changeCollapsed] = useNavbarCollapsed()
   // The rail only exists on desktop; the mobile drawer always shows the full menu.
   const isDesktop = useMediaQuery('(min-width: 48em)', undefined, {
     getInitialValueInEffect: false,
@@ -235,7 +243,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                   visibleFrom="sm"
                   variant="subtle"
                   color="gray"
-                  onClick={toggleCollapsed}
+                  onClick={() => changeCollapsed(!collapsed)}
                   aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
                   aria-expanded={!collapsed}
                   aria-controls="app-navbar"
@@ -253,245 +261,252 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
           </Group>
         </AppShell.Header>
 
-        <AppShell.Navbar
-          p={rail ? 'xs' : 'md'}
-          bg="gray.1"
-          withBorder={false}
-          className="app-navbar"
-          id="app-navbar"
-          data-rail={rail || undefined}
+        <MenuNavigation
+          value={() => {
+            close()
+            if (isDesktop) changeCollapsed(true)
+          }}
         >
-          <Stack h="100%" justify="space-between" gap="md">
-            <Stack gap={4}>
-              {!rail && (
-                <Box
-                  bg="white"
-                  p="sm"
-                  mb="sm"
-                  style={{
-                    borderRadius: 'var(--mantine-radius-md)',
-                    boxShadow: 'var(--mantine-shadow-sm)',
-                  }}
-                >
-                  <Text size="sm" fw={800}>
-                    {activeSchool.name}
-                  </Text>
-                  <Badge mt="xs" variant="light" color="gray" radius="xl">
-                    Starter
-                  </Badge>
-                </Box>
-              )}
-              {SHOW_SCHOOL_SWITCHER && availableSchools.length > 1 && (
-                <Form route="active_schools.update">
-                  {({ processing }) => (
-                    <Group gap="xs" align="end" mb="sm">
-                      <NativeSelect
-                        flex={1}
-                        size="xs"
-                        label="Switch school"
-                        name="schoolId"
-                        defaultValue={String(activeSchool.id)}
-                        data={availableSchools.map((school) => ({
-                          value: String(school.id),
-                          label: school.name,
-                        }))}
-                      />
-                      <Button type="submit" size="xs" variant="light" loading={processing}>
-                        Switch
-                      </Button>
-                    </Group>
-                  )}
-                </Form>
-              )}
-
-              <SidebarSection label="School" rail={rail} />
-              <SidebarLink
-                rail={rail}
-                route="home"
-                label="Dashboard"
-                icon={<IconLayoutDashboard size={18} stroke={1.6} />}
-                active={url === '/dashboard'}
-              />
-              <Guard for={['program.manage', 'lesson.generate']}>
-                <SidebarLink
-                  rail={rail}
-                  route="programs.index"
-                  label="Programs"
-                  icon={<IconStack2 size={18} stroke={1.6} />}
-                  active={url.startsWith('/programs')}
-                />
-              </Guard>
-              <Guard for="class.view">
-                <SidebarLink
-                  rail={rail}
-                  route="swimming_classes.index"
-                  label="Classes"
-                  icon={<IconCalendarEvent size={18} stroke={1.6} />}
-                  active={url.startsWith('/classes')}
-                />
-              </Guard>
-              <Guard for="class.view">
-                <SidebarLink
-                  rail={rail}
-                  route="lessons.index"
-                  label="Lessons"
-                  icon={<IconCalendarTime size={18} stroke={1.6} />}
-                  active={url.startsWith('/lessons')}
-                />
-              </Guard>
-              <Guard for="enrolment.view">
-                <SidebarLink
-                  rail={rail}
-                  route="enrolment.index"
-                  label="Enrolment"
-                  icon={<IconUsersGroup size={18} stroke={1.6} />}
-                  active={url.startsWith('/enrolment')}
-                />
-              </Guard>
-              <Guard for="signup.view">
-                <SidebarLink
-                  rail={rail}
-                  route="signups.index"
-                  label="Sign-ups"
-                  icon={<IconClipboardList size={18} stroke={1.6} />}
-                  active={url.startsWith('/signups')}
-                />
-              </Guard>
-
-              <SidebarSection label="Skills" rail={rail} />
-              <Guard for="program.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="skill_bank.index"
-                  label="Skills"
-                  icon={<IconTargetArrow size={18} stroke={1.6} />}
-                  active={url.startsWith('/skill-bank')}
-                />
-              </Guard>
-              <Guard for="program.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="activity_bank.index"
-                  label="Activities"
-                  icon={<IconListDetails size={18} stroke={1.6} />}
-                  active={url.startsWith('/activity-bank')}
-                />
-              </Guard>
-
-              <SidebarSection label="Accounts" rail={rail} />
-              <Guard for="curriculum.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="curricula.index"
-                  label="Curriculum"
-                  icon={<IconRoute size={18} stroke={1.6} />}
-                  active={url.startsWith('/curriculum')}
-                />
-              </Guard>
-              <Guard for="invitation.create">
-                <SidebarLink
-                  rail={rail}
-                  route="members.index"
-                  label="Members"
-                  icon={<IconUser size={18} stroke={1.6} />}
-                  active={url.startsWith('/members')}
-                />
-              </Guard>
-
-              <Guard for="program.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="bank_packs.index"
-                  label="Bank packs"
-                  icon={<IconPackage size={18} stroke={1.6} />}
-                  active={url.startsWith('/bank-packs')}
-                />
-              </Guard>
-              <Guard for="program.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="plans.index"
-                  label="Plans"
-                  icon={<IconTag size={18} stroke={1.6} />}
-                  active={url.startsWith('/plans')}
-                />
-              </Guard>
-              <DisabledSidebarLink
-                rail={rail}
-                label="Billing"
-                icon={<IconCreditCard size={18} stroke={1.6} />}
-              />
-              <Guard for="settings.manage">
-                <SidebarLink
-                  rail={rail}
-                  route="swim_years.index"
-                  label="Settings"
-                  icon={<IconSettings size={18} stroke={1.6} />}
-                  active={url.startsWith('/settings')}
-                />
-              </Guard>
-              <SidebarLink
-                rail={rail}
-                route="docs.index"
-                label="Guides"
-                icon={<IconBook size={18} stroke={1.6} />}
-                active={url.startsWith('/docs')}
-              />
-            </Stack>
-
-            <Stack gap={4}>
-              <Divider />
-              <Group
-                gap="sm"
-                wrap={rail ? 'wrap' : 'nowrap'}
-                justify={rail ? 'center' : undefined}
-                py="xs"
-              >
-                <Tooltip
-                  label={user?.fullName ?? user?.email}
-                  position="right"
-                  withArrow
-                  disabled={!rail}
-                >
-                  <Avatar radius="xl" size="md" color="aqua">
-                    {user?.initials}
-                  </Avatar>
-                </Tooltip>
+          <AppShell.Navbar
+            p={rail ? 'xs' : 'md'}
+            bg="gray.1"
+            withBorder={false}
+            className="app-navbar"
+            id="app-navbar"
+            data-rail={rail || undefined}
+          >
+            <Stack h="100%" justify="space-between" gap="md">
+              <Stack gap={4}>
                 {!rail && (
-                  <Box style={{ flex: 1, minWidth: 0 }}>
-                    <Text size="sm" fw={800} truncate>
-                      {user?.fullName ?? user?.email}
+                  <Box
+                    bg="white"
+                    p="sm"
+                    mb="sm"
+                    style={{
+                      borderRadius: 'var(--mantine-radius-md)',
+                      boxShadow: 'var(--mantine-shadow-sm)',
+                    }}
+                  >
+                    <Text size="sm" fw={800}>
+                      {activeSchool.name}
                     </Text>
-                    <Text size="xs" c="dimmed">
-                      {activeRole ?? 'Member'}
-                    </Text>
+                    <Badge mt="xs" variant="light" color="gray" radius="xl">
+                      Starter
+                    </Badge>
                   </Box>
                 )}
-                <Form route="sessions.destroy">
-                  <Button
-                    type="submit"
-                    variant="subtle"
-                    color="gray"
-                    size="compact-sm"
-                    px={6}
-                    aria-label="Logout"
-                  >
-                    <IconLogout size={18} stroke={1.6} />
-                  </Button>
-                </Form>
-              </Group>
-              <Guard for="settings.manage">
+                {SHOW_SCHOOL_SWITCHER && availableSchools.length > 1 && (
+                  <Form route="active_schools.update">
+                    {({ processing }) => (
+                      <Group gap="xs" align="end" mb="sm">
+                        <NativeSelect
+                          flex={1}
+                          size="xs"
+                          label="Switch school"
+                          name="schoolId"
+                          defaultValue={String(activeSchool.id)}
+                          data={availableSchools.map((school) => ({
+                            value: String(school.id),
+                            label: school.name,
+                          }))}
+                        />
+                        <Button type="submit" size="xs" variant="light" loading={processing}>
+                          Switch
+                        </Button>
+                      </Group>
+                    )}
+                  </Form>
+                )}
+
+                <SidebarSection label="School" rail={rail} />
                 <SidebarLink
                   rail={rail}
-                  route="schools.create"
-                  label="Create a school"
-                  icon={<IconSchool size={18} stroke={1.6} />}
-                  active={url.startsWith('/schools')}
+                  route="home"
+                  label="Dashboard"
+                  icon={<IconLayoutDashboard size={18} stroke={1.6} />}
+                  active={url === '/dashboard'}
                 />
-              </Guard>
+                <Guard for={['program.manage', 'lesson.generate']}>
+                  <SidebarLink
+                    rail={rail}
+                    route="programs.index"
+                    label="Programs"
+                    icon={<IconStack2 size={18} stroke={1.6} />}
+                    active={url.startsWith('/programs')}
+                  />
+                </Guard>
+                <Guard for="class.view">
+                  <SidebarLink
+                    rail={rail}
+                    route="swimming_classes.index"
+                    label="Classes"
+                    icon={<IconCalendarEvent size={18} stroke={1.6} />}
+                    active={url.startsWith('/classes')}
+                  />
+                </Guard>
+                <Guard for="class.view">
+                  <SidebarLink
+                    rail={rail}
+                    route="lessons.index"
+                    label="Lessons"
+                    icon={<IconCalendarTime size={18} stroke={1.6} />}
+                    active={url.startsWith('/lessons')}
+                  />
+                </Guard>
+                <Guard for="enrolment.view">
+                  <SidebarLink
+                    rail={rail}
+                    route="enrolment.index"
+                    label="Enrolment"
+                    icon={<IconUsersGroup size={18} stroke={1.6} />}
+                    active={url.startsWith('/enrolment')}
+                  />
+                </Guard>
+                <Guard for="signup.view">
+                  <SidebarLink
+                    rail={rail}
+                    route="signups.index"
+                    label="Sign-ups"
+                    icon={<IconClipboardList size={18} stroke={1.6} />}
+                    active={url.startsWith('/signups')}
+                  />
+                </Guard>
+
+                <SidebarSection label="Skills" rail={rail} />
+                <Guard for="program.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="skill_bank.index"
+                    label="Skills"
+                    icon={<IconTargetArrow size={18} stroke={1.6} />}
+                    active={url.startsWith('/skill-bank')}
+                  />
+                </Guard>
+                <Guard for="program.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="activity_bank.index"
+                    label="Activities"
+                    icon={<IconListDetails size={18} stroke={1.6} />}
+                    active={url.startsWith('/activity-bank')}
+                  />
+                </Guard>
+
+                <SidebarSection label="Accounts" rail={rail} />
+                <Guard for="curriculum.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="curricula.index"
+                    label="Curriculum"
+                    icon={<IconRoute size={18} stroke={1.6} />}
+                    active={url.startsWith('/curriculum')}
+                  />
+                </Guard>
+                <Guard for="invitation.create">
+                  <SidebarLink
+                    rail={rail}
+                    route="members.index"
+                    label="Members"
+                    icon={<IconUser size={18} stroke={1.6} />}
+                    active={url.startsWith('/members')}
+                  />
+                </Guard>
+
+                <Guard for="program.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="bank_packs.index"
+                    label="Bank packs"
+                    icon={<IconPackage size={18} stroke={1.6} />}
+                    active={url.startsWith('/bank-packs')}
+                  />
+                </Guard>
+                <Guard for="program.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="plans.index"
+                    label="Plans"
+                    icon={<IconTag size={18} stroke={1.6} />}
+                    active={url.startsWith('/plans')}
+                  />
+                </Guard>
+                <DisabledSidebarLink
+                  rail={rail}
+                  label="Billing"
+                  icon={<IconCreditCard size={18} stroke={1.6} />}
+                />
+                <Guard for="settings.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="swim_years.index"
+                    label="Settings"
+                    icon={<IconSettings size={18} stroke={1.6} />}
+                    active={url.startsWith('/settings')}
+                  />
+                </Guard>
+                <SidebarLink
+                  rail={rail}
+                  route="docs.index"
+                  label="Guides"
+                  icon={<IconBook size={18} stroke={1.6} />}
+                  active={url.startsWith('/docs')}
+                />
+              </Stack>
+
+              <Stack gap={4}>
+                <Divider />
+                <Group
+                  gap="sm"
+                  wrap={rail ? 'wrap' : 'nowrap'}
+                  justify={rail ? 'center' : undefined}
+                  py="xs"
+                >
+                  <Tooltip
+                    label={user?.fullName ?? user?.email}
+                    position="right"
+                    withArrow
+                    disabled={!rail}
+                  >
+                    <Avatar radius="xl" size="md" color="aqua">
+                      {user?.initials}
+                    </Avatar>
+                  </Tooltip>
+                  {!rail && (
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                      <Text size="sm" fw={800} truncate>
+                        {user?.fullName ?? user?.email}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {activeRole ?? 'Member'}
+                      </Text>
+                    </Box>
+                  )}
+                  <Form route="sessions.destroy">
+                    <Button
+                      type="submit"
+                      variant="subtle"
+                      color="gray"
+                      size="compact-sm"
+                      px={6}
+                      aria-label="Logout"
+                    >
+                      <IconLogout size={18} stroke={1.6} />
+                    </Button>
+                  </Form>
+                </Group>
+                <Guard for="settings.manage">
+                  <SidebarLink
+                    rail={rail}
+                    route="schools.create"
+                    label="Create a school"
+                    icon={<IconSchool size={18} stroke={1.6} />}
+                    active={url.startsWith('/schools')}
+                  />
+                </Guard>
+              </Stack>
             </Stack>
-          </Stack>
-        </AppShell.Navbar>
+          </AppShell.Navbar>
+        </MenuNavigation>
 
         <AppShell.Main bg="gray.0">{children}</AppShell.Main>
 

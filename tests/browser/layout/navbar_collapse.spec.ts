@@ -130,7 +130,23 @@ test.group('Collapsible navbar', (group) => {
     assert.equal((await page.locator('.app-navbar').boundingBox())!.width, 260)
   })
 
-  test('mobile burger menu unchanged', async ({ visit, route, browserContext, assert }) => {
+  test('selecting a sidebar link collapses the desktop menu', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    await signIn(browserContext)
+    const page = await visit(route('home'))
+    await page.locator('.app-navbar').getByRole('link', { name: 'Classes', exact: true }).click()
+    await page.assertPath(route('swimming_classes.index'))
+    await page.assertVisible(page.getByRole('button', { name: 'Expand menu' }))
+  })
+
+  test('the mobile menu shows labels and closes after navigation', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
     await signIn(browserContext)
     const page = await visit(route('home'))
     await page.getByRole('button', { name: 'Collapse menu' }).click()
@@ -140,8 +156,9 @@ test.group('Collapsible navbar', (group) => {
     const dashboard = page.locator('.app-navbar').getByRole('link', { name: 'Dashboard' })
     // Closed, the navbar sits off-screen (translated out), not removed.
     const navbar = page.locator('.app-navbar')
-    const box = (await navbar.boundingBox())!
-    assert.isAtMost(box.x + box.width, 0)
+    await page.waitForFunction(
+      "document.querySelector('.app-navbar').getBoundingClientRect().right <= 0"
+    )
     await page.locator('.mantine-Burger-root').click()
     await page.waitForFunction(
       "document.querySelector('.app-navbar').getBoundingClientRect().x >= 0"
@@ -149,5 +166,10 @@ test.group('Collapsible navbar', (group) => {
     await page.assertVisible(dashboard)
     // The mobile drawer keeps its labels even though the desktop rail is on.
     await page.assertVisible(page.locator('.app-navbar').getByText('Dashboard', { exact: true }))
+    await navbar.getByRole('link', { name: 'Classes', exact: true }).click()
+    await page.assertPath(route('swimming_classes.index'))
+    await page.waitForFunction(
+      "document.querySelector('.app-navbar').getBoundingClientRect().right <= 0"
+    )
   })
 })
