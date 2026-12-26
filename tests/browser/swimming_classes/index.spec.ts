@@ -89,7 +89,7 @@ test.group('Swimming classes index', (group) => {
 
     const page = await visit(route('swimming_classes.index'))
 
-    await page.assertVisible('text=Splash Hour')
+    await page.assertVisible(page.getByRole('paragraph').filter({ hasText: 'Splash Hour' }))
     await page.assertVisible('text=MON-1001')
     await page.assertVisible('text=Monday · 9:00 AM')
     await page.assertNotExists('text=Other School Class')
@@ -108,7 +108,7 @@ test.group('Swimming classes index', (group) => {
     const page = await visit(route('swimming_classes.index'))
 
     await page.getByRole('tab', { name: 'Cancelled (1)' }).click()
-    await page.assertVisible('text=Sunset Swimmers')
+    await page.assertVisible(page.getByRole('paragraph').filter({ hasText: 'Sunset Swimmers' }))
     await page.assertVisible(page.getByText('Cancelled', { exact: true }))
   })
 

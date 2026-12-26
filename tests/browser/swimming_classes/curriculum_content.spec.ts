@@ -8,6 +8,8 @@ import ClassLesson from '#models/class_lesson'
 import ClassSkill from '#models/class_skill'
 import CurriculumClassGoal from '#models/curriculum_class_goal'
 import SkillBankSkill from '#models/skill_bank_skill'
+import StageInstructor from '#models/stage_instructor'
+import { ClassInstructorRole } from '#values/class_instructor_role'
 import type School from '#models/school'
 import { seedRoles, joinSchool, seedLinkedLevel, seedSwimYear } from '#tests/helpers'
 import { SkillBankFamilyKey } from '#values/skill_bank_family'
@@ -51,6 +53,65 @@ test.group('Class content from the curriculum', (group) => {
     const truncate = await testUtils.db().truncate()
     await seedRoles()
     return truncate
+  })
+
+  test('the class filter includes unscheduled placements and resets with the stage', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const manager = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
+    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
+    const { program, level, levelStages, curriculumClasses, swimmingClass } =
+      await scheduledClass(school)
+    await browserContext.loginAs(manager)
+    const page = await visit(route('swimming_classes.index'))
+    const filter = page.getByLabel('Filter by class')
+    await page.getByLabel('Filter by program').selectOption({ label: program.name })
+    await page.getByLabel('Filter by level').selectOption({ label: level.name })
+    const stage = page.getByLabel('Filter by stage')
+    await stage.selectOption({ label: levelStages[0].name })
+    await filter.selectOption({ label: curriculumClasses[0][1].name })
+    await page.assertVisible('text=No scheduled classes for this selection yet.')
+    await filter.selectOption({ label: curriculumClasses[0][0].name })
+    await page.assertVisible(
+      page.getByText(swimmingClass.name, { exact: true }).and(page.getByRole('paragraph'))
+    )
+    await stage.selectOption({ label: levelStages[1].name })
+    assert.equal(await filter.inputValue(), 'all')
+    assert.deepEqual(await filter.locator('option').allTextContents(), [
+      'All classes',
+      curriculumClasses[1][0].name,
+    ])
+  })
+
+  test('instructors can filter only their staffed stage even before scheduling', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const teacher = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: teacher.id }).create()
+    const membership = await joinSchool(teacher, school, RoleName.TEACHER)
+    const { levelStages, curriculumClasses } = await seedLinkedLevel(school)
+    await StageInstructor.create({
+      schoolId: school.id,
+      levelStageId: levelStages[1].id,
+      membershipId: membership.id,
+      invitationId: null,
+      role: ClassInstructorRole.LEAD,
+    })
+    await browserContext.loginAs(teacher)
+    const page = await visit(route('swimming_classes.index'))
+    const filter = page.getByLabel('Filter by class')
+    await page.assertVisible(filter)
+    assert.deepEqual(await filter.locator('option').allTextContents(), [
+      'All classes',
+      curriculumClasses[1][0].name,
+    ])
   })
 
   test('editing the curriculum class name/objective shows on the class page', async ({

@@ -1,6 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import Membership from '#models/membership'
+import CurriculumClass from '#models/curriculum_class'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
@@ -12,36 +12,30 @@ import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
 import { programSelectionValidator } from '#validators/program'
-import { RoleName } from '#values/role'
 
 export default class SwimmingClassesController {
   /**
    * Display the school's day-based classes
    */
-  async index({ auth, inertia }: HttpContext) {
+  @inject()
+  async index({ auth, inertia }: HttpContext, programTree: ProgramTreeService) {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
-    const membership = await Membership.query()
-      .where('schoolId', schoolId)
-      .where('userId', user.id)
-      .preload('roles')
-      .first()
-    const isInstructor = membership?.roles.some(
-      (role) => role.name === RoleName.TEACHER || role.name === RoleName.ASSISTANT_COACH
-    )
+    const access = await programTree.accessFor(user, schoolId)
+    const { instructorMembershipId } = access
+    const assignments =
+      instructorMembershipId === null
+        ? null
+        : await StageInstructor.query()
+            .where('schoolId', schoolId)
+            .where('membershipId', instructorMembershipId)
+            .select('levelStageId', 'role')
+    const staffed = assignments && new Set(assignments.map((row) => row.levelStageId))
 
     const classes = await SwimmingClass.query()
       .where('schoolId', schoolId)
       // Instructors only see classes in stages they staff.
-      .if(Boolean(isInstructor && membership), (query) =>
-        query.whereExists((existsQuery) => {
-          existsQuery
-            .from('stage_instructors')
-            .whereColumn('stage_instructors.level_stage_id', 'swimming_classes.level_stage_id')
-            .where('stage_instructors.school_id', schoolId)
-            .where('stage_instructors.membership_id', membership!.id)
-        })
-      )
+      .if(staffed !== null, (query) => query.whereIn('levelStageId', [...staffed!]))
       .preload('level', (levelQuery) => levelQuery.preload('program'))
       .preload('levelStage')
       .withScopes((scopes) => scopes.withCurriculumContent())
@@ -67,17 +61,39 @@ export default class SwimmingClassesController {
     )
 
     // Stages this instructor leads; null for managers (no lead/assist split).
-    let leadStageIds: number[] | null = null
-    if (isInstructor && membership) {
-      const leadRows = await StageInstructor.query()
-        .where('schoolId', schoolId)
-        .where('membershipId', membership.id)
-        .where('role', ClassInstructorRole.LEAD)
-        .select('levelStageId')
-      leadStageIds = leadRows.map((row) => row.levelStageId)
-    }
+    const leadStageIds =
+      assignments
+        ?.filter((row) => row.role === ClassInstructorRole.LEAD)
+        .map((row) => row.levelStageId) ?? null
+    const programs = access.canOpenTree
+      ? await programTree.treeFor(user, schoolId, access, null)
+      : []
+    const placements = programs.flatMap((program) =>
+      program.levels.flatMap((level) =>
+        level.stages
+          .filter((stage) => !staffed || staffed.has(stage.id))
+          .flatMap((stage) =>
+            stage.classes.map((item) => ({
+              program: program.name,
+              level: level.name,
+              stage: stage.name,
+              curriculumClassId: item.curriculumClassId,
+              name: item.name,
+            }))
+          )
+      )
+    )
+    // Managers can also find library classes not yet placed in any program.
+    const library =
+      access.canManage && !staffed
+        ? await CurriculumClass.query()
+            .where('organisationId', user.activeOrganisationId!)
+            .select('id', 'name')
+        : []
 
     return inertia.render('classes/index', {
+      placements,
+      library: library.map(({ id, name }) => ({ curriculumClassId: id, name })),
       classes: SwimmingClassTransformer.transform(
         classes,
         levelLessonCounts,
