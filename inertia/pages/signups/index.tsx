@@ -21,6 +21,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { IconChevronRight, IconSearch, IconUpload } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { Data } from '@generated/data'
@@ -714,6 +715,7 @@ function SignupDrawer({
 }
 
 export default function SignupsIndex({ signups }: PageProps) {
+  const narrow = useMediaQuery('(max-width: 36em), (min-width: 48em) and (max-width: 54em)')
   const [audience, setAudience] = useState<Audience | typeof ALL>(ALL)
   const [statusFilter, setStatusFilter] = useState<BillingStatus | typeof ALL>(ALL)
   const [search, setSearch] = useState('')
@@ -831,6 +833,7 @@ export default function SignupsIndex({ signups }: PageProps) {
         </SimpleGrid>
 
         <SegmentedControl
+          orientation={narrow ? 'vertical' : 'horizontal'}
           value={audience}
           onChange={(value) => setAudience(value as Audience | typeof ALL)}
           data={[
@@ -848,7 +851,8 @@ export default function SignupsIndex({ signups }: PageProps) {
           <TextInput
             flex={1}
             leftSection={<IconSearch size={18} />}
-            placeholder="Search name, email, phone, or reference"
+            aria-label="Search name, email, phone, or reference"
+            placeholder={narrow ? 'Search sign-ups' : 'Search name, email, phone, or reference'}
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
           />
@@ -937,10 +941,8 @@ export default function SignupsIndex({ signups }: PageProps) {
                       </Group>
 
                       <div>
-                        <Text fw={600} lineClamp={1}>
-                          {display.contactName}
-                        </Text>
-                        <Group gap={6} mt={4} wrap="nowrap">
+                        <Text fw={600}>{display.contactName}</Text>
+                        <Group gap={6} mt={4}>
                           <Badge
                             variant="light"
                             color={roleColor(display.audience)}
@@ -949,7 +951,7 @@ export default function SignupsIndex({ signups }: PageProps) {
                           >
                             {display.roleLabel}
                           </Badge>
-                          <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                          <Text size="xs" c="dimmed">
                             {relation ? `${relation} · ` : ''}
                             {signupReference(signup)}
                             {others > 0 ? ` · +${others}` : ''}
@@ -958,9 +960,7 @@ export default function SignupsIndex({ signups }: PageProps) {
                       </div>
 
                       <div>
-                        <Text fw={600} lineClamp={1}>
-                          {program}
-                        </Text>
+                        <Text fw={600}>{program}</Text>
                         <Group gap={6} mt={4}>
                           {level && (
                             <Badge variant="light" color="aqua" radius="sm" size="sm">

@@ -275,7 +275,7 @@ function TreePanel({
 
 /**
  * Layout for every curriculum page: the page header, the curricula tree on the
- * left and the page content on the right. Under the `sm` breakpoint the tree
+ * left and the page content on the right. Below 64em the tree
  * collapses behind a "Browse curricula" button.
  */
 export default function CurriculumShell({
@@ -284,7 +284,7 @@ export default function CurriculumShell({
   breadcrumbs,
   children,
 }: CurriculumShellProps) {
-  const wide = useMediaQuery('(min-width: 48em)', true)
+  const wide = useMediaQuery('(min-width: 64em)', true)
   const [browsing, setBrowsing] = useState(false)
   const [creating, setCreating] = useState(false)
 

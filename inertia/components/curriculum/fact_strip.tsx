@@ -20,7 +20,7 @@ export default function FactStrip({ facts, minWidth = 140 }: { facts: Fact[]; mi
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(auto-fit, minmax(${minWidth}px, 1fr))`,
+        gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minWidth}px), 1fr))`,
         borderTop: `1px solid ${ui.divider}`,
         background: ui.strip,
       }}
@@ -42,8 +42,8 @@ export default function FactStrip({ facts, minWidth = 140 }: { facts: Fact[]; mi
               <PathIcon d={fact.icon} size={15} />
             </IconTile>
           )}
-          <div style={{ minWidth: 0 }}>
-            <SmallLabel size={9.5} style={{ letterSpacing: '0.13em', whiteSpace: 'nowrap' }}>
+          <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            <SmallLabel size={9.5} style={{ letterSpacing: '0.13em' }}>
               {fact.label}
             </SmallLabel>
             <div
@@ -52,7 +52,6 @@ export default function FactStrip({ facts, minWidth = 140 }: { facts: Fact[]; mi
                 fontWeight: 800,
                 letterSpacing: '-0.02em',
                 marginTop: fact.icon ? 1 : 5,
-                whiteSpace: 'nowrap',
               }}
             >
               {fact.value}
@@ -63,9 +62,6 @@ export default function FactStrip({ facts, minWidth = 140 }: { facts: Fact[]; mi
                   fontSize: 11.5,
                   color: ui.faint,
                   marginTop: 2,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
                 {fact.note}

@@ -132,7 +132,7 @@ export default function ClassDetails({
 
   return (
     <Box mt="sm">
-      <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap">
+      <Group justify="space-between" align="flex-start" gap="sm">
         <Group gap="xs" wrap="wrap">
           {href ? (
             <Anchor component={Link} href={href} fw={800} fz="lg" c="inherit">

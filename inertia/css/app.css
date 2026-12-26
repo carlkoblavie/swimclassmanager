@@ -1050,6 +1050,7 @@
 
 /* Sign-ups table rows */
 .signup-row {
+  overflow-wrap: anywhere;
   transition: background 0.12s ease;
 }
 
@@ -1059,6 +1060,119 @@
 
 .signup-row:last-of-type {
   border-bottom: 0 !important;
+}
+
+.signup-row .mantine-Badge-root,
+.record-panel .mantine-Badge-root {
+  height: auto;
+  min-height: var(--badge-height);
+}
+
+.signup-row .mantine-Badge-label,
+.record-panel .mantine-Badge-label {
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.learner-row {
+  overflow-wrap: anywhere;
+}
+
+/* The program tree and app navigation can both share the viewport with a list. */
+@media screen {
+  .record-panel {
+    container-type: inline-size;
+  }
+
+  @container (width < 58rem) {
+    .lesson-row,
+    .member-row,
+    .learner-row {
+      gap: 0.625rem 1rem;
+      justify-content: flex-start;
+      overflow-wrap: anywhere;
+    }
+
+    .lesson-row > :first-child {
+      width: auto !important;
+      align-self: flex-start;
+    }
+
+    .lesson-row > :nth-child(2) {
+      flex-basis: 75% !important;
+    }
+
+    .lesson-row > :nth-child(3),
+    .lesson-row > :nth-child(4) {
+      width: 100% !important;
+    }
+
+    .member-row > *,
+    .learner-row > * {
+      flex: none !important;
+      max-width: 100%;
+    }
+
+    .member-row > :first-child,
+    .learner-row > :first-child {
+      width: 100%;
+      min-width: 0 !important;
+      align-items: flex-start;
+    }
+
+    :is(.member-row, .lesson-row) [data-truncate] {
+      white-space: normal;
+    }
+  }
+
+  @container (width < 35rem) {
+    .record-table,
+    .record-table tbody,
+    .record-table td {
+      display: block;
+    }
+
+    .record-table thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+
+    .record-table tbody tr {
+      display: grid;
+      gap: 0.65rem;
+      padding-block: 0.875rem;
+      overflow-wrap: anywhere;
+    }
+
+    .record-table td {
+      padding: 0 0.5rem;
+    }
+
+    .record-table td[colspan] {
+      padding-block: 0.5rem;
+    }
+
+    .record-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-size: var(--mantine-font-size-xs);
+      font-weight: 600;
+      color: var(--mantine-color-gray-7);
+    }
+
+    .record-table .mantine-ActionIcon-root {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    .lesson-print-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    }
+  }
 }
 
 @media print {

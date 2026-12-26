@@ -115,7 +115,7 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
   const levelsWithPlans = program.levels.filter((level) => level.plans.length > 0)
 
   return (
-    <Card>
+    <Card className="record-panel">
       <Stack gap="sm">
         <Group gap="xs">
           <Title order={2} fz="lg">
@@ -127,7 +127,7 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
             </Badge>
           )}
         </Group>
-        <Table verticalSpacing="sm" horizontalSpacing="sm">
+        <Table className="record-table" verticalSpacing="sm" horizontalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Plan</Table.Th>
@@ -161,10 +161,10 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
                       </Text>
                     )}
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td data-label="Lessons per cycle">
                     <Text size="sm">{plan.lessonsPerCycle} lessons</Text>
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td data-label="Price">
                     <Text size="sm">{plan.price.formatted}</Text>
                     {plan.hasSchoolPrice && (
                       <Text size="xs" c="dimmed">
@@ -172,7 +172,7 @@ function ProgramCard({ program }: { program: ProgramPlans }) {
                       </Text>
                     )}
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td data-label="This school">
                     <SaleState program={program} level={level} plan={plan} />
                   </Table.Td>
                   <Table.Td>

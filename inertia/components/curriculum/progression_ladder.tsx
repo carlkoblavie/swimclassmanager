@@ -243,6 +243,7 @@ function StageStep({
                       flex: 1,
                       minWidth: 0,
                       display: 'flex',
+                      flexWrap: 'wrap',
                       alignItems: 'baseline',
                       gap: 10,
                       padding: '4px 6px',
@@ -263,7 +264,7 @@ function StageStep({
                     </span>
                     <span
                       style={{
-                        flex: 1,
+                        flex: '1 1 8rem',
                         minWidth: 0,
                         fontSize: 13,
                         color: ui.body,

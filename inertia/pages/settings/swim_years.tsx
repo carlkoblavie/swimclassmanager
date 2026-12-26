@@ -233,7 +233,7 @@ function SwimYearForm({ swimYear, onClose }: { swimYear?: Data.SwimYear; onClose
                   Terms
                 </Text>
                 {terms.map((term, index) => (
-                  <Group key={index} gap="sm" align="flex-end" wrap="nowrap">
+                  <Group key={index} gap="sm" align="flex-end">
                     <ThemeIcon variant="light" radius="md" size={26} mb={6}>
                       <Text fz={12} fw={800}>
                         {index + 1}
@@ -245,7 +245,7 @@ function SwimYearForm({ swimYear, onClose }: { swimYear?: Data.SwimYear; onClose
                     <TextInput
                       label="Term name"
                       name={`terms[${index}][name]`}
-                      flex={1}
+                      flex="1 1 9rem"
                       value={term.name}
                       onChange={(event) => setTerm(index, { name: event.currentTarget.value })}
                       error={errors[`terms.${index}.name`]}

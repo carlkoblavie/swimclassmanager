@@ -384,7 +384,7 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                   </Text>
                 </Box>
               </Group>
-              <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
+              <SimpleGrid minColWidth="min(100%, 17rem)" autoFlow="auto-fit" spacing="md">
                 <NativeSelect
                   label="Level"
                   value={levelFilter}
@@ -411,7 +411,7 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                   }))}
                 />
               </SimpleGrid>
-              <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
+              <SimpleGrid minColWidth="min(100%, 13rem)" autoFlow="auto-fit" spacing="md">
                 <TextInput
                   type="date"
                   label="From date"
@@ -475,7 +475,14 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
             </Group>
 
             {groupedLessons(filteredLessons).map(([month, lessons]) => (
-              <Card key={month} withBorder shadow="none" padding={0} radius="md">
+              <Card
+                className="record-panel"
+                key={month}
+                withBorder
+                shadow="none"
+                padding={0}
+                radius="md"
+              >
                 <Group justify="space-between" p="md">
                   <Group gap="sm">
                     <Text size="sm" tt="uppercase" c="dimmed" fw={800} lts="0.14em">
@@ -500,7 +507,7 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                       <Box key={lesson.id}>
                         <Group
                           justify="space-between"
-                          wrap="nowrap"
+                          className="lesson-row"
                           px="md"
                           py="sm"
                           style={{

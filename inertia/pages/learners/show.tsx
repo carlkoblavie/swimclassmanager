@@ -104,7 +104,7 @@ export default function LearnerShow({ profile }: PageProps) {
 
         <Card withBorder padding={0} radius="lg">
           <Group justify="space-between" align="flex-start" p="xl" wrap="wrap" gap="lg">
-            <Group wrap="nowrap" align="center">
+            <Group align="center">
               <Avatar size={82} radius="xl" color="blue" fz="xl">
                 {learner.initials}
               </Avatar>
@@ -193,7 +193,7 @@ export default function LearnerShow({ profile }: PageProps) {
                           <Stack gap="xs">
                             {currentEnrollment.plans.map((plan, index) => (
                               <div key={plan.id}>
-                                <Group justify="space-between" gap="xs" wrap="nowrap">
+                                <Group justify="space-between" gap="xs">
                                   <Text size="sm" fw={600}>
                                     {plan.cycleName} · {plan.name}
                                   </Text>
@@ -477,7 +477,9 @@ export default function LearnerShow({ profile }: PageProps) {
                       </Group>
                       <Group gap="sm" wrap="nowrap">
                         <IconMail size={16} color="var(--mantine-color-gray-6)" />
-                        <Text size="sm">{guardian.email}</Text>
+                        <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                          {guardian.email}
+                        </Text>
                       </Group>
                       <Group gap="sm" wrap="nowrap">
                         <IconPhone size={16} color="var(--mantine-color-gray-6)" />

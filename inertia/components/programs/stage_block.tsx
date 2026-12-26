@@ -100,12 +100,12 @@ export default function StageBlock({
       <Guard for="class.manage">
         {stage.instructors !== undefined && (
           <Card withBorder shadow="none" padding="sm" radius="md">
-            <Group justify="space-between" wrap="nowrap" align="center">
+            <Group justify="space-between" align="center">
               <Box style={{ minWidth: 0 }}>
                 <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
                   Instructors
                 </Text>
-                <Text size="sm" mt={2} truncate>
+                <Text size="sm" mt={2}>
                   {stageInstructorSummary(stage.instructors)}
                 </Text>
               </Box>

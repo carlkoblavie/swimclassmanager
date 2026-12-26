@@ -280,7 +280,7 @@ export default function ClassPageBody({
         {!focusedLessonId && (
           <Card padding={0}>
             <Group justify="space-between" align="flex-start" p="lg" wrap="wrap">
-              <Group gap="md" align="flex-start" wrap="nowrap">
+              <Group gap="md" align="flex-start">
                 <Box
                   bg="aqua.0"
                   c="aqua.8"
@@ -302,7 +302,7 @@ export default function ClassPageBody({
                     {swimmingClass.startTime?.formatted ?? '—'}
                   </Text>
                 </Box>
-                <div>
+                <div style={{ flex: '1 1 14rem' }}>
                   <Group gap="xs">
                     <Title order={1} fz="h2">
                       {swimmingClass.name}
@@ -522,15 +522,15 @@ export default function ClassPageBody({
           const isPastOrToday = lesson.date.raw <= todayIso()
 
           return (
-            <Card className="lesson-print-card" key={lesson.id} padding={0}>
-              <Group className="screen-only" gap="md" p="md" px="lg" wrap="nowrap" align="center">
+            <Card className="lesson-print-card record-panel" key={lesson.id} padding={0}>
+              <Group className="screen-only" gap="md" p="md" px="lg" align="center">
                 <ThemeIcon variant="light" radius="md" size={30}>
                   <Text size="xs" fw={800}>
                     {lessonNumber}
                   </Text>
                 </ThemeIcon>
-                <div>
-                  <Group gap={6} wrap="nowrap" align="baseline">
+                <div style={{ flex: '1 1 12rem' }}>
+                  <Group gap={6} align="baseline">
                     <Text fw={700} size="sm">
                       {lesson.date.formatted}
                     </Text>
@@ -554,7 +554,7 @@ export default function ClassPageBody({
                       : ''}
                   </Text>
                 </div>
-                <Group gap="xs" ml="auto" wrap="nowrap">
+                <Group gap="xs" ml="auto">
                   {!isPlanned && (
                     <Box ta="right" style={{ flexShrink: 0, marginRight: 8 }}>
                       <Text fw={800} fz={24} c="teal.7" lh={1.05}>
@@ -849,7 +849,13 @@ export default function ClassPageBody({
                     <Text mt="xl" size="xs" fw={800} tt="uppercase" c="dimmed" lts="0.12em">
                       Session plan
                     </Text>
-                    <Table mt="xs" striped verticalSpacing="sm" horizontalSpacing="sm">
+                    <Table
+                      className="record-table"
+                      mt="xs"
+                      striped
+                      verticalSpacing="sm"
+                      horizontalSpacing="sm"
+                    >
                       <Table.Thead>
                         <Table.Tr>
                           <Table.Th>Phase / Activity</Table.Th>
@@ -870,17 +876,17 @@ export default function ClassPageBody({
                                 )}
                                 <Text size="sm">{activity.name}</Text>
                               </Table.Td>
-                              <Table.Td>
+                              <Table.Td data-label="Teaching points">
                                 <Text size="sm">
                                   {activity.successCue || activity.description || '—'}
                                 </Text>
                               </Table.Td>
-                              <Table.Td>
+                              <Table.Td data-label="Organisation">
                                 <Text size="sm">
                                   {lessonActivityLeaderLabel(activity.ledBy) ?? 'All together'}
                                 </Text>
                               </Table.Td>
-                              <Table.Td>
+                              <Table.Td data-label="Duration">
                                 <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
                                   {activity.durationMinutes
                                     ? `${activity.durationMinutes} ${activity.durationMinutes === 1 ? 'min' : 'mins'}`
@@ -1008,14 +1014,13 @@ export default function ClassPageBody({
                     <Group
                       key={lesson.id}
                       gap="md"
-                      wrap="nowrap"
                       py="sm"
                       style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}
                     >
                       <Text c="gray.5" fw={800} w={40} style={{ flexShrink: 0 }}>
                         #{lessonNumber}
                       </Text>
-                      <Text c="dimmed" size="sm" w={190} style={{ flexShrink: 0 }}>
+                      <Text c="dimmed" size="sm" w={190}>
                         {lesson.date.formatted}
                       </Text>
                       {lesson.objectives ? (
@@ -1025,7 +1030,7 @@ export default function ClassPageBody({
                           underline="never"
                           c="blue.7"
                           fw={600}
-                          style={{ flex: 1, textDecoration: 'none' }}
+                          style={{ flex: '1 1 10rem', textDecoration: 'none' }}
                         >
                           {formatObjectives(lesson.objectives)}
                         </Anchor>

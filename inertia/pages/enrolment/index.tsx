@@ -369,7 +369,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
   )
 
   return (
-    <Container size="lg" py="xl">
+    <Container className="record-panel" size="lg" py="xl">
       <Stack gap="lg">
         <Box>
           <Text size="xs" tt="uppercase" c="dimmed" fw={700} lts="0.16em">
@@ -402,16 +402,18 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                   <Tabs.Tab value="assigned">Assigned ({counts.assigned})</Tabs.Tab>
                 </Tabs.List>
               </Tabs>
-              <Group gap="sm" wrap="wrap">
+              <Group gap="sm" wrap="wrap" maw="100%">
                 <TextInput
                   leftSection={<IconSearch size={16} />}
                   placeholder="Search learner or guardian"
                   value={search}
                   onChange={(event) => setSearch(event.currentTarget.value)}
                   w={260}
+                  maw="100%"
                 />
                 <NativeSelect
                   aria-label="Filter by level"
+                  maw="100%"
                   value={levelFilter}
                   onChange={(event) => setLevelFilter(event.currentTarget.value)}
                   data={[
@@ -439,7 +441,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                     <Group
                       key={learner.enrollmentId}
                       justify="space-between"
-                      wrap="nowrap"
+                      className="learner-row"
                       align="center"
                       p="md"
                       px="lg"
@@ -458,12 +460,11 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             fw={700}
                             c="dark"
                             underline="hover"
-                            truncate
                             style={{ display: 'block' }}
                           >
                             {learner.name}
                           </Anchor>
-                          <Text size="sm" c="dimmed" truncate>
+                          <Text size="sm" c="dimmed">
                             {learner.signupLevel.name}
                             {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''}{' '}
                             · age {learner.age} · {learner.guardianName}

@@ -54,7 +54,7 @@ function MemberRow({ member, currentUserId }: { member: Data.Membership; current
 
   return (
     <Group
-      wrap="nowrap"
+      className="member-row"
       px="lg"
       py="md"
       gap="lg"
@@ -65,7 +65,7 @@ function MemberRow({ member, currentUserId }: { member: Data.Membership; current
           {initials(member.user?.fullName ?? null, email)}
         </Avatar>
         <Box style={{ minWidth: 0 }}>
-          <Group gap="xs" wrap="nowrap">
+          <Group gap="xs">
             <Text fw={700} truncate>
               {name}
             </Text>
@@ -115,7 +115,7 @@ function InvitationRow({ invitation }: { invitation: Data.Invitation }) {
 
   return (
     <Group
-      wrap="nowrap"
+      className="member-row"
       px="lg"
       py="md"
       gap="lg"
@@ -160,9 +160,9 @@ export default function MembersIndex({
   const disabledCount = 0
 
   return (
-    <Container size="xl" py="xl">
+    <Container className="record-panel" size="xl" py="xl">
       <Stack gap="xl">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <Group justify="space-between" align="flex-start">
           <Stack gap="xs">
             <Text c="dimmed" fw={700} tt="uppercase" size="sm" style={{ letterSpacing: 1.5 }}>
               {activeSchool?.name} · Team
@@ -172,7 +172,7 @@ export default function MembersIndex({
               Manage who belongs to your school, their roles, and their access to lessons.
             </Text>
           </Stack>
-          <Text c="dimmed" size="lg" style={{ whiteSpace: 'nowrap' }}>
+          <Text c="dimmed" size="lg">
             {members.length} active · {invitations.length} invited · {disabledCount} disabled
           </Text>
         </Group>

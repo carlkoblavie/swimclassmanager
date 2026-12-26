@@ -412,7 +412,7 @@ function TermPicker({
 /**
  * Layout for every Programs page: the page header, the term picker and the
  * Program → Level → stage → class tree on the left, the selected item on the
- * right. Under the `sm` breakpoint the tree collapses behind a "Browse
+ * right. Below 64em the tree collapses behind a "Browse
  * programs" button.
  */
 export default function ProgramsShell({
@@ -423,7 +423,7 @@ export default function ProgramsShell({
   breadcrumbs,
   children,
 }: ProgramsShellProps) {
-  const wide = useMediaQuery('(min-width: 48em)', true)
+  const wide = useMediaQuery('(min-width: 64em)', true)
   const [browsing, setBrowsing] = useState(false)
 
   // Remount on a new selection so the tree opens the path to it.

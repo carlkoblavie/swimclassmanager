@@ -16,7 +16,7 @@ export default function ClassRoster({ roster }: { roster: Roster }) {
     (child) => planFilter === ALL_PLANS || child.plan?.name === planFilter
   )
   return (
-    <Card padding="lg">
+    <Card className="record-panel" padding="lg">
       <Stack gap="md">
         <Group justify="space-between" align="center">
           <div>
@@ -49,7 +49,7 @@ export default function ClassRoster({ roster }: { roster: Roster }) {
               : 'No children on this plan.'}
           </Text>
         ) : (
-          <Table verticalSpacing="sm">
+          <Table className="record-table" verticalSpacing="sm">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Child</Table.Th>
@@ -65,10 +65,10 @@ export default function ClassRoster({ roster }: { roster: Roster }) {
                       {child.name}
                     </Text>
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td data-label="Plan">
                     <Text size="sm">{child.plan?.name ?? '—'}</Text>
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td data-label="Lessons">
                     <PlanUsage usage={child.plan} warnings={child.warnings} />
                   </Table.Td>
                 </Table.Tr>

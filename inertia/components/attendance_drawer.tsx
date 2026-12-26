@@ -183,25 +183,26 @@ export default function AttendanceDrawer({
                 <Group
                   key={entry.learnerId}
                   justify="space-between"
-                  wrap="nowrap"
                   p="sm"
                   px="lg"
                   style={{ borderBottom: '1px solid var(--mantine-color-gray-1)' }}
                 >
-                  <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+                  <Group
+                    gap="sm"
+                    wrap="nowrap"
+                    style={{ minWidth: 0, flex: '1 1 14rem', overflowWrap: 'anywhere' }}
+                  >
                     <Avatar radius="xl" color="gray" size="md">
                       {entry.initials}
                     </Avatar>
                     <Box style={{ minWidth: 0 }}>
-                      <Text fw={700} truncate>
-                        {entry.name}
-                      </Text>
+                      <Text fw={700}>{entry.name}</Text>
                       {entry.medicalInfo ? (
-                        <Text size="sm" c="red.7" truncate>
+                        <Text size="sm" c="red.7">
                           {entry.medicalInfo}
                         </Text>
                       ) : (
-                        <Text size="sm" c="dimmed" truncate>
+                        <Text size="sm" c="dimmed">
                           Age {entry.age}
                           {entry.guardian ? ` · ${entry.guardian}` : ''}
                         </Text>

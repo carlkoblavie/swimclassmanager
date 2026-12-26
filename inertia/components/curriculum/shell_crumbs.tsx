@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from '@adonisjs/inertia/react'
-import { classes, PathIcon, paths, truncate, ui } from '~/components/curriculum/curriculum_ui'
+import { classes, PathIcon, paths, ui } from '~/components/curriculum/curriculum_ui'
 
 export type Breadcrumb = { label: string; href?: string }
 
@@ -25,7 +25,12 @@ export default function ShellCrumbs({ breadcrumbs }: { breadcrumbs: Breadcrumb[]
       >
         {breadcrumbs.map((crumb, index) => {
           const last = index === breadcrumbs.length - 1
-          const text = { ...truncate, maxWidth: 320, display: 'inline-block' }
+          const text = {
+            overflowWrap: 'anywhere',
+            minWidth: 0,
+            maxWidth: 320,
+            display: 'inline-block',
+          } as const
           return (
             <Fragment key={`${index}-${crumb.label}`}>
               <li style={{ display: 'inline-flex', minWidth: 0 }}>

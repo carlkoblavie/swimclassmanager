@@ -10,7 +10,6 @@ import {
   Panel,
   PathIcon,
   plural,
-  truncate,
   ui,
 } from '~/components/curriculum/curriculum_ui'
 import { Guard } from '~/utils/permissions'
@@ -91,7 +90,13 @@ export default function ProgramsLanding({
                   </IconTile>
                   <span
                     title={program.name}
-                    style={{ ...truncate, flex: 1, fontSize: 15, fontWeight: 800 }}
+                    style={{
+                      overflowWrap: 'anywhere',
+                      minWidth: 0,
+                      flex: 1,
+                      fontSize: 15,
+                      fontWeight: 800,
+                    }}
                   >
                     {program.name}
                   </span>

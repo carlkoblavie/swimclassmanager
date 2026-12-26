@@ -114,7 +114,7 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
               strokeWidth={1.9}
             />
           </IconTile>
-          <div style={{ flex: 1, minWidth: 220 }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <Group gap={8}>
               <SmallLabel>{`Curriculum ${curriculum.ordinal}`}</SmallLabel>
               <Badge size="xs" variant="light" color={published ? 'green' : 'gray'}>
@@ -143,7 +143,7 @@ export default function CurriculumShow({ tree, curriculum, warnings, stats }: Pa
               {curriculum.description ?? 'What this curriculum sets out to achieve'}
             </Text>
           </div>
-          <div style={{ flex: 'none', display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4 }}>
             <Form route="curricula.update" routeParams={{ id: curriculum.id }}>
               {({ processing }) => (
                 <Stack gap={4} align="flex-end">

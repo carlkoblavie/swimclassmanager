@@ -109,10 +109,10 @@ function LessonRow({ lesson }: { lesson: DashboardLesson }) {
           </Text>
         </Box>
         <Box style={{ flex: 1, minWidth: 0 }}>
-          <Text fw={700} truncate>
+          <Text fw={700} style={{ overflowWrap: 'anywhere' }}>
             {lesson.label}
           </Text>
-          <Text size="sm" c="dimmed" truncate>
+          <Text size="sm" c="dimmed">
             {lesson.instructor ?? 'No instructor assigned'}
           </Text>
         </Box>

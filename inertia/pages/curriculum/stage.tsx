@@ -21,7 +21,6 @@ import {
   SmallLabel,
   stageIcon,
   textAction,
-  truncate,
   stageTone,
   ui,
 } from '~/components/curriculum/curriculum_ui'
@@ -268,7 +267,7 @@ export default function CurriculumStagePage({
             {stage.name}
           </h2>
         </div>
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
           <MoveButton stageId={stage.id} move="earlier" disabled={stage.num <= 1} />
           <MoveButton stageId={stage.id} move="later" disabled={stage.num >= stage.total} />
           <button
@@ -399,6 +398,7 @@ export default function CurriculumStagePage({
               border: `1px solid ${ui.border}`,
               borderRadius: 14,
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
               gap: 14,
               padding: '14px 14px 14px 18px',
@@ -407,7 +407,7 @@ export default function CurriculumStagePage({
             <IconTile size={38} radius={11} bg={accent.tint} fg={accent.text} fontSize={13} hidden>
               {entry.code}
             </IconTile>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ flex: '1 1 12rem', minWidth: 0, overflowWrap: 'anywhere' }}>
               <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.35, textWrap: 'pretty' }}>
                 <VisuallyHidden>{`${entry.code} `}</VisuallyHidden>
                 {entry.name}
@@ -425,7 +425,6 @@ export default function CurriculumStagePage({
               )}
               <div
                 style={{
-                  ...truncate,
                   fontSize: 12.5,
                   color: entry.mainObjective ? ui.muted : ui.faint,
                   marginTop: 2,
