@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { DateTime } from 'luxon'
 import hash from '@adonisjs/core/services/hash'
 import { errors } from '@adonisjs/auth'
@@ -77,6 +78,17 @@ export default class User extends UserSchema {
     this.country = data.country ?? null
     this.profileCompletedAt = DateTime.now()
     await this.save()
+  }
+
+  /**
+   * Changes whenever the password changes, so a reset link carrying it stops
+   * working once it has been used to set a new password.
+   */
+  passwordResetStamp(): string {
+    return createHash('sha256')
+      .update(this.password ?? '')
+      .digest('hex')
+      .slice(0, 16)
   }
 
   async changePassword(password: string): Promise<void> {

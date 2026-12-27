@@ -3,7 +3,6 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import hash from '@adonisjs/core/services/hash'
 import mail from '@adonisjs/mail/services/main'
 import MagicLinkMail from '#mails/magic_link'
-import { signedUrlFor } from '@adonisjs/core/services/url_builder'
 import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { seedRoles, joinSchool } from '#tests/helpers'
@@ -41,8 +40,12 @@ test.group('AccountPasswords request', (group) => {
       (m) => m.message.hasTo(email) && (m as unknown as { reset: boolean }).reset
     )
 
+    // Follow the link from the email itself, so the test covers what members receive.
+    const { verifyUrl } = (fake.mails.queued()[0].message.toJSON().views.html as any).data
+    const emailedLink = new URL(verifyUrl)
+
     // The emailed link works while signed in and opens the change-password page.
-    await page.goto(signedUrlFor('auth.verify', [], { qs: { email, reset: 1 } }))
+    await page.goto(emailedLink.pathname + emailedLink.search)
     await page.assertPath(route('account_passwords.edit'))
     await page.getByLabel('New password').fill('new-secure-password')
     await page.getByLabel('Confirm password').fill('new-secure-password')
@@ -52,8 +55,11 @@ test.group('AccountPasswords request', (group) => {
     await user.refresh()
     assert.isTrue(await hash.use().verify(user.password!, 'new-secure-password'))
 
-    // One link allows one change.
+    // One link allows one change: neither the page nor the link opens again.
     await page.goto(route('account_passwords.edit'))
+    await page.assertPath(route('home'))
+    await page.goto(emailedLink.pathname + emailedLink.search)
+    await page.assertVisible('text=This password link has already been used. Request a new one.')
     await page.assertPath(route('home'))
   })
 })

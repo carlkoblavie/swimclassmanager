@@ -26,14 +26,27 @@ export default class SessionsController {
       return response.redirect().toRoute('sign_in_links.create')
     }
 
-    const email = request.qs().email as string
+    const { email, reset, stamp } = request.qs() as {
+      email: string
+      reset?: string
+      stamp?: string
+    }
     const user = await User.firstOrCreate({ email })
+
+    if (reset && stamp !== user.passwordResetStamp()) {
+      session.flash('error', 'This password link has already been used. Request a new one.')
+      // A signed-in member (who asked from the sidebar) goes back to the app, not to sign in.
+      return response
+        .redirect()
+        .toRoute((await auth.use('web').check()) ? 'home' : 'sign_in_links.create')
+    }
 
     await auth.use('web').login(user)
 
-    if (request.qs().reset) {
-      // The signed link proves the inbox: it allows one password change this session.
-      session.put(PASSWORD_RESET_SESSION_KEY, true)
+    if (reset) {
+      // The signed link proves the inbox. The stamp ties the session to the
+      // current password, so the link allows one change only.
+      session.put(PASSWORD_RESET_SESSION_KEY, user.passwordResetStamp())
       return response.redirect().toRoute('account_passwords.edit')
     }
     if (user.mustChangePassword) {

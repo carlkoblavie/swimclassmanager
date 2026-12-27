@@ -1,6 +1,7 @@
 import mail from '@adonisjs/mail/services/main'
 import MagicLinkMail from '#mails/magic_link'
 import { updatePasswordValidator } from '#validators/sign_in_link'
+import type User from '#models/user'
 import type { HttpContext } from '@adonisjs/core/http'
 
 /** Set by a password reset link, so a signed-in session alone cannot change the password. */
@@ -17,7 +18,7 @@ export default class AccountPasswordsController {
   }
 
   async edit({ auth, inertia, response, session }: HttpContext) {
-    if (!this.allowed(auth.getUserOrFail().mustChangePassword, session)) {
+    if (!this.allowed(auth.getUserOrFail(), session)) {
       return this.refuse(response, session)
     }
     return inertia.render('account/change_password', {})
@@ -25,7 +26,7 @@ export default class AccountPasswordsController {
 
   async update({ auth, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
-    if (!this.allowed(user.mustChangePassword, session)) {
+    if (!this.allowed(user, session)) {
       return this.refuse(response, session)
     }
     const { password } = await request.validateUsing(updatePasswordValidator)
@@ -38,8 +39,11 @@ export default class AccountPasswordsController {
   }
 
   /** A required change (temporary password) or a verified reset link. */
-  protected allowed(mustChangePassword: boolean, session: HttpContext['session']) {
-    return mustChangePassword || session.get(PASSWORD_RESET_SESSION_KEY) === true
+  protected allowed(user: User, session: HttpContext['session']) {
+    return (
+      user.mustChangePassword ||
+      session.get(PASSWORD_RESET_SESSION_KEY) === user.passwordResetStamp()
+    )
   }
 
   protected refuse(response: HttpContext['response'], session: HttpContext['session']) {

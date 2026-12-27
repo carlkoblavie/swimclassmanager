@@ -2,7 +2,6 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import mail from '@adonisjs/mail/services/main'
 import MagicLinkMail from '#mails/magic_link'
-import { signedUrlFor } from '@adonisjs/core/services/url_builder'
 import { UserFactory } from '#database/factories/user_factory'
 
 test.group('SignInLinks store', (group) => {
@@ -62,8 +61,12 @@ test.group('SignInLinks store', (group) => {
       (m) => m.message.hasTo(email) && (m as unknown as { reset: boolean }).reset
     )
 
+    // Follow the link from the email itself, so the test covers what members receive.
+    const { verifyUrl } = (fake.mails.queued()[0].message.toJSON().views.html as any).data
+    const emailedLink = new URL(verifyUrl)
+
     // The reset link signs in and opens the change-password page, not the dashboard.
-    await page.goto(signedUrlFor('auth.verify', [], { qs: { email, reset: 1 } }))
+    await page.goto(emailedLink.pathname + emailedLink.search)
     await page.assertPath(route('account_passwords.edit'))
   })
 })
