@@ -30,7 +30,7 @@ export default class SessionsController {
 
     await auth.use('web').login(user)
 
-    if (user.mustChangePassword) {
+    if (user.mustChangePassword || request.qs().reset) {
       return response.redirect().toRoute('account_passwords.edit')
     }
     if (!user.isProfileComplete) {

@@ -9,11 +9,16 @@ export default class SignInLinksController {
   }
 
   async store({ request, response, session }: HttpContext) {
-    const { email } = await request.validateUsing(storeSignInLinkValidator)
+    const { email, reset } = await request.validateUsing(storeSignInLinkValidator)
 
-    await mail.sendLater(new MagicLinkMail(email))
+    await mail.sendLater(new MagicLinkMail(email, reset ?? false))
 
-    session.flash('success', 'Check your email for a sign-in link.')
+    session.flash(
+      'success',
+      reset
+        ? 'Check your email for a link to set a new password.'
+        : 'Check your email for a sign-in link.'
+    )
     return response.redirect().toRoute('sign_in_links.create')
   }
 }

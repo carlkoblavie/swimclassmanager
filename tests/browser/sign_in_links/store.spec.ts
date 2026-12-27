@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import mail from '@adonisjs/mail/services/main'
 import MagicLinkMail from '#mails/magic_link'
+import { signedUrlFor } from '@adonisjs/core/services/url_builder'
 import { UserFactory } from '#database/factories/user_factory'
 
 test.group('SignInLinks store', (group) => {
@@ -38,5 +39,31 @@ test.group('SignInLinks store', (group) => {
     await page.assertPath(route('sign_in_links.create'))
     await page.assertVisible('text=The email field must be a valid email address')
     fake.mails.assertNoneQueued()
+  })
+
+  test('Forgot password emails a link that opens the change-password page', async ({
+    visit,
+    route,
+  }) => {
+    using fake = mail.fake()
+    const email = 'teacher@example.com'
+    await UserFactory.apply('completed').merge({ email }).create()
+
+    const page = await visit(route('sign_in_links.create'))
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await page.assertVisible('text=Enter your email above, then tap Forgot password again.')
+    fake.mails.assertNoneQueued()
+
+    await page.getByLabel('Email').fill(email)
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await page.assertVisible('text=Check your email for a link to set a new password.')
+    fake.mails.assertQueued(
+      MagicLinkMail,
+      (m) => m.message.hasTo(email) && (m as unknown as { reset: boolean }).reset
+    )
+
+    // The reset link signs in and opens the change-password page, not the dashboard.
+    await page.goto(signedUrlFor('auth.verify', [], { qs: { email, reset: 1 } }))
+    await page.assertPath(route('account_passwords.edit'))
   })
 })

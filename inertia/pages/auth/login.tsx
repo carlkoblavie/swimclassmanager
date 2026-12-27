@@ -1,12 +1,47 @@
 import { ReactElement, useState } from 'react'
+import { router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
-import { Anchor, Button, Checkbox, Divider, Group, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core'
+import {
+  Anchor,
+  Button,
+  Checkbox,
+  Divider,
+  Group,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
 import { IconArrowRight, IconMail, IconSparkles } from '@tabler/icons-react'
 import { type Data } from '@generated/data'
+import { urlFor } from '~/client'
 import AuthLayout from '~/layouts/auth'
 
 function Login() {
   const [email, setEmail] = useState('')
+  const [resetError, setResetError] = useState<string | null>(null)
+  const [resetting, setResetting] = useState(false)
+
+  // Emails a sign-in link that opens the change-password page.
+  const forgotPassword = () => {
+    if (!email.trim()) {
+      setResetError('Enter your email above, then tap Forgot password again.')
+      return
+    }
+    router.post(
+      urlFor('sign_in_links.store'),
+      { email, reset: true },
+      {
+        onStart: () => {
+          setResetError(null)
+          setResetting(true)
+        },
+        onFinish: () => setResetting(false),
+        onError: (failed) => setResetError(failed.email ?? 'Could not send the link.'),
+      }
+    )
+  }
 
   return (
     <Stack gap={30}>
@@ -31,7 +66,7 @@ function Login() {
               autoComplete="email"
               placeholder="name@example.com"
               leftSection={<IconMail size={18} stroke={1.7} />}
-              error={errors.email}
+              error={errors.email ?? resetError}
             />
 
             <PasswordInput
@@ -52,6 +87,17 @@ function Login() {
             >
               Sign in
             </Button>
+            <Group justify="center">
+              <Button
+                type="button"
+                variant="subtle"
+                size="compact-sm"
+                loading={resetting}
+                onClick={forgotPassword}
+              >
+                Forgot password?
+              </Button>
+            </Group>
           </Stack>
         )}
       </Form>

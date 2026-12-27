@@ -5,7 +5,10 @@ import { signedUrlFor } from '@adonisjs/core/services/url_builder'
 export default class MagicLinkMail extends BaseMail {
   subject = 'Your sign-in link'
 
-  constructor(private email: string) {
+  constructor(
+    private email: string,
+    private reset = false
+  ) {
     super()
   }
 
@@ -13,7 +16,8 @@ export default class MagicLinkMail extends BaseMail {
     const verifyUrl = signedUrlFor('auth.verify', [], {
       expiresIn: '15 minutes',
       prefixUrl: appUrl,
-      qs: { email: this.email },
+      // Signed with the email, so the reset flag cannot be added to an ordinary link.
+      qs: { email: this.email, ...(this.reset ? { reset: 1 } : {}) },
     })
 
     this.message
