@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { Form } from '@adonisjs/inertia/react'
+import { Form, Link } from '@adonisjs/inertia/react'
 import {
   Anchor,
   Button,
@@ -32,6 +32,12 @@ function Signup() {
         </Title>
         <Text c="dimmed" fz="md">
           Be the first to be notified when we launch.
+        </Text>
+        <Text fz="sm">
+          Already have an account?{' '}
+          <Anchor component={Link} route="sign_in_links.create" fw={700}>
+            Sign in
+          </Anchor>
         </Text>
       </Stack>
 
