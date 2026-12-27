@@ -1,4 +1,5 @@
 import User from '#models/user'
+import { PASSWORD_RESET_SESSION_KEY } from '#controllers/account_passwords_controller'
 import { storeSessionValidator } from '#validators/sign_in_link'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -30,7 +31,12 @@ export default class SessionsController {
 
     await auth.use('web').login(user)
 
-    if (user.mustChangePassword || request.qs().reset) {
+    if (request.qs().reset) {
+      // The signed link proves the inbox: it allows one password change this session.
+      session.put(PASSWORD_RESET_SESSION_KEY, true)
+      return response.redirect().toRoute('account_passwords.edit')
+    }
+    if (user.mustChangePassword) {
       return response.redirect().toRoute('account_passwords.edit')
     }
     if (!user.isProfileComplete) {

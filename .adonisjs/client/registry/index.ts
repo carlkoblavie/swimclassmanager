@@ -90,6 +90,12 @@ const routes = {
     tokens: [{"old":"/account/password","type":0,"val":"account","end":""},{"old":"/account/password","type":0,"val":"password","end":""}],
     types: placeholder as Registry['account_passwords.update']['types'],
   },
+  'account_passwords.request': {
+    methods: ["POST"],
+    pattern: '/account/password/link',
+    tokens: [{"old":"/account/password/link","type":0,"val":"account","end":""},{"old":"/account/password/link","type":0,"val":"password","end":""},{"old":"/account/password/link","type":0,"val":"link","end":""}],
+    types: placeholder as Registry['account_passwords.request']['types'],
+  },
   'sessions.destroy': {
     methods: ["POST"],
     pattern: '/logout',

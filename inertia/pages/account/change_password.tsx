@@ -1,6 +1,6 @@
 import { ReactElement } from 'react'
-import { Form } from '@adonisjs/inertia/react'
-import { Button, PasswordInput, Stack, Text, Title } from '@mantine/core'
+import { Form, Link } from '@adonisjs/inertia/react'
+import { Anchor, Button, PasswordInput, Stack, Text, Title } from '@mantine/core'
 import { IconArrowRight } from '@tabler/icons-react'
 import { type Data } from '@generated/data'
 import AuthLayout from '~/layouts/auth'
@@ -13,7 +13,7 @@ function ChangePassword() {
           Change your password
         </Title>
         <Text c="dimmed" fz="md">
-          Set a new password before continuing to your dashboard.
+          Choose a new password for your account.
         </Text>
       </Stack>
 
@@ -40,6 +40,9 @@ function ChangePassword() {
             >
               Update password
             </Button>
+            <Anchor component={Link} route="home" size="sm" ta="center">
+              Back to dashboard
+            </Anchor>
           </Stack>
         )}
       </Form>

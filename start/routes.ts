@@ -52,9 +52,11 @@ router
     router.post('login/magic-link', [controllers.SignInLinks, 'store'])
     router.get('signup', [controllers.AccountRegistrations, 'create'])
     router.post('signup', [controllers.AccountRegistrations, 'store'])
-    router.get('auth/verify', [controllers.Sessions, 'store']).as('auth.verify')
   })
   .use(middleware.guest())
+
+// Signed sign-in and reset links also work for a signed-in member, who requests a reset from the sidebar.
+router.get('auth/verify', [controllers.Sessions, 'store']).as('auth.verify')
 
 router
   .group(() => {
@@ -62,6 +64,9 @@ router
     router.patch('complete-profile', [controllers.Accounts, 'update'])
     router.get('account/password', [controllers.AccountPasswords, 'edit'])
     router.patch('account/password', [controllers.AccountPasswords, 'update'])
+    router
+      .post('account/password/link', [controllers.AccountPasswords, 'request'])
+      .as('account_passwords.request')
     router.post('logout', [controllers.Sessions, 'destroy'])
   })
   .use(middleware.auth())

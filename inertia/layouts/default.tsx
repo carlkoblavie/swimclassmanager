@@ -1,6 +1,6 @@
 import { type Data } from '@generated/data'
 import { toast, Toaster } from 'sonner'
-import { usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
 import {
   type ComponentProps,
@@ -13,6 +13,7 @@ import {
 } from 'react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { Guard } from '~/utils/permissions'
+import { urlFor } from '~/client'
 import {
   AppShell,
   Avatar,
@@ -40,6 +41,7 @@ import {
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconListDetails,
+  IconKey,
   IconLayoutDashboard,
   IconLogout,
   IconPackage,
@@ -147,6 +149,35 @@ function SidebarLink({
         aria-label={label}
         leftSection={icon}
         active={active}
+        style={{ borderRadius: 'var(--mantine-radius-md)' }}
+      />
+    </Tooltip>
+  )
+}
+
+/** Emails the member a link to change their password: changing it goes through their inbox. */
+function ChangePasswordLink({ rail }: { rail: boolean }) {
+  const [sending, setSending] = useState(false)
+  return (
+    <Tooltip label="Change password" position="right" withArrow disabled={!rail}>
+      <NavLink
+        component="button"
+        type="button"
+        label="Change password"
+        aria-label="Change password"
+        leftSection={<IconKey size={18} stroke={1.6} />}
+        disabled={sending}
+        onClick={() =>
+          router.post(
+            urlFor('account_passwords.request'),
+            {},
+            {
+              preserveScroll: true,
+              onStart: () => setSending(true),
+              onFinish: () => setSending(false),
+            }
+          )
+        }
         style={{ borderRadius: 'var(--mantine-radius-md)' }}
       />
     </Tooltip>
@@ -444,6 +475,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                     active={url.startsWith('/settings')}
                   />
                 </Guard>
+                <ChangePasswordLink rail={rail} />
                 <SidebarLink
                   rail={rail}
                   route="docs.index"

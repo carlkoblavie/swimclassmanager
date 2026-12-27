@@ -32,6 +32,7 @@ export interface ApiDefinition {
   accountPasswords: {
     edit: typeof routes['account_passwords.edit']
     update: typeof routes['account_passwords.update']
+    request: typeof routes['account_passwords.request']
   }
   schools: {
     create: typeof routes['schools.create']

@@ -18,6 +18,7 @@ export type ScannedRoutes = {
     'accounts.update': { paramsTuple?: []; params?: {} }
     'account_passwords.edit': { paramsTuple?: []; params?: {} }
     'account_passwords.update': { paramsTuple?: []; params?: {} }
+    'account_passwords.request': { paramsTuple?: []; params?: {} }
     'sessions.destroy': { paramsTuple?: []; params?: {} }
     'schools.create': { paramsTuple?: []; params?: {} }
     'schools.store': { paramsTuple?: []; params?: {} }
@@ -226,6 +227,7 @@ export type ScannedRoutes = {
     'sessions.store': { paramsTuple?: []; params?: {} }
     'sign_in_links.store': { paramsTuple?: []; params?: {} }
     'account_registrations.store': { paramsTuple?: []; params?: {} }
+    'account_passwords.request': { paramsTuple?: []; params?: {} }
     'sessions.destroy': { paramsTuple?: []; params?: {} }
     'schools.store': { paramsTuple?: []; params?: {} }
     'invitations.store': { paramsTuple?: []; params?: {} }
