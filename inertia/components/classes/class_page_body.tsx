@@ -14,8 +14,14 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core'
-import { IconCalendar, IconPencil, IconPrinter, IconTrash } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import {
+  IconCalendar,
+  IconFileTypePdf,
+  IconPencil,
+  IconPrinter,
+  IconTrash,
+} from '@tabler/icons-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
@@ -153,6 +159,43 @@ function lessonSkills(
       classSkills.find((candidate) => candidate.id === id)
     return skill ? [skill] : []
   })
+}
+
+/** Brings a form into view when it opens, clear of the fixed header. */
+function ScrollIntoViewOnOpen({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+  return (
+    <div ref={ref} style={{ scrollMarginTop: 76 }}>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Print only the lesson whose button was pressed: its card is marked, and the print styles hide
+ * the rest of the page (Programs tree, breadcrumbs, other lessons). The document title names the
+ * PDF when the member saves it from the print window.
+ */
+function printLesson(button: HTMLElement, title: string) {
+  const card = button.closest('.lesson-print-card')
+  if (!card) {
+    return
+  }
+  const previousTitle = document.title
+  const cleanUp = () => {
+    card.classList.remove('lesson-printing')
+    delete document.body.dataset.printLesson
+    document.title = previousTitle
+    window.removeEventListener('afterprint', cleanUp)
+  }
+  card.classList.add('lesson-printing')
+  document.body.dataset.printLesson = 'true'
+  document.title = title
+  window.addEventListener('afterprint', cleanUp)
+  window.print()
 }
 
 function lessonPlanCode(lesson: Lesson) {
@@ -553,6 +596,8 @@ export default function ClassPageBody({
             lesson.startTime?.formatted ?? swimmingClass.startTime?.formatted
           // Taught lessons (today or past) can't be edited/removed — take attendance.
           const isPastOrToday = lesson.date.raw <= todayIso()
+          // Also the PDF's file name when saved from the print window.
+          const lessonPrintTitle = `${lessonPlanCode(lesson)} ${swimmingClass.name} ${lesson.date.raw}`
 
           return (
             <Card className="lesson-print-card record-panel" key={lesson.id} padding={0}>
@@ -615,10 +660,20 @@ export default function ClassPageBody({
                     type="button"
                     variant="default"
                     leftSection={<IconPrinter size={16} />}
-                    onClick={() => window.print()}
+                    onClick={(event) => printLesson(event.currentTarget, lessonPrintTitle)}
                   >
                     Print
                   </Button>
+                  <Tooltip label="Choose Save as PDF in the print window">
+                    <Button
+                      type="button"
+                      variant="default"
+                      leftSection={<IconFileTypePdf size={16} />}
+                      onClick={(event) => printLesson(event.currentTarget, lessonPrintTitle)}
+                    >
+                      Save as PDF
+                    </Button>
+                  </Tooltip>
                   {isPastOrToday && (
                     <Guard for="lesson.activities.manage">
                       <Button variant="light" onClick={() => setAttendanceLessonId(lesson.id)}>
@@ -1003,30 +1058,34 @@ export default function ClassPageBody({
                   </Text>
                 )}
                 {editingLessonId === lesson.id && (
-                  <EditLessonForm
-                    lesson={lesson}
-                    skills={skillsForLessons}
-                    activityBank={activityBank}
-                    phases={lessonPhases}
-                    durationMinutes={lesson.durationMinutes}
-                    onCancel={() => setEditingLessonId(null)}
-                  />
+                  <ScrollIntoViewOnOpen>
+                    <EditLessonForm
+                      lesson={lesson}
+                      skills={skillsForLessons}
+                      activityBank={activityBank}
+                      phases={lessonPhases}
+                      durationMinutes={lesson.durationMinutes}
+                      onCancel={() => setEditingLessonId(null)}
+                    />
+                  </ScrollIntoViewOnOpen>
                 )}
                 {editingActivitiesLessonId === lesson.id && !canEditLesson && (
-                  <EditLessonActivitiesForm
-                    lesson={lesson}
-                    activityBank={activityBank}
-                    phases={lessonPhases}
-                    durationMinutes={lesson.durationMinutes}
-                    onCancel={() => setEditingActivitiesLessonId(null)}
-                  />
+                  <ScrollIntoViewOnOpen>
+                    <EditLessonActivitiesForm
+                      lesson={lesson}
+                      activityBank={activityBank}
+                      phases={lessonPhases}
+                      durationMinutes={lesson.durationMinutes}
+                      onCancel={() => setEditingActivitiesLessonId(null)}
+                    />
+                  </ScrollIntoViewOnOpen>
                 )}
               </Stack>
             </Card>
           )
         })}
 
-        {focusedLessonId && nextLessons.length > 0 && (
+        {focusedLessonId > 0 && nextLessons.length > 0 && (
           <Card className="screen-only" padding={0}>
             <Group justify="flex-start" gap="md" p="lg" pb="sm">
               <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.12em">

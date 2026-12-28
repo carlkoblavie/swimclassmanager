@@ -1245,4 +1245,36 @@
     page-break-inside: avoid;
     page-break-after: auto;
   }
+
+  /*
+   * Printing one lesson (see printLesson): everything that neither is nor holds the lesson's
+   * card is hidden, and the card's ancestors drop their columns and padding, so the lesson fills
+   * the page wherever it was printed from (the Programs tree or the class page).
+   */
+  body[data-print-lesson] #app *:not(.lesson-printing, .lesson-printing *, :has(.lesson-printing)) {
+    display: none !important;
+  }
+
+  body[data-print-lesson] #app :has(.lesson-printing) {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  body[data-print-lesson] .lesson-printing {
+    width: 100% !important;
+    max-width: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
 }

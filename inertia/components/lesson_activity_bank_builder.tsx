@@ -132,11 +132,10 @@ export default function LessonActivityBankBuilder({
     name: '',
   })
   const [customFormOpened, setCustomFormOpened] = useState(false)
-  const [activeCategoryId, setActiveCategoryId] = useState<number | null>(
-    activityBank[0]?.id ?? null
-  )
   const [bankMode, setBankMode] = useState<'suggested' | 'all'>('suggested')
   const [search, setSearch] = useState('')
+  // null shows every category.
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [draggedActivityKey, setDraggedActivityKey] = useState<string | null>(null)
   const [customDraft, setCustomDraft] = useState({
     name: '',
@@ -177,7 +176,6 @@ export default function LessonActivityBankBuilder({
   const remainingMinutes = durationMinutes - plannedMinutes
   const progressValue =
     durationMinutes > 0 ? Math.min(100, Math.round((plannedMinutes / durationMinutes) * 100)) : 0
-  const activeCategory = activityBank.find((category) => category.id === activeCategoryId)
   const isSuggestedActivity = (activity: ActivityWithCategory) =>
     Boolean(
       activity.levelId ||
@@ -188,16 +186,20 @@ export default function LessonActivityBankBuilder({
   const suggestedActivitiesCount = allActivities.filter(isSuggestedActivity).length
   const normalizedSearch = search.trim().toLowerCase()
   const drawerActivities = allActivities.filter((activity) => {
-    const inActiveCategory = activeCategoryId ? activity.categoryId === activeCategoryId : true
     const inBankMode = bankMode === 'all' || isSuggestedActivity(activity)
-    const searchableText = [activity.name, activity.description, activity.successCue].flatMap(
-      (value) => (value ? [value] : [])
-    )
+    // The category is searchable too, since the drawer lists every category together.
+    const searchableText = [
+      activity.name,
+      activity.categoryName,
+      activity.description,
+      activity.successCue,
+    ].flatMap((value) => (value ? [value] : []))
     const matchesSearch =
       normalizedSearch.length === 0 ||
       searchableText.some((value) => value.toLowerCase().includes(normalizedSearch))
 
-    return inActiveCategory && inBankMode && matchesSearch
+    const inCategory = categoryFilter === null || String(activity.categoryId) === categoryFilter
+    return inCategory && inBankMode && matchesSearch
   })
 
   const addActivity = (activityId: number) => {
@@ -325,7 +327,7 @@ export default function LessonActivityBankBuilder({
   // A phase draws on the whole bank, so the drawer opens on every category.
   const openBank = (phase: { id: number | null; name: string }) => {
     setTargetPhase(phase)
-    setActiveCategoryId(null)
+    setCategoryFilter(null)
     setBankMode(allActivities.some(isSuggestedActivity) ? 'suggested' : 'all')
     setSearch('')
     setCustomDraft({
@@ -629,7 +631,7 @@ export default function LessonActivityBankBuilder({
         <Stack gap="md">
           <TextInput
             aria-label="Search activity bank"
-            placeholder={`Search in ${activeCategory?.name ?? 'all activities'}...`}
+            placeholder="Search activities..."
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
             leftSection={<IconSearch size={16} />}
@@ -656,32 +658,21 @@ export default function LessonActivityBankBuilder({
             </Button>
           </Group>
 
-          <Group gap="xs" wrap="nowrap" style={{ overflowX: 'auto' }}>
-            <Button
-              type="button"
-              size="xs"
-              variant={activeCategoryId === null ? 'filled' : 'default'}
-              color={activeCategoryId === null ? 'dark' : 'gray'}
-              onClick={() => setActiveCategoryId(null)}
-            >
-              All ({allActivities.length})
-            </Button>
-            {activityBank.map((category) => (
-              <Button
-                key={category.id}
-                type="button"
-                size="xs"
-                variant={activeCategoryId === category.id ? 'filled' : 'default'}
-                color={activeCategoryId === category.id ? 'dark' : 'gray'}
-                onClick={() => {
-                  setActiveCategoryId(category.id)
-                  setCustomDraft((current) => ({ ...current, categoryId: String(category.id) }))
-                }}
-              >
-                {category.name}
-              </Button>
-            ))}
-          </Group>
+          <Select
+            aria-label="Filter by category"
+            data={[
+              { value: '', label: `All categories (${allActivities.length})` },
+              ...activityBank.map((category) => ({
+                value: String(category.id),
+                label: `${category.name} (${category.activities.length})`,
+              })),
+            ]}
+            value={categoryFilter ?? ''}
+            onChange={(value) => setCategoryFilter(value ? value : null)}
+            allowDeselect={false}
+            searchable
+            comboboxProps={{ withinPortal: false }}
+          />
 
           <Button
             type="button"
@@ -806,8 +797,7 @@ export default function LessonActivityBankBuilder({
               {drawerActivities.length} of {allActivities.length} activities
             </Text>
             <Text size="xs" c="dimmed">
-              {bankMode === 'suggested' ? 'Suggested for this class' : 'Organisation bank'} · Adding
-              to {activeCategory?.name ?? 'any category'}
+              {bankMode === 'suggested' ? 'Suggested for this class' : 'Organisation bank'}
             </Text>
           </Group>
 
@@ -845,7 +835,7 @@ export default function LessonActivityBankBuilder({
                         <Text size="sm" fw={700}>
                           {activity.name}
                         </Text>
-                        {activeCategoryId === null && (
+                        {categoryFilter === null && (
                           <Badge variant="light" color="gray" size="sm">
                             {activity.categoryName}
                           </Badge>
