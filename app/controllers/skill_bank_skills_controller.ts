@@ -102,24 +102,42 @@ async function skillNamed(organisationId: number, name: string, exceptId?: numbe
   return query.first()
 }
 
-/** Whether any curriculum class, stage, scheduled class or activity uses the skill. */
-async function skillInUse(skillId: number) {
-  for (const table of [
-    'curriculum_class_skills',
-    'curriculum_stage_skills',
-    'class_skills',
-    'school_activity_skill_bank_skills',
-  ]) {
-    if (await db.from(table).where('skill_bank_skill_id', skillId).first()) {
-      return true
+const SKILL_USE_TABLES = [
+  'curriculum_class_skills',
+  'curriculum_stage_skills',
+  'class_skills',
+  'school_activity_skill_bank_skills',
+]
+
+/** The skills among `skillIds` that a curriculum class, stage, scheduled class or activity uses. */
+async function skillsInUse(skillIds: number[]) {
+  const used = new Set<number>()
+  if (skillIds.length === 0) {
+    return used
+  }
+  for (const table of SKILL_USE_TABLES) {
+    const rows = await db
+      .from(table)
+      .whereIn('skill_bank_skill_id', skillIds)
+      .distinct('skill_bank_skill_id')
+    for (const row of rows) {
+      used.add(Number(row.skill_bank_skill_id))
     }
   }
-  return false
+  return used
+}
+
+/**
+ * A school's own skill that nothing uses is deleted when removed. Other
+ * skills are archived instead: bank syncs would recreate them, or classes use them.
+ */
+function deletesOnRemove(skill: SkillBankSkill, inUse: Set<number>) {
+  return skill.sourceType === 'school' && !inUse.has(skill.id)
 }
 
 function duplicateSkillMessage(existing: SkillBankSkill) {
   if (!existing.isActive) {
-    return `A removed skill called "${existing.name}" still uses this name. Choose a different name.`
+    return `"${existing.name}" is archived. Unarchive it to use this name again.`
   }
   return `A skill called "${existing.name}" is already in the bank.`
 }
@@ -168,7 +186,19 @@ export default class SkillBankSkillsController {
       )
     }
 
+    const inUse = await skillsInUse(skillIds)
+    const archivedSkills = await SkillBankSkill.query()
+      .where('organisationId', organisationId)
+      .where('isActive', false)
+      .whereIn('family', [...activeFamilyKeys])
+      .orderBy('name')
+
     return inertia.render('banks/skills', {
+      archivedSkills: archivedSkills.map((skill) => ({
+        id: skill.id,
+        familyKey: skill.family,
+        name: skill.name,
+      })),
       families: organisationFamilies.map((family) => ({
         id: family.id,
         familyKey: family.familyKey,
@@ -191,6 +221,7 @@ export default class SkillBankSkillsController {
           skill.organisationId === null ||
           (skill.organisationId === organisationId &&
             ['school', 'pack', 'global', 'legacy'].includes(skill.sourceType)),
+        deletesOnRemove: deletesOnRemove(skill, inUse),
       })),
     })
   }
@@ -213,29 +244,10 @@ export default class SkillBankSkillsController {
     }
 
     const duplicate = await skillNamed(organisationId, payload.name)
-    if (duplicate?.isActive) {
+    if (duplicate) {
       session.flashAll()
       session.flash('error', duplicateSkillMessage(duplicate))
       return response.redirect().back()
-    }
-
-    // A removed skill keeps its name reserved, so adding that name again
-    // brings the removed skill back with the new details.
-    if (duplicate) {
-      duplicate.merge({
-        family: payload.familyKey,
-        name: payload.name,
-        concept: payload.concept ?? null,
-        description: payload.description ?? null,
-        passCriteria: payload.passCriteria ?? null,
-        sourceVersion: null,
-        position: await bank.nextOrganisationPosition(organisationId, payload.familyKey),
-        isActive: true,
-      })
-      await duplicate.save()
-      await removeActivitySkillTags(organisationId, duplicate.id)
-      session.flash('success', 'Skill added to the bank.')
-      return response.redirect().toRoute('skill_bank.index')
     }
 
     await SkillBankSkill.create({
@@ -400,13 +412,11 @@ export default class SkillBankSkillsController {
       }
       await removeSkillLinks(links, organisationId, skill.id)
 
-      session.flash('success', 'Skill removed from the organisation bank.')
+      session.flash('success', 'Skill archived.')
       return response.redirect().toRoute('skill_bank.index')
     }
 
-    // A school's own skill that nothing uses is deleted, freeing its name.
-    // Other skills are hidden instead: bank syncs would recreate them.
-    if (skill.sourceType === 'school' && !(await skillInUse(skill.id))) {
+    if (deletesOnRemove(skill, await skillsInUse([skill.id]))) {
       await skill.delete()
       session.flash('success', 'Skill removed from the organisation bank.')
       return response.redirect().toRoute('skill_bank.index')
@@ -419,7 +429,22 @@ export default class SkillBankSkillsController {
     await skill.save()
     await links.remove(organisationId, skill.id)
 
-    session.flash('success', 'Skill removed from the organisation bank.')
+    session.flash('success', 'Skill archived.')
+    return response.redirect().toRoute('skill_bank.index')
+  }
+
+  async unarchive({ auth, response, params, session }: HttpContext) {
+    const organisationId = auth.getUserOrFail().activeOrganisationId!
+    const skill = await SkillBankSkill.query()
+      .where('id', params.id)
+      .where('organisationId', organisationId)
+      .where('isActive', false)
+      .firstOrFail()
+
+    skill.isActive = true
+    await skill.save()
+
+    session.flash('success', `"${skill.name}" is back in the bank.`)
     return response.redirect().toRoute('skill_bank.index')
   }
 }

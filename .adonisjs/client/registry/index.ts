@@ -450,6 +450,12 @@ const routes = {
     tokens: [{"old":"/skill-bank/:id","type":0,"val":"skill-bank","end":""},{"old":"/skill-bank/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['skill_bank.destroy']['types'],
   },
+  'skill_bank.unarchive': {
+    methods: ["POST"],
+    pattern: '/skill-bank/:id/unarchive',
+    tokens: [{"old":"/skill-bank/:id/unarchive","type":0,"val":"skill-bank","end":""},{"old":"/skill-bank/:id/unarchive","type":1,"val":"id","end":""},{"old":"/skill-bank/:id/unarchive","type":0,"val":"unarchive","end":""}],
+    types: placeholder as Registry['skill_bank.unarchive']['types'],
+  },
   'bank_packs.index': {
     methods: ["GET","HEAD"],
     pattern: '/bank-packs',

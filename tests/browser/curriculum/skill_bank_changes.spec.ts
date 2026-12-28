@@ -129,8 +129,8 @@ test.group('Curriculum skills follow Skill Bank changes', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('skill_bank.index'))
-    await page.getByRole('button', { name: 'Remove Front float' }).click()
-    await page.assertVisible('text=Skill removed from the organisation bank.')
+    await page.getByRole('button', { name: 'Archive Front float' }).click()
+    await page.assertVisible('text=Skill archived.')
 
     assert.lengthOf(
       await CurriculumClassSkill.query().where('curriculumClassId', curriculumClass.id),

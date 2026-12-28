@@ -302,6 +302,11 @@ router
       .where('id', router.matchers.number())
 
     router
+      .post('skill-bank/:id/unarchive', [controllers.SkillBankSkills, 'unarchive'])
+      .as('skill_bank.unarchive')
+      .where('id', router.matchers.number())
+
+    router
       .resource('bank-packs', controllers.BankPacks)
       .only(['index', 'update'])
       .as('bank_packs')

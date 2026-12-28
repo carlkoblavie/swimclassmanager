@@ -143,6 +143,7 @@ export interface ApiDefinition {
     store: typeof routes['skill_bank.store']
     update: typeof routes['skill_bank.update']
     destroy: typeof routes['skill_bank.destroy']
+    unarchive: typeof routes['skill_bank.unarchive']
   }
   bankPacks: {
     index: typeof routes['bank_packs.index']

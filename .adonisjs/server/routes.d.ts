@@ -78,6 +78,7 @@ export type ScannedRoutes = {
     'skill_bank.store': { paramsTuple?: []; params?: {} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'skill_bank.unarchive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
     'bank_packs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank_families.store': { paramsTuple?: []; params?: {} }
@@ -262,6 +263,7 @@ export type ScannedRoutes = {
     'lesson_phases.store': { paramsTuple?: []; params?: {} }
     'lesson_phases.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.store': { paramsTuple?: []; params?: {} }
+    'skill_bank.unarchive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank_families.store': { paramsTuple?: []; params?: {} }
     'activity_bank.store': { paramsTuple?: []; params?: {} }
     'activity_bank_categories.store': { paramsTuple?: []; params?: {} }

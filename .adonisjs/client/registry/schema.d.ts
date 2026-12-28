@@ -895,6 +895,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/skill_bank_skills_controller').default['destroy']>>>
     }
   }
+  'skill_bank.unarchive': {
+    methods: ["POST"]
+    pattern: '/skill-bank/:id/unarchive'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/skill_bank_skills_controller').default['unarchive']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/skill_bank_skills_controller').default['unarchive']>>>
+    }
+  }
   'bank_packs.index': {
     methods: ["GET","HEAD"]
     pattern: '/bank-packs'

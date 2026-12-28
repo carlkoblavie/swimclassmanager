@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { router } from '@inertiajs/react'
 import {
   ActionIcon,
@@ -9,6 +9,7 @@ import {
   Container,
   Divider,
   Group,
+  Modal,
   Select,
   Stack,
   Text,
@@ -17,7 +18,16 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core'
-import { IconCopy, IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react'
+import {
+  IconArchive,
+  IconChevronDown,
+  IconChevronRight,
+  IconCopy,
+  IconPencil,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+} from '@tabler/icons-react'
 import { Form } from '@adonisjs/inertia/react'
 import { urlFor } from '~/client'
 import BankSidebar from '~/components/bank_sidebar'
@@ -35,6 +45,13 @@ type Skill = {
   passCriteria: string | null
   position: number
   editable: boolean
+  deletesOnRemove: boolean
+}
+
+type ArchivedSkill = {
+  id: number
+  familyKey: string
+  name: string
 }
 
 type SkillFamily = {
@@ -46,6 +63,7 @@ type SkillFamily = {
 }
 
 type PageProps = InertiaProps<{
+  archivedSkills: ArchivedSkill[]
   families: SkillFamily[]
   skills: Skill[]
 }>
@@ -75,22 +93,45 @@ function copyName(baseName: string, existingNames: string[]) {
   return candidate
 }
 
+function normalisedName(name: string) {
+  return name.trim().toLowerCase()
+}
+
 function SkillForm({
   families,
   skill,
   draft,
+  archivedSkills,
+  onArchivedName,
   onCancel,
 }: {
   families: SkillFamily[]
   skill?: Skill
   draft?: SkillFormValues
+  archivedSkills: ArchivedSkill[]
+  onArchivedName: (archived: ArchivedSkill) => void
   onCancel: () => void
 }) {
   const isEdit = Boolean(skill)
   const values = skill ?? draft
 
+  // Adding or renaming onto an archived skill's name asks to unarchive it instead.
+  function checkArchivedName(event: FormEvent<HTMLDivElement>) {
+    const form = event.target as HTMLFormElement
+    const name = new FormData(form).get('name')
+    const archived =
+      typeof name === 'string'
+        ? archivedSkills.find((candidate) => normalisedName(candidate.name) === normalisedName(name))
+        : undefined
+    if (archived) {
+      event.preventDefault()
+      event.stopPropagation()
+      onArchivedName(archived)
+    }
+  }
+
   return (
-    <Card withBorder shadow="none" radius="md" p="md">
+    <Card withBorder shadow="none" radius="md" p="md" onSubmitCapture={checkArchivedName}>
       <Form
         route={isEdit ? 'skill_bank.update' : 'skill_bank.store'}
         routeParams={isEdit ? { id: skill!.id } : undefined}
@@ -162,7 +203,21 @@ function SkillForm({
   )
 }
 
-export default function SkillsBank({ families, skills }: PageProps) {
+export default function SkillsBank({ archivedSkills, families, skills }: PageProps) {
+  const [archivedPrompt, setArchivedPrompt] = useState<ArchivedSkill | null>(null)
+  const [archivedOpen, setArchivedOpen] = useState(false)
+  const unarchive = (archived: ArchivedSkill) => {
+    router.post(
+      urlFor('skill_bank.unarchive', { id: archived.id }),
+      {},
+      {
+        onSuccess: () => {
+          setArchivedPrompt(null)
+          setFormMode(null)
+        },
+      }
+    )
+  }
   const [activeFamilyKey, setActiveFamilyKey] = useState<string>('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
   function selectFamily(key: string) {
@@ -470,6 +525,8 @@ export default function SkillsBank({ families, skills }: PageProps) {
                   families={families}
                   skill={editSkill}
                   draft={draftSkill}
+                  archivedSkills={archivedSkills}
+                  onArchivedName={setArchivedPrompt}
                   onCancel={() => setFormMode(null)}
                 />
               </div>
@@ -574,19 +631,33 @@ export default function SkillsBank({ families, skills }: PageProps) {
                             </Tooltip>
                             {skill.editable && (
                               <Form route="skill_bank.destroy" routeParams={{ id: skill.id }}>
-                                {({ processing }) => (
-                                  <Tooltip label="Remove skill">
-                                    <ActionIcon
-                                      type="submit"
-                                      variant="subtle"
-                                      color="red"
-                                      loading={processing}
-                                      aria-label={`Remove ${skill.name}`}
-                                    >
-                                      <IconTrash size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                )}
+                                {({ processing }) =>
+                                  skill.deletesOnRemove ? (
+                                    <Tooltip label="Remove skill">
+                                      <ActionIcon
+                                        type="submit"
+                                        variant="subtle"
+                                        color="red"
+                                        loading={processing}
+                                        aria-label={`Remove ${skill.name}`}
+                                      >
+                                        <IconTrash size={16} />
+                                      </ActionIcon>
+                                    </Tooltip>
+                                  ) : (
+                                    <Tooltip label="Archive skill">
+                                      <ActionIcon
+                                        type="submit"
+                                        variant="subtle"
+                                        color="gray"
+                                        loading={processing}
+                                        aria-label={`Archive ${skill.name}`}
+                                      >
+                                        <IconArchive size={16} />
+                                      </ActionIcon>
+                                    </Tooltip>
+                                  )
+                                }
                               </Form>
                             )}
                           </Group>
@@ -597,9 +668,83 @@ export default function SkillsBank({ families, skills }: PageProps) {
                 </Stack>
               ))
             )}
+
+            {archivedSkills.length > 0 && (
+              <Stack gap="xs">
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  justify="flex-start"
+                  px={0}
+                  leftSection={
+                    archivedOpen ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />
+                  }
+                  aria-expanded={archivedOpen}
+                  onClick={() => setArchivedOpen(!archivedOpen)}
+                >
+                  Archived skills ({archivedSkills.length})
+                </Button>
+                {archivedOpen && (
+                  <Card withBorder padding={0} radius="md" data-testid="archived-skills">
+                    {archivedSkills.map((archived, index) => (
+                      <Group
+                        key={archived.id}
+                        justify="space-between"
+                        wrap="nowrap"
+                        p="sm"
+                        style={{
+                          borderTop:
+                            index === 0 ? undefined : '1px solid var(--mantine-color-gray-2)',
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <Text fw={700} c="dimmed">
+                            {archived.name}
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            {families.find((family) => family.familyKey === archived.familyKey)
+                              ?.displayName ?? archived.familyKey}
+                          </Text>
+                        </div>
+                        <Button
+                          size="xs"
+                          variant="light"
+                          aria-label={`Unarchive ${archived.name}`}
+                          onClick={() => unarchive(archived)}
+                        >
+                          Unarchive
+                        </Button>
+                      </Group>
+                    ))}
+                  </Card>
+                )}
+              </Stack>
+            )}
           </Stack>
         </Box>
       </Box>
+
+      <Modal
+        opened={archivedPrompt !== null}
+        onClose={() => setArchivedPrompt(null)}
+        title="This skill is archived"
+        centered
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            "{archivedPrompt?.name}" is archived. Unarchive it to bring it back to the bank with
+            its saved details.
+          </Text>
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" onClick={() => setArchivedPrompt(null)}>
+              Cancel
+            </Button>
+            <Button onClick={() => archivedPrompt && unarchive(archivedPrompt)}>
+              Unarchive skill
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Container>
   )
 }

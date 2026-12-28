@@ -59,14 +59,14 @@ test.group('Curriculum banks duplicate names', (group) => {
     assert.lengthOf(matching, 1)
   })
 
-  test('adding a skill with the name of a removed skill brings it back', async ({
+  test('adding or renaming onto an archived skill prompts to unarchive it', async ({
     visit,
     route,
     browserContext,
     assert,
   }) => {
     const { user, school } = await seedAdministrator()
-    await SkillBankSkill.create({
+    const archived = await SkillBankSkill.create({
       organisationId: school.organisationId,
       sourceType: 'school',
       sourceKey: null,
@@ -76,25 +76,45 @@ test.group('Curriculum banks duplicate names', (group) => {
       isActive: false,
       createdByUserId: user.id,
     })
+    await SkillBankSkill.create({
+      organisationId: school.organisationId,
+      sourceType: 'school',
+      sourceKey: null,
+      family: SkillBankFamilyKey.PROPULSION,
+      name: 'Egg-beater kick',
+      position: 2,
+      isActive: true,
+      createdByUserId: user.id,
+    })
 
     await browserContext.loginAs(user)
     const page = await visit(route('skill_bank.index'))
-    await page.getByRole('button', { name: 'New skill' }).click()
-    await page.getByLabel('Skill name').fill('Sculling Drill')
-    await page.getByRole('button', { name: 'Add skill' }).click()
 
-    await page.assertVisible('text=Skill added to the bank.')
-    await page.assertVisible('text=Sculling Drill')
+    // Renaming onto the archived name asks first; cancelling changes nothing.
+    await page.getByRole('button', { name: 'Edit Egg-beater kick' }).click()
+    await page.getByLabel('Skill name').fill(' SCULLING drill')
+    await page.getByRole('button', { name: 'Save skill' }).click()
+    await page.assertVisible('text="Sculling drill" is archived.')
+    await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    assert.notOk((await SkillBankSkill.findOrFail(archived.id)).isActive)
+
+    // Adding the archived name asks too, and unarchiving brings it back.
+    await page.getByRole('button', { name: 'New skill' }).click()
+    await page.getByLabel('Skill name').fill('Sculling drill')
+    await page.getByRole('button', { name: 'Add skill' }).click()
+    await page.getByRole('button', { name: 'Unarchive skill' }).click()
+    await page.assertVisible('text="Sculling drill" is back in the bank.')
+    await page.assertVisible(page.getByRole('button', { name: 'Edit Sculling drill' }))
 
     const matching = await SkillBankSkill.query()
       .where('organisationId', school.organisationId)
       .whereRaw('lower(name) = ?', ['sculling drill'])
     assert.lengthOf(matching, 1)
-    assert.equal(matching[0].name, 'Sculling Drill')
     assert.ok(matching[0].isActive)
+    assert.equal((await SkillBankSkill.findByOrFail('name', 'Egg-beater kick')).isActive, true)
   })
 
-  test('removing a skill deletes it when nothing uses it, and hides it otherwise', async ({
+  test('removing a skill deletes it when nothing uses it, and archives it otherwise', async ({
     visit,
     route,
     browserContext,
@@ -144,8 +164,11 @@ test.group('Curriculum banks duplicate names', (group) => {
     const page = await visit(route('skill_bank.index'))
     await page.getByRole('button', { name: 'Remove Sculling drill' }).click()
     await page.assertVisible('text=Skill removed from the organisation bank.')
-    await page.getByRole('button', { name: 'Remove Dolphin kick' }).click()
     await page.assertNotExists(page.getByRole('button', { name: 'Remove Dolphin kick' }))
+    await page.getByRole('button', { name: 'Archive Dolphin kick' }).click()
+    await page.assertVisible('text=Skill archived.')
+    await page.getByRole('button', { name: 'Archived skills (1)' }).click()
+    await page.assertVisible(page.getByTestId('archived-skills').getByText('Dolphin kick'))
 
     assert.isNull(await SkillBankSkill.find(unused.id))
     const hidden = await SkillBankSkill.findOrFail(used.id)
