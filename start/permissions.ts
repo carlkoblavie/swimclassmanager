@@ -73,6 +73,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('class.manage'),
     permissions.getKey('school.create'),
     permissions.getKey('settings.manage'),
+    permissions.getKey('attendance.take'),
   ],
   [RoleName.HEAD_COACH]: [
     permissions.getKey('invitation.create'),

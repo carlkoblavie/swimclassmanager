@@ -1,0 +1,18 @@
+import { BaseSchema } from '@adonisjs/lucid/schema'
+import { rolePermissions } from '#start/permissions'
+
+/** Administrators take attendance too, alongside the deck supervisor: re-sync role permissions. */
+export default class extends BaseSchema {
+  async up() {
+    this.defer(async (db) => {
+      for (const [name, keys] of Object.entries(rolePermissions)) {
+        await db
+          .from('roles')
+          .where('name', name)
+          .update({ permissions: JSON.stringify(keys) })
+      }
+    })
+  }
+
+  async down() {}
+}

@@ -128,7 +128,7 @@ test.group('Dashboard cycle view', (group) => {
     await seedRoles()
   })
 
-  test('a teacher sees only their own stage; an administrator sees every instructor', async ({
+  test('a teacher sees only their own stage; an administrator sees every instructor and takes attendance', async ({
     visit,
     route,
     browserContext,
@@ -163,6 +163,13 @@ test.group('Dashboard cycle view', (group) => {
     await adminPage.assertVisible(adminPage.getByRole('button', { name: /Starter Splash/ }).first())
     await adminPage.assertVisible(adminPage.getByRole('button', { name: /Improver Laps/ }).first())
     await adminPage.assertVisible(adminPage.getByPlaceholder('All instructors'))
+
+    // Administrators take attendance alongside the deck supervisor.
+    await sendPageRequest(adminPage, 'POST', urlFor('attendance.save', { id: past[1].id }), {
+      marks: [{ learnerId: ama.learner.id, status: 'present' }],
+    })
+    await mark.refresh()
+    assert.equal(mark.status, 'present')
   })
 
   test('the deck supervisor emails the parent of a learner who missed three lessons, once', async ({

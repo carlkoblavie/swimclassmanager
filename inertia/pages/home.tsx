@@ -1697,7 +1697,7 @@ function CreditsTab({ data, onFollowUp }: { data: LearnerData; onFollowUp: () =>
       )}
       {!canAttend && (
         <Text size="xs" c="dimmed">
-          Attendance is taken by the deck supervisor.
+          Attendance is taken by the deck supervisor or an administrator.
         </Text>
       )}
     </Stack>
