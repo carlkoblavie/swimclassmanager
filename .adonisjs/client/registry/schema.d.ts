@@ -811,6 +811,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/school_age_groups_controller').default['destroy']>>>
     }
   }
+  'lesson_phases.store': {
+    methods: ["POST"]
+    pattern: '/settings/lesson-phases'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/bank').storeLessonPhaseValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/bank').storeLessonPhaseValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'lesson_phases.update': {
+    methods: ["PATCH"]
+    pattern: '/settings/lesson-phases/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/bank').updateLessonPhaseValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/bank').updateLessonPhaseValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'lesson_phases.move': {
+    methods: ["POST"]
+    pattern: '/settings/lesson-phases/:id/move'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/bank').moveLessonPhaseValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/bank').moveLessonPhaseValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['move']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['move']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'skill_bank.index': {
     methods: ["GET","HEAD"]
     pattern: '/skill-bank'

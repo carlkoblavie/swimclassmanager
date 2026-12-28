@@ -123,7 +123,7 @@ test.group('Class Activity Bank scope', (group) => {
       .getByRole('button', { name: /^Edit lesson / })
       .first()
       .click()
-    await page.getByRole('button', { name: 'Add to Scope Check' }).click()
+    await page.getByRole('button', { name: 'Add to Starter' }).click()
     await page.getByRole('button', { name: /^All bank \(/ }).click()
 
     await page.assertVisible(page.getByText('Other stage float').first())

@@ -9,8 +9,10 @@ import School from '#models/school'
 import SwimmingClass from '#models/swimming_class'
 import ClassLesson from '#models/class_lesson'
 import LessonActivity from '#models/lesson_activity'
+import type LessonPhase from '#models/lesson_phase'
 import Term from '#models/term'
 import ClassLessonCapacityService from '#services/class_lesson_capacity_service'
+import LessonPhaseService from '#services/lesson_phase_service'
 import { assertDateWithinTerm } from '#services/lesson_slot_service'
 import { cycleOn } from '#services/school_cycles'
 import { LessonActivityLeader } from '#values/lesson_activity_leader'
@@ -41,12 +43,11 @@ type SchoolLessonActivitySelection = {
   activity: SchoolActivity
   durationMinutes: number
   ledBy: number
+  phase: LessonPhase | null
 }
 
-type CustomSchoolActivitySelection = {
-  activity: SchoolActivity
-  durationMinutes: number
-  ledBy: number
+type CustomSchoolActivitySelection = Omit<SchoolLessonActivitySelection, 'phase'> & {
+  phaseId: number | null
 }
 
 export default class ClassSeriesAuthoringService {
@@ -62,23 +63,7 @@ export default class ClassSeriesAuthoringService {
     data: StoreClassLessonInput
   ): Promise<ClassLesson> {
     return db.transaction(async (trx) => {
-      const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
-      const schoolActivities = await this.resolveSchoolActivities(
-        swimmingClass,
-        [
-          ...(data.schoolActivityIds ?? []),
-          ...customActivities.map((selection) => selection.activity.id),
-        ],
-        [
-          ...(data.schoolActivityDurations ?? []),
-          ...customActivities.map((selection) => selection.durationMinutes),
-        ],
-        [
-          ...(data.schoolActivityLedBys ?? []),
-          ...customActivities.map((selection) => selection.ledBy),
-        ],
-        trx
-      )
+      const schoolActivities = await this.resolveLessonActivities(swimmingClass, data, trx)
       this.assertConclusionObservation(data)
 
       const weekday = swimmingClass.weekday
@@ -162,23 +147,7 @@ export default class ClassSeriesAuthoringService {
   async updateLesson(lesson: ClassLesson, data: StoreClassLessonInput): Promise<ClassLesson> {
     return db.transaction(async (trx) => {
       const swimmingClass = await SwimmingClass.findOrFail(lesson.swimmingClassId, { client: trx })
-      const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
-      const schoolActivities = await this.resolveSchoolActivities(
-        swimmingClass,
-        [
-          ...(data.schoolActivityIds ?? []),
-          ...customActivities.map((selection) => selection.activity.id),
-        ],
-        [
-          ...(data.schoolActivityDurations ?? []),
-          ...customActivities.map((selection) => selection.durationMinutes),
-        ],
-        [
-          ...(data.schoolActivityLedBys ?? []),
-          ...customActivities.map((selection) => selection.ledBy),
-        ],
-        trx
-      )
+      const schoolActivities = await this.resolveLessonActivities(swimmingClass, data, trx)
       this.assertConclusionObservation(data)
 
       lesson.useTransaction(trx)
@@ -202,23 +171,7 @@ export default class ClassSeriesAuthoringService {
   ): Promise<ClassLesson> {
     return db.transaction(async (trx) => {
       const swimmingClass = await SwimmingClass.findOrFail(lesson.swimmingClassId, { client: trx })
-      const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
-      const schoolActivities = await this.resolveSchoolActivities(
-        swimmingClass,
-        [
-          ...(data.schoolActivityIds ?? []),
-          ...customActivities.map((selection) => selection.activity.id),
-        ],
-        [
-          ...(data.schoolActivityDurations ?? []),
-          ...customActivities.map((selection) => selection.durationMinutes),
-        ],
-        [
-          ...(data.schoolActivityLedBys ?? []),
-          ...customActivities.map((selection) => selection.ledBy),
-        ],
-        trx
-      )
+      const schoolActivities = await this.resolveLessonActivities(swimmingClass, data, trx)
 
       lesson.useTransaction(trx)
       await LessonActivity.query({ client: trx }).where('classLessonId', lesson.id).delete()
@@ -325,6 +278,8 @@ export default class ClassSeriesAuthoringService {
         activityDescription: activity.activityDescription,
         durationMinutes: activity.durationMinutes,
         ledBy: activity.ledBy,
+        lessonPhaseId: activity.lessonPhaseId,
+        phase: activity.phase,
         successCue: activity.successCue,
         position: activity.position,
       }))
@@ -346,11 +301,60 @@ export default class ClassSeriesAuthoringService {
     }
   }
 
+  /** The lesson's bank activities, then its new custom ones, in the order they were sent. */
+  protected async resolveLessonActivities(
+    swimmingClass: SwimmingClass,
+    data: StoreClassLessonInput | UpdateLessonActivitiesInput,
+    trx: TransactionClientContract
+  ): Promise<SchoolLessonActivitySelection[]> {
+    const customActivities = await this.resolveCustomSchoolActivities(swimmingClass, data, trx)
+    const phaseIds = [
+      ...(data.schoolActivityIds ?? []).map(
+        (_, index) => data.schoolActivityPhaseIds?.[index] ?? null
+      ),
+      ...customActivities.map((selection) => selection.phaseId),
+    ]
+    // Any of the organisation's phases, including one turned off since the lesson was planned.
+    const organisationPhases = await new LessonPhaseService().forOrganisation(
+      await this.classOrganisationId(swimmingClass, trx),
+      { includeInactive: true, client: trx }
+    )
+    const phaseById = new Map(organisationPhases.map((phase) => [phase.id, phase]))
+    const phases = phaseIds.map((id) => {
+      if (id === null) {
+        return null
+      }
+      const phase = phaseById.get(id)
+      if (!phase) {
+        throw new ClassAuthoringException('Choose a lesson phase from this organisation.')
+      }
+      return phase
+    })
+    return this.resolveSchoolActivities(
+      swimmingClass,
+      [
+        ...(data.schoolActivityIds ?? []),
+        ...customActivities.map((selection) => selection.activity.id),
+      ],
+      [
+        ...(data.schoolActivityDurations ?? []),
+        ...customActivities.map((selection) => selection.durationMinutes),
+      ],
+      [
+        ...(data.schoolActivityLedBys ?? []),
+        ...customActivities.map((selection) => selection.ledBy),
+      ],
+      phases,
+      trx
+    )
+  }
+
   protected async resolveSchoolActivities(
     swimmingClass: SwimmingClass,
     requested: number[],
     requestedDurations: number[],
     requestedLedBys: number[],
+    requestedPhases: (LessonPhase | null)[],
     trx: TransactionClientContract
   ): Promise<SchoolLessonActivitySelection[]> {
     if (requested.length === 0) {
@@ -406,6 +410,7 @@ export default class ClassSeriesAuthoringService {
               activity,
               durationMinutes: requestedDurations[index] ?? activity.durationMinutes,
               ledBy: requestedLedBys[index] ?? activity.ledBy,
+              phase: requestedPhases[index] ?? null,
             },
           ]
         : []
@@ -439,6 +444,7 @@ export default class ClassSeriesAuthoringService {
     const successCues = data.customActivitySuccessCues ?? []
     const durations = data.customActivityDurations ?? []
     const ledBys = data.customActivityLedBys ?? []
+    const phaseIds = data.customActivityPhaseIds ?? []
     const organisationId = await this.classOrganisationId(swimmingClass, trx)
     const categories = await SchoolActivityCategory.query({ client: trx })
       .where('organisationId', organisationId)
@@ -508,7 +514,12 @@ export default class ClassSeriesAuthoringService {
         )
       }
 
-      selections.push({ activity, durationMinutes: duration, ledBy })
+      selections.push({
+        activity,
+        durationMinutes: duration,
+        ledBy,
+        phaseId: phaseIds[index] ?? null,
+      })
     }
 
     return selections
@@ -533,6 +544,8 @@ export default class ClassSeriesAuthoringService {
           activityDescription: activity.description,
           durationMinutes: selection.durationMinutes,
           ledBy: selection.ledBy,
+          lessonPhaseId: selection.phase?.id ?? null,
+          phase: selection.phase?.name ?? null,
           successCue: activity.successCue,
         }
       })

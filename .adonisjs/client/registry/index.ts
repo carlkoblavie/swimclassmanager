@@ -408,6 +408,24 @@ const routes = {
     tokens: [{"old":"/settings/age-groups/:id","type":0,"val":"settings","end":""},{"old":"/settings/age-groups/:id","type":0,"val":"age-groups","end":""},{"old":"/settings/age-groups/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['school_age_groups.destroy']['types'],
   },
+  'lesson_phases.store': {
+    methods: ["POST"],
+    pattern: '/settings/lesson-phases',
+    tokens: [{"old":"/settings/lesson-phases","type":0,"val":"settings","end":""},{"old":"/settings/lesson-phases","type":0,"val":"lesson-phases","end":""}],
+    types: placeholder as Registry['lesson_phases.store']['types'],
+  },
+  'lesson_phases.update': {
+    methods: ["PATCH"],
+    pattern: '/settings/lesson-phases/:id',
+    tokens: [{"old":"/settings/lesson-phases/:id","type":0,"val":"settings","end":""},{"old":"/settings/lesson-phases/:id","type":0,"val":"lesson-phases","end":""},{"old":"/settings/lesson-phases/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['lesson_phases.update']['types'],
+  },
+  'lesson_phases.move': {
+    methods: ["POST"],
+    pattern: '/settings/lesson-phases/:id/move',
+    tokens: [{"old":"/settings/lesson-phases/:id/move","type":0,"val":"settings","end":""},{"old":"/settings/lesson-phases/:id/move","type":0,"val":"lesson-phases","end":""},{"old":"/settings/lesson-phases/:id/move","type":1,"val":"id","end":""},{"old":"/settings/lesson-phases/:id/move","type":0,"val":"move","end":""}],
+    types: placeholder as Registry['lesson_phases.move']['types'],
+  },
   'skill_bank.index': {
     methods: ["GET","HEAD"],
     pattern: '/skill-bank',

@@ -546,7 +546,9 @@ export class LessonActivitySchema extends BaseModel {
     'durationMinutes',
     'id',
     'ledBy',
+    'lessonPhaseId',
     'levelStageActivityId',
+    'phase',
     'position',
     'schoolActivityId',
     'successCue',
@@ -570,13 +572,47 @@ export class LessonActivitySchema extends BaseModel {
   @column()
   declare ledBy: number | null
   @column()
+  declare lessonPhaseId: number | null
+  @column()
   declare levelStageActivityId: number | null
+  @column()
+  declare phase: string | null
   @column()
   declare position: number
   @column()
   declare schoolActivityId: number | null
   @column()
   declare successCue: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class LessonPhaseSchema extends BaseModel {
+  static $columns = [
+    'createdAt',
+    'id',
+    'isActive',
+    'name',
+    'numbered',
+    'organisationId',
+    'position',
+    'updatedAt',
+  ] as const
+  $columns = LessonPhaseSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare name: string
+  @column()
+  declare numbered: boolean
+  @column()
+  declare organisationId: number
+  @column()
+  declare position: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

@@ -1,6 +1,7 @@
 import { Form } from '@adonisjs/inertia/react'
 import { Button, Group, Stack } from '@mantine/core'
 import type { Data } from '@generated/data'
+import type { LessonPhaseOption } from '~/utils/lesson_phases'
 import LessonActivityBankBuilder from '~/components/lesson_activity_bank_builder'
 
 type Lesson = Data.SwimmingClass['lessons'][number]
@@ -8,11 +9,13 @@ type Lesson = Data.SwimmingClass['lessons'][number]
 export default function EditLessonActivitiesForm({
   lesson,
   activityBank,
+  phases,
   durationMinutes,
   onCancel,
 }: {
   lesson: Lesson
   activityBank: Data.SchoolActivityCategory[]
+  phases: LessonPhaseOption[]
   durationMinutes: number
   onCancel: () => void
 }) {
@@ -22,6 +25,7 @@ export default function EditLessonActivitiesForm({
         <Stack gap="sm">
           <LessonActivityBankBuilder
             activityBank={activityBank}
+            phases={phases}
             durationMinutes={durationMinutes}
             initialActivities={lesson.activities.flatMap((activity) =>
               activity.schoolActivityId
@@ -30,6 +34,8 @@ export default function EditLessonActivitiesForm({
                       schoolActivityId: activity.schoolActivityId,
                       durationMinutes: activity.durationMinutes,
                       ledBy: activity.ledBy,
+                      lessonPhaseId: activity.lessonPhaseId,
+                      phase: activity.phase,
                     },
                   ]
                 : []

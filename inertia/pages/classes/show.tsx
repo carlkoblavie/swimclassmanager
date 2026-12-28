@@ -17,6 +17,7 @@ type PageProps = InertiaProps<
 export default function ClassShow({
   swimmingClass,
   activityBank,
+  lessonPhases,
   lessonSkillBank,
   canManageLessons,
   linksToTree,
@@ -28,6 +29,7 @@ export default function ClassShow({
         linksToTree={linksToTree}
         swimmingClass={swimmingClass}
         activityBank={activityBank}
+        lessonPhases={lessonPhases}
         lessonSkillBank={lessonSkillBank}
         canManageLessons={canManageLessons}
         lessonHref={(query) =>

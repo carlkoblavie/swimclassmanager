@@ -29,6 +29,8 @@ type TransformedLessonActivity = {
   levelStageActivityId: number | null
   skillId: number | null
   categoryName: string | null
+  lessonPhaseId: number | null
+  phase: string | null
   name: string
   description: string | null
   durationMinutes: number | null
@@ -392,6 +394,8 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
                     lessonActivity.durationMinutes ?? schoolActivity?.durationMinutes ?? null,
                   ledBy: lessonActivity.ledBy ?? schoolActivity?.ledBy ?? null,
                   successCue: lessonActivity.successCue ?? schoolActivity?.successCue ?? null,
+                  lessonPhaseId: lessonActivity.lessonPhaseId,
+                  phase: lessonActivity.phase,
                   position: lessonActivity.position,
                 },
               ]
@@ -408,6 +412,8 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
                 name: activity.name,
                 description: activity.description,
                 categoryName: null,
+                lessonPhaseId: lessonActivity.lessonPhaseId,
+                phase: lessonActivity.phase,
                 durationMinutes: null,
                 ledBy: null,
                 successCue: null,

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Button, Card, Group, Stack, Text, Textarea } from '@mantine/core'
 import type { Data } from '@generated/data'
+import type { LessonPhaseOption } from '~/utils/lesson_phases'
 import LessonActivityBankBuilder from '~/components/lesson_activity_bank_builder'
 import LessonStageSkills from '~/components/lesson_stage_skills'
 
@@ -22,6 +23,7 @@ export default function PlanLessonForm({
   existingDates,
   skills,
   activityBank,
+  phases,
   durationMinutes,
 }: {
   classId: number
@@ -30,6 +32,7 @@ export default function PlanLessonForm({
   existingDates: string[]
   skills: Data.SwimmingClass['skills']
   activityBank: Data.SchoolActivityCategory[]
+  phases: LessonPhaseOption[]
   durationMinutes: number
 }) {
   const latest = existingDates.toSorted().at(-1)
@@ -72,6 +75,7 @@ export default function PlanLessonForm({
             />
             <LessonActivityBankBuilder
               activityBank={activityBank}
+              phases={phases}
               durationMinutes={durationMinutes}
             />
             <Textarea

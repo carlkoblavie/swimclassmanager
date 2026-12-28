@@ -17,6 +17,7 @@ import {
 } from '@mantine/core'
 import { IconGripVertical, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
+import { type LessonPhaseOption, phaseSections } from '~/utils/lesson_phases'
 
 type Activity = Data.SchoolActivityCategory['activities'][number]
 
@@ -30,6 +31,10 @@ type SelectedActivity = {
   activityId: number
   durationMinutes: string
   ledBy: string
+  /** null for an activity planned before lessons had phases. */
+  lessonPhaseId: number | null
+  /** The lesson's copy of the phase name, for a phase turned off since. */
+  phase: string | null
 }
 
 type CustomActivity = {
@@ -41,12 +46,16 @@ type CustomActivity = {
   successCue: string
   durationMinutes: string
   ledBy: string
+  lessonPhaseId: number | null
+  phase: string | null
 }
 
 type InitialActivity = {
   schoolActivityId: number
   durationMinutes: number | null
   ledBy: number | null
+  lessonPhaseId?: number | null
+  phase?: string | null
 }
 
 const ACTIVITY_LEADERS = [
@@ -69,6 +78,7 @@ function activityLeaderLabel(value: number | null) {
 
 export default function LessonActivityBankBuilder({
   activityBank,
+  phases,
   durationMinutes,
   initialActivities,
   initialSelection = [],
@@ -76,6 +86,8 @@ export default function LessonActivityBankBuilder({
   initialLedBys = {},
 }: {
   activityBank: Data.SchoolActivityCategory[]
+  /** The organisation's active lesson phases, in order. */
+  phases: LessonPhaseOption[]
   durationMinutes: number
   initialActivities?: InitialActivity[]
   initialSelection?: number[]
@@ -96,6 +108,8 @@ export default function LessonActivityBankBuilder({
       schoolActivityId: activityId,
       durationMinutes: initialDurations[activityId] ?? null,
       ledBy: initialLedBys[activityId] ?? null,
+      lessonPhaseId: null,
+      phase: null,
     }))
   const [selectedActivities, setSelectedActivities] = useState<SelectedActivity[]>(() =>
     initialRows.map((row, index) => {
@@ -105,12 +119,18 @@ export default function LessonActivityBankBuilder({
         activityId: row.schoolActivityId,
         durationMinutes: String(row.durationMinutes ?? activity?.durationMinutes ?? 1),
         ledBy: String(row.ledBy ?? activity?.ledBy ?? 1),
+        lessonPhaseId: row.lessonPhaseId ?? null,
+        phase: row.phase ?? null,
       }
     })
   )
   const [customActivities, setCustomActivities] = useState<CustomActivity[]>([])
   const [nextSelectionNumber, setNextSelectionNumber] = useState(initialRows.length + 1)
   const [drawerOpened, setDrawerOpened] = useState(false)
+  const [targetPhase, setTargetPhase] = useState<{ id: number | null; name: string }>({
+    id: null,
+    name: '',
+  })
   const [customFormOpened, setCustomFormOpened] = useState(false)
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(
     activityBank[0]?.id ?? null
@@ -165,14 +185,6 @@ export default function LessonActivityBankBuilder({
       activity.levelStageSkillId ||
       activity.levelStageActivityId
     )
-  const suggestedCountForCategory = (category: Data.SchoolActivityCategory) =>
-    category.activities.filter((activity) =>
-      isSuggestedActivity({
-        ...activity,
-        categoryId: category.id,
-        categoryName: category.name,
-      })
-    ).length
   const suggestedActivitiesCount = allActivities.filter(isSuggestedActivity).length
   const normalizedSearch = search.trim().toLowerCase()
   const drawerActivities = allActivities.filter((activity) => {
@@ -197,6 +209,8 @@ export default function LessonActivityBankBuilder({
         activityId,
         durationMinutes: String(activity?.durationMinutes ?? 1),
         ledBy: String(activity?.ledBy ?? 1),
+        lessonPhaseId: targetPhase.id,
+        phase: targetPhase.name,
       },
     ])
     setNextSelectionNumber((current) => current + 1)
@@ -286,7 +300,7 @@ export default function LessonActivityBankBuilder({
     if (
       !draggedActivity ||
       !targetActivity ||
-      draggedActivity.categoryId !== targetActivity.categoryId
+      draggedSelection!.lessonPhaseId !== targetSelection!.lessonPhaseId
     ) {
       return
     }
@@ -308,16 +322,15 @@ export default function LessonActivityBankBuilder({
     })
   }
 
-  const openBank = (categoryId: number) => {
-    setActiveCategoryId(categoryId)
-    const categoryHasSuggestions = allActivities.some(
-      (activity) => activity.categoryId === categoryId && isSuggestedActivity(activity)
-    )
-    setBankMode(categoryHasSuggestions ? 'suggested' : 'all')
+  // A phase draws on the whole bank, so the drawer opens on every category.
+  const openBank = (phase: { id: number | null; name: string }) => {
+    setTargetPhase(phase)
+    setActiveCategoryId(null)
+    setBankMode(allActivities.some(isSuggestedActivity) ? 'suggested' : 'all')
     setSearch('')
     setCustomDraft({
       name: '',
-      categoryId: String(categoryId),
+      categoryId: String(activityBank[0]?.id ?? ''),
       description: '',
       successCue: '',
       durationMinutes: '5',
@@ -349,6 +362,8 @@ export default function LessonActivityBankBuilder({
         successCue: customDraft.successCue.trim(),
         durationMinutes: Number.isFinite(duration) && duration >= 1 ? String(duration) : '1',
         ledBy: customDraft.ledBy,
+        lessonPhaseId: targetPhase.id,
+        phase: targetPhase.name,
       },
     ])
     setNextSelectionNumber((current) => current + 1)
@@ -356,6 +371,15 @@ export default function LessonActivityBankBuilder({
     setCustomFormOpened(false)
     setCustomErrors({})
   }
+
+  const sections = phaseSections(phases, [...selectedActivities, ...customActivities])
+  const sectionIndex = (row: { lessonPhaseId: number | null }) =>
+    sections.findIndex((section) => section.id === row.lessonPhaseId)
+  // Saved in phase order, so a lesson's activity positions follow its phases.
+  const byPhase = <Row extends { lessonPhaseId: number | null }>(rows: Row[]) =>
+    rows.toSorted((a, b) => sectionIndex(a) - sectionIndex(b))
+  const orderedSelected = byPhase(selectedActivities)
+  const orderedCustom = byPhase(customActivities)
 
   const closeBank = () => {
     setDrawerOpened(false)
@@ -365,7 +389,7 @@ export default function LessonActivityBankBuilder({
 
   return (
     <Stack gap="sm">
-      {selectedActivities.map((selection, index) => (
+      {orderedSelected.map((selection, index) => (
         <Fragment key={`activity-${selection.key}`}>
           <input type="hidden" name={`schoolActivityIds[${index}]`} value={selection.activityId} />
           <input
@@ -374,9 +398,14 @@ export default function LessonActivityBankBuilder({
             value={activityDuration(selection)}
           />
           <input type="hidden" name={`schoolActivityLedBys[${index}]`} value={selection.ledBy} />
+          <input
+            type="hidden"
+            name={`schoolActivityPhaseIds[${index}]`}
+            value={selection.lessonPhaseId ?? ''}
+          />
         </Fragment>
       ))}
-      {customActivities.map((activity, index) => (
+      {orderedCustom.map((activity, index) => (
         <Fragment key={`custom-activity-${activity.key}`}>
           <input type="hidden" name={`customActivityNames[${index}]`} value={activity.name} />
           <input
@@ -400,6 +429,11 @@ export default function LessonActivityBankBuilder({
             value={activityDuration(activity)}
           />
           <input type="hidden" name={`customActivityLedBys[${index}]`} value={activity.ledBy} />
+          <input
+            type="hidden"
+            name={`customActivityPhaseIds[${index}]`}
+            value={activity.lessonPhaseId ?? ''}
+          />
         </Fragment>
       ))}
 
@@ -430,40 +464,45 @@ export default function LessonActivityBankBuilder({
         </Group>
       </Group>
 
-      {activityBank.map((category) => {
-        const selectedForCategory = selectedRows.filter(
-          ({ activity }) => activity.categoryId === category.id
+      {sections.map((section) => {
+        const selectedForPhase = selectedRows.filter(
+          ({ selection }) => selection.lessonPhaseId === section.id
+        )
+        const phaseLabel = section.name
+        const phaseMinutes = selectedForPhase.reduce(
+          (total, { selection }) => total + activityDuration(selection),
+          0
         )
 
         return (
           <Box
-            key={category.id}
+            key={section.key}
+            data-testid={`lesson-phase-${phaseLabel}`}
             p="sm"
             style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 8 }}
           >
             <Group justify="space-between" align="center" mb="xs">
               <Text size="sm" fw={700}>
-                {category.name}
+                {phaseLabel}
               </Text>
               <Text size="xs" c="dimmed">
-                {suggestedCountForCategory(category)} suggested · {category.activities.length}{' '}
-                available
+                {phaseMinutes} min
               </Text>
             </Group>
 
-            {selectedForCategory.length === 0 ? (
+            {selectedForPhase.length === 0 ? (
               <Text size="xs" c="dimmed" mb="xs">
                 Nothing planned yet.
               </Text>
             ) : (
               <Stack gap="xs" mb="xs">
-                {selectedForCategory.map(({ source, selection, activity }) => (
+                {selectedForPhase.map(({ source, selection, activity }, rowIndex) => (
                   <Group
                     key={selection.key}
                     justify="space-between"
                     align="flex-start"
                     gap="sm"
-                    wrap="nowrap"
+                    wrap="wrap"
                     p="xs"
                     draggable={source === 'bank'}
                     onDragStart={() => source === 'bank' && setDraggedActivityKey(selection.key)}
@@ -482,9 +521,18 @@ export default function LessonActivityBankBuilder({
                       color="var(--mantine-color-gray-5)"
                       style={{ flexShrink: 0, marginTop: 3 }}
                     />
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    {/* On a phone the controls wrap below the name instead of squeezing it. */}
+                    <div style={{ flex: '1 1 140px', minWidth: 0 }}>
+                      {section.numbered && selectedForPhase.length > 1 && (
+                        <Text size="xs" fw={700} c="aqua.8" tt="uppercase">
+                          Set {rowIndex + 1}
+                        </Text>
+                      )}
                       <Text size="sm" fw={700}>
                         {activity.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {activity.categoryName}
                       </Text>
                       {activity.successCue && (
                         <Text size="xs" c="dimmed" mt={2}>
@@ -492,7 +540,7 @@ export default function LessonActivityBankBuilder({
                         </Text>
                       )}
                     </div>
-                    <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
+                    <Group gap="sm" wrap="wrap" justify="flex-end" style={{ marginLeft: 'auto' }}>
                       <SegmentedControl
                         size="xs"
                         aria-label={`${activity.name} leader`}
@@ -527,27 +575,27 @@ export default function LessonActivityBankBuilder({
                           MIN
                         </Text>
                       </Group>
+                      <Tooltip label={`Remove ${activity.name}`}>
+                        <ActionIcon
+                          type="button"
+                          variant="subtle"
+                          color="red"
+                          size="sm"
+                          aria-label={`Remove ${activity.name}`}
+                          onClick={() => removeActivity(selection.key)}
+                        >
+                          <IconTrash size={14} />
+                        </ActionIcon>
+                      </Tooltip>
                     </Group>
-                    <Tooltip label={`Remove ${activity.name}`}>
-                      <ActionIcon
-                        type="button"
-                        variant="subtle"
-                        color="red"
-                        size="sm"
-                        aria-label={`Remove ${activity.name}`}
-                        onClick={() => removeActivity(selection.key)}
-                      >
-                        <IconTrash size={14} />
-                      </ActionIcon>
-                    </Tooltip>
                   </Group>
                 ))}
               </Stack>
             )}
 
-            {selectedForCategory.length > 1 && (
+            {selectedForPhase.length > 1 && (
               <Text size="xs" c="dimmed" mb="xs">
-                Drag to reorder within this category.
+                Drag to reorder within this phase.
               </Text>
             )}
 
@@ -557,10 +605,10 @@ export default function LessonActivityBankBuilder({
               size="xs"
               fullWidth
               leftSection={<IconPlus size={14} />}
-              onClick={() => openBank(category.id)}
+              onClick={() => openBank({ id: section.id, name: section.name })}
               style={{ borderStyle: 'dashed' }}
             >
-              Add to {category.name}
+              Add to {phaseLabel}
             </Button>
           </Box>
         )
@@ -573,7 +621,7 @@ export default function LessonActivityBankBuilder({
         size="lg"
         title={
           <Text fw={800} size="lg">
-            Activity bank
+            Activity bank{targetPhase.name ? ` · ${targetPhase.name}` : ''}
           </Text>
         }
         overlayProps={{ backgroundOpacity: 0.45 }}

@@ -31,6 +31,7 @@ export const controllers = {
   Invitations: () => import('#controllers/invitations_controller'),
   Learners: () => import('#controllers/learners_controller'),
   LessonBookings: () => import('#controllers/lesson_bookings_controller'),
+  LessonPhases: () => import('#controllers/lesson_phases_controller'),
   LessonSchedules: () => import('#controllers/lesson_schedules_controller'),
   LevelCurricula: () => import('#controllers/level_curricula_controller'),
   LevelInstructors: () => import('#controllers/level_instructors_controller'),

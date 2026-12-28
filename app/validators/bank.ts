@@ -105,3 +105,17 @@ export const updateSchoolActivityTagValidator = vine.create({
     .in([...ACTIVITY_TAG_COLORS])
     .optional(),
 })
+
+export const storeLessonPhaseValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(60),
+})
+
+export const updateLessonPhaseValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(60),
+  numbered: vine.boolean(),
+  isActive: vine.boolean(),
+})
+
+export const moveLessonPhaseValidator = vine.create({
+  direction: vine.enum(['up', 'down']),
+})

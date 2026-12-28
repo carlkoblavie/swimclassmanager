@@ -248,7 +248,11 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
   const isDesktop = useMediaQuery('(min-width: 48em)', undefined, {
     getInitialValueInEffect: false,
   })
-  const rail = collapsed && Boolean(isDesktop)
+  // A phone held sideways is wide enough for the sidebar but too short for it: it gets the rail.
+  const isShortScreen = useMediaQuery('(min-width: 48em) and (max-height: 31.25em)', undefined, {
+    getInitialValueInEffect: false,
+  })
+  const rail = Boolean(isDesktop) && (collapsed || Boolean(isShortScreen))
   useFlashToasts(children)
 
   const { user, activeSchool, availableSchools, activeRole } = children.props
@@ -271,6 +275,7 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
               <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
               <Tooltip label={collapsed ? 'Expand menu' : 'Collapse menu'}>
                 <ActionIcon
+                  display={isShortScreen ? 'none' : undefined}
                   visibleFrom="sm"
                   variant="subtle"
                   color="gray"

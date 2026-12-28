@@ -43,6 +43,7 @@ export default class ProgramsController {
       // The class pane's class page (see ClassPageService), when the class runs this term.
       swimmingClass: null,
       activityBank: [],
+      lessonPhases: [],
       lessonSkillBank: [],
       canManageLessons: false,
       roster: null,

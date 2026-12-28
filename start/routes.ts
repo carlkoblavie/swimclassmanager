@@ -261,7 +261,7 @@ router
   .use(middleware.activeSchool())
   .use(middleware.authorize('program.manage'))
 
-// School settings — swim years and terms, managed by Admin/Head Coach.
+// School settings — swim years and terms, age groups and lesson phases, managed by Admin/Head Coach.
 router
   .group(() => {
     router
@@ -273,6 +273,16 @@ router
       .resource('age-groups', controllers.SchoolAgeGroups)
       .only(['store', 'update', 'destroy'])
       .as('school_age_groups')
+      .where('id', router.matchers.number())
+
+    router.post('lesson-phases', [controllers.LessonPhases, 'store']).as('lesson_phases.store')
+    router
+      .patch('lesson-phases/:id', [controllers.LessonPhases, 'update'])
+      .as('lesson_phases.update')
+      .where('id', router.matchers.number())
+    router
+      .post('lesson-phases/:id/move', [controllers.LessonPhases, 'move'])
+      .as('lesson_phases.move')
       .where('id', router.matchers.number())
   })
   .prefix('settings')

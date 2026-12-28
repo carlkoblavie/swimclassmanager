@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import LessonPhaseService, { lessonPhaseOption } from '#services/lesson_phase_service'
 import type { HttpContext } from '@adonisjs/core/http'
 import School from '#models/school'
 import SwimYear from '#models/swim_year'
@@ -21,7 +22,13 @@ export default class SwimYearsController {
       .preload('terms', (termsQuery) => termsQuery.withCount('swimmingClasses').orderBy('position'))
       .orderBy('startsOn', 'desc')
 
+    const lessonPhases = await new LessonPhaseService().forOrganisation(
+      user.activeOrganisationId!,
+      { includeInactive: true }
+    )
+
     return inertia.render('settings/swim_years', {
+      lessonPhases: lessonPhases.map(lessonPhaseOption),
       swimYears: SwimYearTransformer.transform(swimYears),
       ageGroups: (await ageGroups.allForOrganisation(user.activeOrganisationId!)).map((group) => ({
         id: group.id,

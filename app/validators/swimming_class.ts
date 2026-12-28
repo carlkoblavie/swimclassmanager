@@ -38,6 +38,9 @@ export const storeClassLessonValidator = vine.create({
   schoolActivityLedBys: vine
     .array(vine.number().withoutDecimals().in(LESSON_ACTIVITY_LEADER_VALUES))
     .optional(),
+  schoolActivityPhaseIds: vine
+    .array(vine.number().withoutDecimals().positive().nullable())
+    .optional(),
   customActivityNames: vine.array(vine.string().trim().minLength(1).maxLength(120)).optional(),
   customActivityCategoryIds: vine.array(vine.number().withoutDecimals().positive()).optional(),
   customActivityDescriptions: vine
@@ -47,6 +50,9 @@ export const storeClassLessonValidator = vine.create({
   customActivityDurations: vine.array(vine.number().withoutDecimals().positive()).optional(),
   customActivityLedBys: vine
     .array(vine.number().withoutDecimals().in(LESSON_ACTIVITY_LEADER_VALUES))
+    .optional(),
+  customActivityPhaseIds: vine
+    .array(vine.number().withoutDecimals().positive().nullable())
     .optional(),
   notes: vine.string().trim().maxLength(2000).nullable().optional(),
   observation: vine.string().trim().maxLength(2000).nullable().optional(),
@@ -59,6 +65,9 @@ export const updateLessonActivitiesValidator = vine.create({
   schoolActivityLedBys: vine
     .array(vine.number().withoutDecimals().in(LESSON_ACTIVITY_LEADER_VALUES))
     .optional(),
+  schoolActivityPhaseIds: vine
+    .array(vine.number().withoutDecimals().positive().nullable())
+    .optional(),
   customActivityNames: vine.array(vine.string().trim().minLength(1).maxLength(120)).optional(),
   customActivityCategoryIds: vine.array(vine.number().withoutDecimals().positive()).optional(),
   customActivityDescriptions: vine
@@ -68,6 +77,9 @@ export const updateLessonActivitiesValidator = vine.create({
   customActivityDurations: vine.array(vine.number().withoutDecimals().positive()).optional(),
   customActivityLedBys: vine
     .array(vine.number().withoutDecimals().in(LESSON_ACTIVITY_LEADER_VALUES))
+    .optional(),
+  customActivityPhaseIds: vine
+    .array(vine.number().withoutDecimals().positive().nullable())
     .optional(),
 })
 

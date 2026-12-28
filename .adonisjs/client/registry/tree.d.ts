@@ -131,6 +131,11 @@ export interface ApiDefinition {
     update: typeof routes['school_age_groups.update']
     destroy: typeof routes['school_age_groups.destroy']
   }
+  lessonPhases: {
+    store: typeof routes['lesson_phases.store']
+    update: typeof routes['lesson_phases.update']
+    move: typeof routes['lesson_phases.move']
+  }
   skillBank: {
     index: typeof routes['skill_bank.index']
     store: typeof routes['skill_bank.store']

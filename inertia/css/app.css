@@ -8,7 +8,8 @@
   color: var(--mantine-color-aqua-6);
 }
 
-@media (width < 48em) {
+/* The phone drawer, and the rail on a phone held sideways, scroll on their own. */
+@media (width < 48em), (height <= 31.25em) {
   .app-navbar {
     overflow-y: auto;
     overscroll-behavior-y: contain;

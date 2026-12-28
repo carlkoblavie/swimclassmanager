@@ -23,10 +23,13 @@ import { Form } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
+import LessonPhasesSettings from '~/components/lesson_phases_settings'
+import type { LessonPhaseOption } from '~/utils/lesson_phases'
 
 type PageProps = InertiaProps<{
   swimYears: Data.SwimYear[]
   ageGroups: AgeGroup[]
+  lessonPhases: LessonPhaseOption[]
 }>
 
 type AgeGroup = {
@@ -313,7 +316,7 @@ function SwimYearForm({ swimYear, onClose }: { swimYear?: Data.SwimYear; onClose
   )
 }
 
-export default function SwimYearsSettings({ swimYears, ageGroups }: PageProps) {
+export default function SwimYearsSettings({ swimYears, ageGroups, lessonPhases }: PageProps) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [creatingAgeGroup, setCreatingAgeGroup] = useState(false)
@@ -331,7 +334,8 @@ export default function SwimYearsSettings({ swimYears, ageGroups }: PageProps) {
             </Text>
             <Title order={1}>School settings</Title>
             <Text c="dimmed" size="sm" maw="60ch">
-              Set the school calendar and the learner age groups used by activity bank filters.
+              Set the school calendar, the learner age groups used by activity bank filters, and the
+              phases of a lesson plan.
             </Text>
           </div>
         </Group>
@@ -566,6 +570,8 @@ export default function SwimYearsSettings({ swimYears, ageGroups }: PageProps) {
             )}
           </Card>
         </Stack>
+
+        <LessonPhasesSettings phases={lessonPhases} />
       </Stack>
     </Container>
   )

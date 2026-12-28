@@ -14,6 +14,7 @@ import {
 } from '@mantine/core'
 import { IconPlus, IconX } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
+import type { LessonPhaseOption } from '~/utils/lesson_phases'
 import LessonActivityBankBuilder from '~/components/lesson_activity_bank_builder'
 
 type Lesson = Data.SwimmingClass['lessons'][number]
@@ -29,12 +30,14 @@ export default function EditLessonForm({
   lesson,
   skills,
   activityBank,
+  phases,
   durationMinutes,
   onCancel,
 }: {
   lesson: Lesson
   skills: Data.SwimmingClass['skills']
   activityBank: Data.SchoolActivityCategory[]
+  phases: LessonPhaseOption[]
   durationMinutes: number
   onCancel: () => void
 }) {
@@ -67,6 +70,7 @@ export default function EditLessonForm({
           ))}
           <LessonActivityBankBuilder
             activityBank={activityBank}
+            phases={phases}
             durationMinutes={durationMinutes}
             initialActivities={lesson.activities.flatMap((activity) =>
               activity.schoolActivityId
@@ -75,6 +79,8 @@ export default function EditLessonForm({
                       schoolActivityId: activity.schoolActivityId,
                       durationMinutes: activity.durationMinutes,
                       ledBy: activity.ledBy,
+                      lessonPhaseId: activity.lessonPhaseId,
+                      phase: activity.phase,
                     },
                   ]
                 : []

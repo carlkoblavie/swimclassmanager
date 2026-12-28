@@ -137,11 +137,14 @@ test.group('Class lessons', (group) => {
     await page.assertVisible('text=Hip rotation')
     await page.assertVisible('text=Pass: Smooth circles both directions')
     await page.getByLabel('Lesson objectives').fill('Practise a calm float and safe recovery.')
-    await page.getByRole('button', { name: 'Add to Warm Up' }).click()
+    // Added to Main first, but Starter comes first in the plan.
+    await page.getByRole('button', { name: 'Add to Main' }).click()
     await page.getByRole('button', { name: 'Add', exact: true }).first().click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Add to Starter' }).click()
     await page.getByRole('button', { name: 'Add again' }).first().click()
     await page.keyboard.press('Escape')
-    await page.getByRole('spinbutton').first().fill('0')
+    await page.getByTestId('lesson-phase-Starter').getByRole('spinbutton').fill('0')
     await page.getByLabel('Lesson notes (optional)').fill('Focus on slow, relaxed rotation.')
     await page.getByRole('button', { name: 'Plan next lesson' }).click()
 
@@ -159,10 +162,14 @@ test.group('Class lessons', (group) => {
       notes: 'Focus on slow, relaxed rotation.',
     })
     await db.assertHas('lesson_activities', {
+      phase: 'Starter',
+      position: 1,
       duration_minutes: 1,
       led_by: LessonActivityLeader.MIXED,
     })
+    await db.assertHas('lesson_activities', { phase: 'Main', position: 2 })
     await db.assertCount('lesson_activities', 2)
+    await page.assertVisible(page.getByText('Starter (1 min', { exact: false }))
   })
 
   test('a manager creates a custom activity from the lesson drawer', async ({
@@ -176,7 +183,7 @@ test.group('Class lessons', (group) => {
 
     const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
     await page.getByLabel('Lesson objectives').fill('Practise a custom balance activity.')
-    await page.getByRole('button', { name: 'Add to Warm Up' }).click()
+    await page.getByRole('button', { name: 'Add to Starter' }).click()
     await page.getByRole('button', { name: 'Add custom activity' }).click()
     await page.getByLabel('Activity name').fill('Wall balance float')
     await page.getByLabel('Custom activity duration minutes').fill('7')
@@ -242,7 +249,7 @@ test.group('Class lessons', (group) => {
     await page.assertVisible(page.getByText('02', { exact: true }))
   })
 
-  test("a lesson shows its cycle, the swim year term whose dates cover it", async ({
+  test('a lesson shows its cycle, the swim year term whose dates cover it', async ({
     visit,
     route,
     browserContext,
@@ -367,7 +374,7 @@ test.group('Class lessons', (group) => {
     await page.assertVisible('text=Pass')
     await page.assertVisible('text=Smooth circles both directions')
     await page.getByLabel('Lesson objectives').first().fill('Recover to the wall after floating.')
-    await page.getByRole('button', { name: 'Add to Warm Up' }).first().click()
+    await page.getByRole('button', { name: 'Add to Starter' }).first().click()
     await page.getByRole('button', { name: 'Add', exact: true }).first().click()
     await page.keyboard.press('Escape')
     await page.getByRole('spinbutton').first().fill('11')

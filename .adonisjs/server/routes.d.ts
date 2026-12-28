@@ -71,6 +71,9 @@ export type ScannedRoutes = {
     'school_age_groups.store': { paramsTuple?: []; params?: {} }
     'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_phases.store': { paramsTuple?: []; params?: {} }
+    'lesson_phases.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_phases.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'skill_bank.store': { paramsTuple?: []; params?: {} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -245,6 +248,8 @@ export type ScannedRoutes = {
     'plans.store': { paramsTuple?: []; params?: {} }
     'swim_years.store': { paramsTuple?: []; params?: {} }
     'school_age_groups.store': { paramsTuple?: []; params?: {} }
+    'lesson_phases.store': { paramsTuple?: []; params?: {} }
+    'lesson_phases.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.store': { paramsTuple?: []; params?: {} }
     'skill_bank_families.store': { paramsTuple?: []; params?: {} }
     'activity_bank.store': { paramsTuple?: []; params?: {} }
@@ -277,6 +282,7 @@ export type ScannedRoutes = {
     'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'lesson_phases.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'bank_packs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank_families.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

@@ -20,6 +20,7 @@ import { router, usePage } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
+import { type LessonPhaseOption, phaseSections } from '~/utils/lesson_phases'
 import { Guard } from '~/utils/permissions'
 import EditLessonForm from '~/components/edit_lesson_form'
 import EditLessonActivitiesForm from '~/components/edit_lesson_activities_form'
@@ -42,6 +43,8 @@ function todayIso() {
 export type ClassPage = {
   swimmingClass: Data.SwimmingClass
   activityBank: Data.SchoolActivityCategory[]
+  // The organisation's active lesson phases, in order.
+  lessonPhases: LessonPhaseOption[]
   // Bank skills named by this class's lessons (a lesson keeps its skills after the
   // curriculum class drops them).
   lessonSkillBank: Data.SwimmingClass['skills']
@@ -73,18 +76,47 @@ function instructorBadges(instructors: ClassInstructor[]) {
   )
 }
 
-function lessonActivityGroups(lesson: Lesson, skills: Data.SwimmingClass['skills']) {
-  const groups = new Map<string, Lesson['activities']>()
+/**
+ * A lesson's activities by phase, in the organisation's phase order. Lessons planned before
+ * phases existed group by activity category, as they always did.
+ */
+function lessonActivityGroups(
+  lesson: Lesson,
+  skills: Data.SwimmingClass['skills'],
+  phases: LessonPhaseOption[]
+) {
+  const activities = lesson.activities.toSorted((a, b) => a.position - b.position)
+  const minutesOf = (group: Lesson['activities']) =>
+    group.reduce((total, activity) => total + (activity.durationMinutes ?? 0), 0)
 
-  for (const activity of lesson.activities.toSorted((a, b) => a.position - b.position)) {
+  if (activities.some((activity) => activity.lessonPhaseId !== null)) {
+    return phaseSections(phases, activities)
+      .map((section) => {
+        const group = activities.filter((activity) => activity.lessonPhaseId === section.id)
+        return {
+          name: section.name,
+          numbered: section.numbered,
+          activities: group,
+          minutes: minutesOf(group),
+        }
+      })
+      .filter((group) => group.activities.length > 0)
+  }
+
+  const groups = new Map<string, Lesson['activities']>()
+  for (const activity of activities) {
     const skill = activity.skillId
       ? skills.find((candidate) => candidate.id === activity.skillId)
       : undefined
     const groupName = activity.categoryName ?? skill?.name ?? 'Other activities'
     groups.set(groupName, [...(groups.get(groupName) ?? []), activity])
   }
-
-  return [...groups.entries()].map(([name, activities]) => ({ name, activities }))
+  return [...groups.entries()].map(([name, group]) => ({
+    name,
+    numbered: false,
+    activities: group,
+    minutes: minutesOf(group),
+  }))
 }
 
 function lessonPlannedMinutes(lesson: Lesson) {
@@ -193,6 +225,7 @@ function lessonTimeRange(
 export default function ClassPageBody({
   swimmingClass,
   activityBank,
+  lessonPhases,
   lessonSkillBank,
   canManageLessons,
   roster,
@@ -865,36 +898,43 @@ export default function ClassPageBody({
                         </Table.Tr>
                       </Table.Thead>
                       <Table.Tbody>
-                        {lessonActivityGroups(lesson, skillsForLessons).flatMap((group) =>
-                          group.activities.map((activity, activityIndex) => (
-                            <Table.Tr key={activity.id}>
-                              <Table.Td>
-                                {activityIndex === 0 && (
-                                  <Text size="sm" fw={800}>
-                                    {group.name}:
+                        {lessonActivityGroups(lesson, skillsForLessons, lessonPhases).flatMap(
+                          (group) =>
+                            group.activities.map((activity, activityIndex) => (
+                              <Table.Tr key={activity.id}>
+                                <Table.Td>
+                                  {activityIndex === 0 && (
+                                    <Text size="sm" fw={800}>
+                                      {group.name}
+                                      {group.minutes > 0 ? ` (${group.minutes} mins)` : ''}:
+                                    </Text>
+                                  )}
+                                  {group.numbered && group.activities.length > 1 && (
+                                    <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+                                      Set {activityIndex + 1}
+                                    </Text>
+                                  )}
+                                  <Text size="sm">{activity.name}</Text>
+                                </Table.Td>
+                                <Table.Td data-label="Teaching points">
+                                  <Text size="sm">
+                                    {activity.successCue || activity.description || '—'}
                                   </Text>
-                                )}
-                                <Text size="sm">{activity.name}</Text>
-                              </Table.Td>
-                              <Table.Td data-label="Teaching points">
-                                <Text size="sm">
-                                  {activity.successCue || activity.description || '—'}
-                                </Text>
-                              </Table.Td>
-                              <Table.Td data-label="Organisation">
-                                <Text size="sm">
-                                  {lessonActivityLeaderLabel(activity.ledBy) ?? 'All together'}
-                                </Text>
-                              </Table.Td>
-                              <Table.Td data-label="Duration">
-                                <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
-                                  {activity.durationMinutes
-                                    ? `${activity.durationMinutes} ${activity.durationMinutes === 1 ? 'min' : 'mins'}`
-                                    : '—'}
-                                </Text>
-                              </Table.Td>
-                            </Table.Tr>
-                          ))
+                                </Table.Td>
+                                <Table.Td data-label="Organisation">
+                                  <Text size="sm">
+                                    {lessonActivityLeaderLabel(activity.ledBy) ?? 'All together'}
+                                  </Text>
+                                </Table.Td>
+                                <Table.Td data-label="Duration">
+                                  <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
+                                    {activity.durationMinutes
+                                      ? `${activity.durationMinutes} ${activity.durationMinutes === 1 ? 'min' : 'mins'}`
+                                      : '—'}
+                                  </Text>
+                                </Table.Td>
+                              </Table.Tr>
+                            ))
                         )}
                       </Table.Tbody>
                     </Table>
@@ -967,6 +1007,7 @@ export default function ClassPageBody({
                     lesson={lesson}
                     skills={skillsForLessons}
                     activityBank={activityBank}
+                    phases={lessonPhases}
                     durationMinutes={lesson.durationMinutes}
                     onCancel={() => setEditingLessonId(null)}
                   />
@@ -975,6 +1016,7 @@ export default function ClassPageBody({
                   <EditLessonActivitiesForm
                     lesson={lesson}
                     activityBank={activityBank}
+                    phases={lessonPhases}
                     durationMinutes={lesson.durationMinutes}
                     onCancel={() => setEditingActivitiesLessonId(null)}
                   />

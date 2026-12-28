@@ -35,6 +35,7 @@ type PageProps = InertiaProps<{
   // there is none).
   swimmingClass: ClassPage['swimmingClass'] | null
   activityBank: ClassPage['activityBank']
+  lessonPhases: ClassPage['lessonPhases']
   lessonSkillBank: ClassPage['lessonSkillBank']
   canManageLessons: boolean
   roster: ClassPage['roster']
@@ -63,6 +64,7 @@ export default function ProgramsIndex({
   stageRows,
   swimmingClass,
   activityBank,
+  lessonPhases,
   lessonSkillBank,
   canManageLessons,
   roster,
@@ -116,7 +118,14 @@ export default function ProgramsIndex({
         level={level}
         classPage={
           swimmingClass
-            ? { swimmingClass, activityBank, lessonSkillBank, canManageLessons, roster }
+            ? {
+                swimmingClass,
+                activityBank,
+                lessonPhases,
+                lessonSkillBank,
+                canManageLessons,
+                roster,
+              }
             : null
         }
         stageRows={stageRows}

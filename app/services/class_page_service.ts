@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import LessonPhaseService, { lessonPhaseOption } from '#services/lesson_phase_service'
 import SkillBankSkill from '#models/skill_bank_skill'
 import StageInstructor from '#models/stage_instructor'
 import SwimmingClass from '#models/swimming_class'
@@ -140,6 +141,9 @@ export default class ClassPageService {
         schoolTerms
       ),
       activityBank: SchoolActivityCategoryTransformer.transform(bank),
+      lessonPhases: (await new LessonPhaseService().forOrganisation(user.activeOrganisationId!)).map(
+        lessonPhaseOption
+      ),
       lessonSkillBank: lessonSkillBank.map(skillContent),
       canManageLessons,
       roster,
