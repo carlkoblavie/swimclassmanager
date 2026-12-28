@@ -1271,10 +1271,64 @@
     background: #fff !important;
   }
 
+  /* The printed lesson is the standard lesson plan sheet, not the on-screen card. */
+  body[data-print-lesson] .lesson-printing > :not(.lesson-plan-sheet) {
+    display: none !important;
+  }
+
+  body[data-print-lesson] .lesson-printing > .lesson-plan-sheet {
+    display: block;
+  }
+
   body[data-print-lesson] .lesson-printing {
     width: 100% !important;
     max-width: none !important;
     border: 0 !important;
     box-shadow: none !important;
   }
+}
+
+/* The standard lesson plan sheet (LessonPlanPrintSheet): only shown when printing one lesson. */
+.lesson-plan-sheet {
+  display: none;
+  color: #000;
+  font-size: 11pt;
+  line-height: 1.45;
+}
+
+.lesson-plan-sheet h1 {
+  font-size: 15pt;
+  text-transform: uppercase;
+  margin: 0 0 14pt;
+}
+
+.lesson-plan-sheet h2 {
+  font-size: 11pt;
+  text-transform: uppercase;
+  margin: 14pt 0 4pt;
+  padding-bottom: 2pt;
+  border-bottom: 1px solid #000;
+}
+
+.lesson-plan-sheet h3 {
+  font-size: 11pt;
+  text-transform: uppercase;
+  margin: 12pt 0 4pt;
+}
+
+.lesson-plan-sheet p {
+  margin: 0 0 3pt;
+}
+
+.lesson-plan-sheet-row span + span::before {
+  content: ' | ';
+}
+
+.lesson-plan-sheet-activity {
+  margin-bottom: 8pt;
+  break-inside: avoid;
+}
+
+.lesson-plan-sheet-set {
+  font-weight: 700;
 }

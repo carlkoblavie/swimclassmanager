@@ -14,13 +14,7 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core'
-import {
-  IconCalendar,
-  IconFileTypePdf,
-  IconPencil,
-  IconPrinter,
-  IconTrash,
-} from '@tabler/icons-react'
+import { IconCalendar, IconPencil, IconPrinter, IconTrash } from '@tabler/icons-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
@@ -196,6 +190,123 @@ function printLesson(button: HTMLElement, title: string) {
   document.title = title
   window.addEventListener('afterprint', cleanUp)
   window.print()
+}
+
+/**
+ * The printed lesson plan, laid out like the swim school's standard lesson plan document:
+ * class details, lesson details, then each phase with its activities' name, purpose and notes.
+ * Hidden on screen; printLesson shows it in place of the on-screen card.
+ */
+function LessonPlanPrintSheet({
+  lesson,
+  swimmingClass,
+  skills,
+  groups,
+  timeRange,
+}: {
+  lesson: Lesson
+  swimmingClass: Data.SwimmingClass
+  skills: Data.SwimmingClass['skills']
+  groups: ReturnType<typeof lessonActivityGroups>
+  timeRange: string | null
+}) {
+  const mins = (value: number) => `${value}${value === 1 ? 'min' : 'mins'}`
+  const instructor = lesson.leadInstructor?.label ?? swimmingClass.leadInstructor?.label
+  const line = (items: [string, string | null | undefined][]) =>
+    items
+      .filter((item): item is [string, string] => Boolean(item[1]))
+      .map(([label, value]) => (
+        <span key={label}>
+          <b>{label}:</b> {value}
+        </span>
+      ))
+
+  return (
+    <div className="lesson-plan-sheet">
+      <h1>Swim school lesson plan</h1>
+
+      <h2>Class details</h2>
+      <p className="lesson-plan-sheet-row">
+        {line([
+          ['Class', swimmingClass.name],
+          ['Main idea', swimmingClass.aim],
+          ['Skill focus', skills.map((skill) => skill.name).join(', ')],
+        ])}
+      </p>
+
+      <h2>Lesson details</h2>
+      <p className="lesson-plan-sheet-row">
+        {line([
+          ['Level', swimmingClass.level?.name],
+          ['Stage', swimmingClass.stage?.name],
+          ['Lesson code', lessonPlanCode(lesson)],
+          ['Lesson duration', lesson.durationMinutes ? mins(lesson.durationMinutes) : null],
+        ])}
+      </p>
+      <p className="lesson-plan-sheet-row">
+        {line([
+          ['Date', lesson.date.formatted],
+          ['Time', timeRange],
+          ['Instructor', instructor],
+          ['Location', lesson.location],
+        ])}
+      </p>
+      {formatObjectives(lesson.objectives) && (
+        <p>
+          <b>Lesson objective:</b> {formatObjectives(lesson.objectives)}
+        </p>
+      )}
+      {lesson.equipment.length > 0 && (
+        <p>
+          <b>Resource materials:</b> {lesson.equipment.join(', ')}
+        </p>
+      )}
+
+      <h2>Plan details</h2>
+      {groups.length === 0 && <p>No activities planned yet.</p>}
+      {groups.map((group, groupIndex) => (
+        <section key={group.name} className="lesson-plan-sheet-phase">
+          <h3>
+            {groupIndex + 1}.0 {group.name}
+            {group.minutes > 0 ? ` (${mins(group.minutes)})` : ''}
+          </h3>
+          {group.activities.map((activity, activityIndex) => (
+            <div key={activity.id} className="lesson-plan-sheet-activity">
+              {group.numbered && group.activities.length > 1 && (
+                <p className="lesson-plan-sheet-set">
+                  Set {activityIndex + 1}
+                  {activity.durationMinutes ? `: ${mins(activity.durationMinutes)}` : ''}
+                </p>
+              )}
+              <p>
+                <b>Activity name:</b> {activity.name}
+              </p>
+              {activity.description && (
+                <p>
+                  <b>Purpose:</b> {activity.description}
+                </p>
+              )}
+              {lessonActivityLeaderLabel(activity.ledBy) && (
+                <p>
+                  <b>Activity band:</b> {lessonActivityLeaderLabel(activity.ledBy)}
+                </p>
+              )}
+              {activity.successCue && (
+                <p>
+                  <b>Notes:</b> {activity.successCue}
+                </p>
+              )}
+            </div>
+          ))}
+        </section>
+      ))}
+      {lesson.notes && (
+        <p>
+          <b>Lesson notes:</b> {lesson.notes}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function lessonPlanCode(lesson: Lesson) {
@@ -601,6 +712,13 @@ export default function ClassPageBody({
 
           return (
             <Card className="lesson-print-card record-panel" key={lesson.id} padding={0}>
+              <LessonPlanPrintSheet
+                lesson={lesson}
+                swimmingClass={swimmingClass}
+                skills={lessonSkills(lesson, skillsForLessons, lessonSkillBank)}
+                groups={lessonActivityGroups(lesson, skillsForLessons, lessonPhases)}
+                timeRange={timeRange}
+              />
               <Group className="screen-only" gap="md" p="md" px="lg" align="center">
                 <ThemeIcon variant="light" radius="md" size={30}>
                   <Text size="xs" fw={800}>
@@ -664,16 +782,6 @@ export default function ClassPageBody({
                   >
                     Print
                   </Button>
-                  <Tooltip label="Choose Save as PDF in the print window">
-                    <Button
-                      type="button"
-                      variant="default"
-                      leftSection={<IconFileTypePdf size={16} />}
-                      onClick={(event) => printLesson(event.currentTarget, lessonPrintTitle)}
-                    >
-                      Save as PDF
-                    </Button>
-                  </Tooltip>
                   {isPastOrToday && (
                     <Guard for="lesson.activities.manage">
                       <Button variant="light" onClick={() => setAttendanceLessonId(lesson.id)}>
