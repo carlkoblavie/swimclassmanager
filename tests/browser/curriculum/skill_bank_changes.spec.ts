@@ -37,6 +37,7 @@ async function curriculumUsingFrontFloat(organisationId: number) {
     organisationId,
     name: 'Floating',
     durationMinutes: 30,
+    lessonsCount: 8,
   })
   const placement = await CurriculumStageClass.create({
     curriculumId: curriculum.id,

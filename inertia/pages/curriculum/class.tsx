@@ -1,15 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Link } from '@inertiajs/react'
-import {
-  Button,
-  Group,
-  Modal,
-  Stack,
-  Text,
-  TextInput,
-  VisuallyHidden,
-} from '@mantine/core'
+import { Button, Group, Modal, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import CurriculumShell, { type CurriculumTreeNode } from '~/components/curriculum/curriculum_shell'
@@ -48,6 +40,8 @@ type PageProps = InertiaProps<{
     id: number
     name: string
     durationMinutes: number
+    /** Lessons per cycle; null only for a class made before it was required. */
+    lessonsCount: number | null
     mainObjective: string | null
   }
   goals: { id: number; text: string }[]
@@ -152,16 +146,32 @@ function NeighbourLink({
 }
 
 /**
- * The editable minutes pill: saves the class duration on Enter or when it loses
- * focus after a change. Out-of-range values and server errors show under it.
+ * An editable number pill on the class: saves on Enter or when it loses focus after a change.
+ * Out-of-range values and server errors show under it.
  */
-function DurationPill({ classId, minutes }: { classId: number; minutes: number }) {
+function NumberPill({
+  classId,
+  field,
+  value,
+  unit,
+  label,
+  max,
+  icon,
+}: {
+  classId: number
+  field: 'durationMinutes' | 'lessonsCount'
+  value: number | null
+  unit: string
+  label: string
+  max: number
+  icon: string
+}) {
   return (
-    <Form key={minutes} route="curriculum_classes.update" routeParams={{ id: classId }}>
+    <Form key={value ?? 'none'} route="curriculum_classes.update" routeParams={{ id: classId }}>
       {({ processing, errors }) => (
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label
-            className={`${classes.pill} ${errors.durationMinutes ? classes.pillInvalid : ''}`}
+            className={`${classes.pill} ${errors[field] ? classes.pillInvalid : ''}`}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -173,21 +183,22 @@ function DurationPill({ classId, minutes }: { classId: number; minutes: number }
               opacity: processing ? 0.6 : 1,
             }}
           >
-            <PathIcon d={paths.clock} size={13} strokeWidth={2.2} color="#8592a6" />
+            <PathIcon d={icon} size={13} strokeWidth={2.2} color="#8592a6" />
             <input
-              name="durationMinutes"
+              name={field}
               type="number"
               min={1}
-              max={600}
+              max={max}
               required
-              defaultValue={minutes}
-              aria-label="Duration in minutes"
-              aria-invalid={errors.durationMinutes ? true : undefined}
-              aria-describedby={errors.durationMinutes ? 'duration-error' : undefined}
+              defaultValue={value ?? ''}
+              placeholder="–"
+              aria-label={label}
+              aria-invalid={errors[field] ? true : undefined}
+              aria-describedby={errors[field] ? `${field}-error` : undefined}
               className={classes.number}
               onBlur={(event) => {
                 const input = event.currentTarget
-                if (input.value === String(minutes)) {
+                if (input.value === String(value ?? '')) {
                   return
                 }
                 if (!input.checkValidity()) {
@@ -209,15 +220,15 @@ function DurationPill({ classId, minutes }: { classId: number; minutes: number }
                 MozAppearance: 'textfield',
               }}
             />
-            <span style={{ fontSize: 12, color: ui.faint }}>min</span>
+            <span style={{ fontSize: 12, color: ui.faint }}>{unit}</span>
           </label>
-          {errors.durationMinutes && (
+          {errors[field] && (
             <span
-              id="duration-error"
+              id={`${field}-error`}
               role="alert"
               style={{ maxWidth: 160, fontSize: 12, color: '#c92a2a' }}
             >
-              {errors.durationMinutes}
+              {errors[field]}
             </span>
           )}
         </div>
@@ -318,7 +329,24 @@ export default function CurriculumClassPage({
             </h2>
           </div>
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
-            <DurationPill classId={curriculumClass.id} minutes={minutes} />
+            <NumberPill
+              classId={curriculumClass.id}
+              field="durationMinutes"
+              value={minutes}
+              unit="min"
+              label="Duration in minutes"
+              max={600}
+              icon={paths.clock}
+            />
+            <NumberPill
+              classId={curriculumClass.id}
+              field="lessonsCount"
+              value={curriculumClass.lessonsCount}
+              unit="lessons"
+              label="Number of lessons per cycle"
+              max={200}
+              icon={paths.clock}
+            />
             <button
               type="button"
               className={classes.row}
@@ -759,6 +787,7 @@ export default function CurriculumClassPage({
         initial={{
           name: curriculumClass.name,
           durationMinutes: curriculumClass.durationMinutes,
+          lessonsCount: curriculumClass.lessonsCount,
           mainObjective: curriculumClass.mainObjective ?? '',
           goals: goals.map((goal) => goal.text),
           skillIds: skills.map((skill) => skill.id),

@@ -100,6 +100,7 @@ export default class CurriculumStagesController {
         name: placement.curriculumClass.name,
         mainObjective: placement.curriculumClass.mainObjective,
         durationMinutes: placement.curriculumClass.durationMinutes,
+        lessonsCount: placement.curriculumClass.lessonsCount,
         goalCount: Number(placement.curriculumClass.$extras.goals_count ?? 0),
         skillCount: placement.curriculumClass.skills.length,
       })),

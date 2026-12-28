@@ -141,9 +141,9 @@ export default class ClassPageService {
         schoolTerms
       ),
       activityBank: SchoolActivityCategoryTransformer.transform(bank),
-      lessonPhases: (await new LessonPhaseService().forOrganisation(user.activeOrganisationId!)).map(
-        lessonPhaseOption
-      ),
+      lessonPhases: (
+        await new LessonPhaseService().forOrganisation(user.activeOrganisationId!)
+      ).map(lessonPhaseOption),
       lessonSkillBank: lessonSkillBank.map(skillContent),
       canManageLessons,
       roster,

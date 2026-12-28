@@ -31,6 +31,7 @@ async function stageWithClass(organisationId: number) {
     organisationId,
     name: 'Kicking',
     durationMinutes: 30,
+    lessonsCount: 8,
   })
   const placement = await CurriculumStageClass.create({
     curriculumId: curriculum.id,

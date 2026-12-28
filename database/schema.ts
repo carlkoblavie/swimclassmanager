@@ -222,6 +222,7 @@ export class CurriculumClassSchema extends BaseModel {
     'createdAt',
     'durationMinutes',
     'id',
+    'lessonsCount',
     'mainObjective',
     'name',
     'organisationId',
@@ -234,6 +235,8 @@ export class CurriculumClassSchema extends BaseModel {
   declare durationMinutes: number
   @column({ isPrimary: true })
   declare id: number
+  @column()
+  declare lessonsCount: number | null
   @column()
   declare mainObjective: string | null
   @column()

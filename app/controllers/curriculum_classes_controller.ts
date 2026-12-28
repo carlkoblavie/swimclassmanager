@@ -10,6 +10,7 @@ import CurriculumOutlineService from '#services/curriculum_outline_service'
 import { inject } from '@adonisjs/core'
 import { byName } from '#services/natural_sort'
 import CurriculumClassViewService from '#services/curriculum_class_view_service'
+import ClassLessonLimitService from '#services/class_lesson_limit_service'
 import {
   storeCurriculumClassValidator,
   updateCurriculumClassValidator,
@@ -33,6 +34,7 @@ export default class CurriculumClassesController {
         id: entry.id,
         name: entry.name,
         durationMinutes: entry.durationMinutes,
+        lessonsCount: entry.lessonsCount,
         skillCount: Number(entry.$extras.skills_count ?? 0),
         goalCount: Number(entry.$extras.goals_count ?? 0),
         usedIn: usage.get(entry.id) ?? [],
@@ -72,6 +74,7 @@ export default class CurriculumClassesController {
       organisationId,
       name: payload.name,
       durationMinutes: payload.durationMinutes,
+      lessonsCount: payload.lessonsCount,
     })
     session.flash('success', 'Class created.')
     return response.redirect().back()
@@ -108,6 +111,15 @@ export default class CurriculumClassesController {
     }
     if (payload.mainObjective !== undefined) {
       curriculumClass.mainObjective = payload.mainObjective || null
+    }
+    const lessonsChanged =
+      payload.lessonsCount !== undefined && payload.lessonsCount !== curriculumClass.lessonsCount
+    if (payload.lessonsCount !== undefined) {
+      curriculumClass.lessonsCount = payload.lessonsCount
+    }
+    if (lessonsChanged) {
+      await curriculumClass.save()
+      await new ClassLessonLimitService().syncForCurriculumClass(curriculumClass)
     }
 
     if (!payload.replaceDetails) {

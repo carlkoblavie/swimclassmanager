@@ -56,6 +56,7 @@ export const SwimmingClassFactory = factory
         organisationId: school.organisationId,
         name,
         durationMinutes: swimmingClass.durationMinutes,
+        lessonsCount: swimmingClass.maxLessons,
         mainObjective: swimmingClass.aim,
       },
       { client: $trx }

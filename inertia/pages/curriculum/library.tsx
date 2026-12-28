@@ -21,6 +21,7 @@ type LibraryClass = {
   id: number
   name: string
   durationMinutes: number
+  lessonsCount: number | null
   skillCount: number
   goalCount: number
   usedIn: { curriculumId: number; curriculumName: string; placementId: number; code: string }[]
@@ -125,7 +126,7 @@ export default function CurriculumLibrary({ tree, classes: library }: PageProps)
                 {entry.name}
               </Link>
               <div style={{ marginTop: 2, fontSize: 12.5, color: ui.muted }}>
-                {`${plural(entry.skillCount, 'skill', 'skills')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${entry.durationMinutes} min`}
+                {`${plural(entry.skillCount, 'skill', 'skills')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${entry.durationMinutes} min · ${entry.lessonsCount === null ? 'lessons not set' : plural(entry.lessonsCount, 'lesson', 'lessons')}`}
               </div>
             </div>
             <div
@@ -160,11 +161,7 @@ export default function CurriculumLibrary({ tree, classes: library }: PageProps)
       </Panel>
 
       <Modal opened={creating} onClose={() => setCreating(false)} title="New class" centered>
-        <Form
-          route="curriculum_classes.store"
-          resetOnSuccess
-          onSuccess={() => setCreating(false)}
-        >
+        <Form route="curriculum_classes.store" resetOnSuccess onSuccess={() => setCreating(false)}>
           {({ processing, errors }) => (
             <Stack gap="sm">
               <TextInput
@@ -182,6 +179,15 @@ export default function CurriculumLibrary({ tree, classes: library }: PageProps)
                 max={600}
                 required
                 error={errors.durationMinutes}
+              />
+              <NumberInput
+                name="lessonsCount"
+                label="Number of lessons"
+                description="Lessons this class runs per cycle"
+                min={1}
+                max={200}
+                required
+                error={errors.lessonsCount}
               />
               <Group justify="flex-end" gap="xs">
                 <Button variant="default" onClick={() => setCreating(false)}>

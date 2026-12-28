@@ -57,6 +57,7 @@ async function curriculumWith(
       organisationId,
       name,
       durationMinutes: 30,
+      lessonsCount: 8,
     })
     if (options.skills !== false) {
       await CurriculumClassSkill.create({

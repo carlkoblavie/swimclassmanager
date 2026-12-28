@@ -29,7 +29,7 @@ async function curriculumWithStage(organisationId: number, name = 'Learn to Swim
 }
 
 async function libraryClass(organisationId: number, name: string) {
-  return CurriculumClass.create({ organisationId, name, durationMinutes: 30 })
+  return CurriculumClass.create({ organisationId, name, durationMinutes: 30, lessonsCount: 8 })
 }
 
 async function place(stage: CurriculumStage, curriculumClass: CurriculumClass, position: number) {

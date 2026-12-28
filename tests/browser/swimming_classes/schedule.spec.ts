@@ -292,7 +292,10 @@ test.group('Scheduling curriculum class lessons', (group) => {
 
   test('the Level lesson cap still applies', async ({ assert, visit, route, browserContext }) => {
     const { user, school, term } = await administrator()
-    const { level, curriculumClasses } = await seedLinkedLevel(school, { classesCount: 1 })
+    const { level, curriculumClasses } = await seedLinkedLevel(school, {
+      classesCount: 1,
+      lessonsCount: 30,
+    })
     await browserContext.loginAs(user)
 
     const page = await visit(route('lessons.index'))
@@ -315,7 +318,45 @@ test.group('Scheduling curriculum class lessons', (group) => {
     assert.lengthOf(await ClassLesson.all(), 1)
   })
 
-  test("each schedule refreshes the class's cap from the Level", async ({
+  test("a curriculum class's number of lessons caps its lessons, and is required", async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school, term } = await administrator()
+    const { level, curriculumClasses } = await seedLinkedLevel(school, {
+      classesCount: 30,
+      lessonsCount: 1,
+    })
+    const [capped, unset] = curriculumClasses[0]
+    unset.lessonsCount = null
+    await unset.save()
+    await browserContext.loginAs(user)
+    const page = await visit(route('lessons.index'))
+
+    // Two dates are more than the class's one lesson, though the Level allows 30.
+    await schedule(page, { termId: term.id, levelId: level.id, curriculumClassId: capped.id })
+    assert.lengthOf(await ClassLesson.all(), 0)
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: capped.id,
+      weekdays: [1],
+    })
+    assert.lengthOf(await ClassLesson.all(), 1)
+
+    // A class without a number of lessons generates nothing.
+    await schedule(page, {
+      termId: term.id,
+      levelId: level.id,
+      curriculumClassId: unset.id,
+      weekdays: [1],
+    })
+    assert.lengthOf(await SwimmingClass.query().where('curriculumClassId', unset.id), 0)
+  })
+
+  test("each schedule refreshes the class's cap from its curriculum class", async ({
     assert,
     visit,
     route,
@@ -334,6 +375,8 @@ test.group('Scheduling curriculum class lessons', (group) => {
     await schedule(page, body)
     level.classesCount = 4
     await level.save()
+    curriculumClasses[0][0].lessonsCount = 4
+    await curriculumClasses[0][0].save()
     const monday = DateTime.now().plus({ weeks: 2 }).startOf('week')
     await schedule(page, {
       ...body,

@@ -165,5 +165,5 @@ test.group('Mid-cycle purchases', (group) => {
       rows.map((row) => Boolean(row.is_makeup)),
       [false, false, true]
     )
-  })
+  }).skip(true, 'The make-up lesson option is hidden for now')
 })

@@ -33,7 +33,7 @@ async function curriculumWithStages(organisationId: number, count: number, name 
 }
 
 async function libraryClass(organisationId: number, name: string, durationMinutes = 30) {
-  return CurriculumClass.create({ organisationId, name, durationMinutes })
+  return CurriculumClass.create({ organisationId, name, durationMinutes, lessonsCount: 8 })
 }
 
 async function place(stage: CurriculumStage, curriculumClass: CurriculumClass, position: number) {
@@ -86,10 +86,11 @@ test.group('Curriculum classes and placements', (group) => {
     await page.getByRole('tab', { name: 'Create new' }).click()
     await page.getByLabel('Class name').fill('Floating basics')
     await page.getByLabel('Duration (minutes)').fill('30')
+    await page.getByLabel('Number of lessons').fill('8')
     await page.getByRole('button', { name: 'Add class', exact: true }).click()
 
     await page.assertVisible(page.getByText('1.1 Floating basics', { exact: true }).first())
-    await page.assertVisible('text=30 min · 0 goals · 0 skills')
+    await page.assertVisible('text=30 min · 8 lessons · 0 goals · 0 skills')
     // the tree lists it as well
     await page.assertVisible(page.getByText('1.1 Floating basics', { exact: true }).nth(1))
 
@@ -97,6 +98,7 @@ test.group('Curriculum classes and placements', (group) => {
     assert.lengthOf(placements, 1)
     const created = await CurriculumClass.firstOrFail()
     assert.equal(created.durationMinutes, 30)
+    assert.equal(created.lessonsCount, 8)
     assert.equal(created.organisationId, school.organisationId)
   })
 
@@ -115,6 +117,7 @@ test.group('Curriculum classes and placements', (group) => {
     await page.getByRole('button', { name: 'Add class 1.1' }).click()
     await page.getByLabel('Class name').fill('Floating basics')
     await page.getByLabel('Duration (minutes)').fill('30')
+    await page.getByLabel('Number of lessons').fill('8')
     await page.getByLabel('Main objective').fill('Float on the front for five seconds')
     await page.getByRole('combobox', { name: 'Entry (pre-requisite)' }).click()
     await page.getByRole('option', { name: 'Water Confidence WTS001' }).click()
@@ -130,7 +133,7 @@ test.group('Curriculum classes and placements', (group) => {
 
     // The drawer stays open, cleared, for class 1.2.
     await page.assertVisible(page.getByText('Add class 1.2').first())
-    await page.assertVisible('text=30 min · 2 goals · 1 skill')
+    await page.assertVisible('text=30 min · 8 lessons · 2 goals · 1 skill')
     assert.equal(await page.getByLabel('Class name').inputValue(), '')
 
     const created = await CurriculumClass.findByOrFail('name', 'Floating basics')
@@ -168,6 +171,7 @@ test.group('Curriculum classes and placements', (group) => {
     await page.getByRole('tab', { name: 'Create new' }).click()
     await page.getByLabel('Class name').fill('  floating BASICS ')
     await page.getByLabel('Duration (minutes)').fill('30')
+    await page.getByLabel('Number of lessons').fill('8')
     await page.getByRole('button', { name: 'Add class', exact: true }).click()
     await page.assertVisible('text=A class with this name already exists in the library.')
 

@@ -200,6 +200,8 @@ export async function seedLinkedLevel(
     classNamesByStage?: string[][]
     stageCount?: number
     classesCount?: number
+    /** Each curriculum class's number of lessons; defaults to the Level's lesson count, else 30. */
+    lessonsCount?: number
   } = {}
 ) {
   const organisationId = school.organisationId
@@ -234,6 +236,7 @@ export async function seedLinkedLevel(
           organisationId,
           name: className,
           durationMinutes: 30,
+          lessonsCount: opts.lessonsCount ?? opts.classesCount ?? 30,
           mainObjective: `${className} objective`,
         }))
       await CurriculumStageClass.create({

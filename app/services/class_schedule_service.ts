@@ -13,9 +13,6 @@ import LessonSlotService from '#services/lesson_slot_service'
 import { classCode, nextTierNumber } from '#values/account_code'
 import type { ScheduleClassLessonsInput } from '#validators/swimming_class'
 
-/** A Level with no lesson count has no practical cap on a class's lessons. */
-const UNCAPPED_LESSONS = 9999
-
 /**
  * Schedules a curriculum class's lessons for a cycle in one Level. The class record
  * (`swimming_classes`) is the one class per (school, Level, curriculum class), whatever the
@@ -40,6 +37,11 @@ export default class ClassScheduleService {
         data.curriculumClassId,
         trx
       )
+      if (placement.curriculumClass.lessonsCount === null) {
+        throw new ClassAuthoringException(
+          `Set the number of lessons for ${placement.curriculumClass.name} in Curriculum before generating its lessons.`
+        )
+      }
       const term = await this.loadTerm(school, data.termId, trx)
 
       let swimmingClass = await this.instanceFor(school, level.id, data.curriculumClassId, trx)
@@ -61,8 +63,8 @@ export default class ClassScheduleService {
       }
 
       swimmingClass.useTransaction(trx)
-      // The per-class cap (per cycle) always mirrors the Level's lesson count.
-      swimmingClass.maxLessons = level.classesCount ?? UNCAPPED_LESSONS
+      // The per-class cap (per cycle) is the curriculum class's number of lessons.
+      swimmingClass.maxLessons = placement.curriculumClass.lessonsCount!
       await swimmingClass.save()
 
       // A blank location keeps the class's own.

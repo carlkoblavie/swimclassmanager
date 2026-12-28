@@ -197,6 +197,8 @@ export default class CurriculumImportService {
               organisationId,
               name: await this.freeClassName(organisationId, levelClass.name.trim(), trx),
               durationMinutes: levelClass.durationMinutes,
+              // Keeps the class's own lesson cap; an uncapped class still needs one set.
+              lessonsCount: levelClass.maxLessons < 9999 ? levelClass.maxLessons : null,
               mainObjective: levelClass.aim?.trim() || null,
             },
             { client: trx }

@@ -65,6 +65,7 @@ export default class CurriculumClassViewService {
         id: curriculumClass.id,
         name: curriculumClass.name,
         durationMinutes: curriculumClass.durationMinutes,
+        lessonsCount: curriculumClass.lessonsCount,
         mainObjective: curriculumClass.mainObjective,
       },
       goals: curriculumClass.goals.map((goal) => ({ id: goal.id, text: goal.text })),

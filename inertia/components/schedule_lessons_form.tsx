@@ -162,13 +162,7 @@ export default function ScheduleLessonsForm({
               placeholder="Optional"
               error={errors.location}
             />
-            <Checkbox
-              name="isMakeup"
-              value="true"
-              label="Make-up lessons"
-              description="For children who joined mid-cycle. They count against each child's plan, not the class's lessons per cycle."
-              error={errors.isMakeup}
-            />
+            {/* Make-up lessons are hidden for now; the server still accepts isMakeup. */}
             <Group justify="space-between" gap="sm">
               <Text size="sm" c="dimmed" aria-live="polite">
                 Creates {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}

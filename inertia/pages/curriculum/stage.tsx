@@ -33,6 +33,7 @@ type PageProps = InertiaProps<{
     name: string
     mainObjective: string | null
     durationMinutes: number
+    lessonsCount: number | null
     goalCount: number
     skillCount: number
   }[]
@@ -376,7 +377,7 @@ export default function CurriculumStagePage({
                 {entry.mainObjective || 'No objective set'}
               </div>
               <div style={{ fontSize: 11.5, color: ui.faint, marginTop: 5 }}>
-                {`${entry.durationMinutes} min · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
+                {`${entry.durationMinutes} min · ${entry.lessonsCount === null ? 'lessons not set' : plural(entry.lessonsCount, 'lesson', 'lessons')} · ${plural(entry.goalCount, 'goal', 'goals')} · ${plural(entry.skillCount, 'skill', 'skills')}`}
               </div>
             </div>
             <div style={{ flex: 'none', display: 'flex', gap: 1 }}>

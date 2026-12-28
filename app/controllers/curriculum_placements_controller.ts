@@ -58,6 +58,10 @@ export default class CurriculumPlacementsController {
       session.flash('error', 'Pick a class from the library or give the new class a name.')
       return response.redirect().back()
     }
+    if (!existing && payload.lessonsCount === undefined) {
+      session.flash('error', 'Give the new class its number of lessons.')
+      return response.redirect().back()
+    }
 
     // Skills come from the organisation's Skill Bank; pre-requisites are its own classes.
     const skillIds = existing ? [] : (payload.skillBankSkillIds ?? [])
@@ -98,6 +102,7 @@ export default class CurriculumPlacementsController {
             organisationId,
             name: payload.name!,
             durationMinutes: payload.durationMinutes!,
+            lessonsCount: payload.lessonsCount!,
             mainObjective: payload.mainObjective || null,
           },
           { client: trx }

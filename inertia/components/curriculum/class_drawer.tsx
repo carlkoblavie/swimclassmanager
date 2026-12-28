@@ -25,6 +25,7 @@ type Option = { id: number; name: string }
 export type ClassDetails = {
   name: string
   durationMinutes: number
+  lessonsCount: number | null
   mainObjective: string
   goals: string[]
   skillIds: number[]
@@ -56,6 +57,7 @@ type Props = {
 const EMPTY: ClassDetails = {
   name: '',
   durationMinutes: 45,
+  lessonsCount: null,
   mainObjective: '',
   goals: [],
   skillIds: [],
@@ -171,6 +173,17 @@ export default function ClassDrawer(props: Props) {
           style={{ flex: 1 }}
         />
       </Group>
+      <NumberInput
+        name="lessonsCount"
+        label="Number of lessons"
+        description="Lessons this class runs per cycle. Programs generates up to this many."
+        defaultValue={initial.lessonsCount ?? ''}
+        min={1}
+        max={200}
+        required
+        error={errors.lessonsCount}
+        maw={240}
+      />
 
       <Textarea
         name="mainObjective"

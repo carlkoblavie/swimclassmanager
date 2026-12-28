@@ -30,7 +30,7 @@ async function curriculumWithStage(organisationId: number, name: string) {
 }
 
 async function libraryClass(organisationId: number, name: string) {
-  return CurriculumClass.create({ organisationId, name, durationMinutes: 30 })
+  return CurriculumClass.create({ organisationId, name, durationMinutes: 30, lessonsCount: 8 })
 }
 
 async function place(stage: CurriculumStage, curriculumClass: CurriculumClass, position: number) {
@@ -103,6 +103,7 @@ test.group('Class library', (group) => {
     await page.getByRole('button', { name: '+ New class' }).click()
     await page.getByLabel('Class name').fill('Treading basics')
     await page.getByLabel('Duration (minutes)').fill('30')
+    await page.getByLabel('Number of lessons').fill('8')
     await page.getByRole('button', { name: 'Create class' }).click()
     const row = page.getByTestId('library-row').filter({ hasText: 'Treading basics' })
     await page.assertTextContains(row, 'Not placed')
@@ -115,6 +116,7 @@ test.group('Class library', (group) => {
 
     await page.getByRole('button', { name: '+ New class' }).click()
     await page.getByLabel('Class name').fill('  floating BASICS ')
+    await page.getByLabel('Number of lessons').fill('8')
     await page.getByRole('button', { name: 'Create class' }).click()
     await page.assertVisible('text=A class with this name already exists in the library.')
     assert.lengthOf(await CurriculumClass.all(), 2)

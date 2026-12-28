@@ -33,6 +33,7 @@ async function placedClass(organisationId: number, name: string, curriculumName 
     organisationId,
     name,
     durationMinutes: 30,
+    lessonsCount: 8,
   })
   const placement = await CurriculumStageClass.create({
     curriculumId: curriculum.id,
@@ -186,6 +187,7 @@ test.group('Curriculum class content', (group) => {
       organisationId: school.organisationId,
       name: 'Floating basics',
       durationMinutes: 30,
+      lessonsCount: 8,
     })
     await browserContext.loginAs(user)
 
@@ -228,7 +230,7 @@ test.group('Curriculum class content', (group) => {
     })
     await pill.fill('0')
     await pill.press('Tab')
-    await page.assertVisible(page.locator('#duration-error'))
+    await page.assertVisible(page.locator('#durationMinutes-error'))
     await curriculumClass.refresh()
     assert.equal(curriculumClass.durationMinutes, 50)
   })
@@ -292,6 +294,7 @@ test.group('Curriculum class content', (group) => {
       organisationId: school.organisationId,
       name: 'Water Confidence WTS001',
       durationMinutes: 30,
+      lessonsCount: 8,
     })
     const kept = await CurriculumClassGoal.create({
       curriculumClassId: curriculumClass.id,
@@ -378,6 +381,6 @@ test.group('Curriculum class content', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(route('curriculum_stages.show', { id: stage.id }))
-    await page.assertVisible('text=30 min · 2 goals · 1 skill')
+    await page.assertVisible('text=30 min · 8 lessons · 2 goals · 1 skill')
   })
 })
