@@ -224,6 +224,12 @@ function LessonPlanPrintSheet({
   return (
     <div className="lesson-plan-sheet">
       <h1>Swim school lesson plan</h1>
+      <p className="lesson-plan-sheet-row lesson-plan-sheet-when">
+        {line([
+          ['Date', lesson.date.formatted],
+          ['Time', timeRange],
+        ])}
+      </p>
 
       <h2>Class details</h2>
       <p className="lesson-plan-sheet-row">
@@ -245,8 +251,6 @@ function LessonPlanPrintSheet({
       </p>
       <p className="lesson-plan-sheet-row">
         {line([
-          ['Date', lesson.date.formatted],
-          ['Time', timeRange],
           ['Instructor', instructor],
           ['Location', lesson.location],
         ])}

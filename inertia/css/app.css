@@ -1320,6 +1320,10 @@
   margin: 0 0 3pt;
 }
 
+.lesson-plan-sheet h1:has(+ .lesson-plan-sheet-when) {
+  margin-bottom: 4pt;
+}
+
 .lesson-plan-sheet-row span + span::before {
   content: ' | ';
 }
