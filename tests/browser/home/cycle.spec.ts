@@ -1,0 +1,262 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import mail from '@adonisjs/mail/services/main'
+import { urlFor } from '@adonisjs/core/services/url_builder'
+import { DateTime } from 'luxon'
+import { UserFactory } from '#database/factories/user_factory'
+import { SchoolFactory } from '#database/factories/school_factory'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
+import ParentFollowUpMail from '#mails/parent_follow_up'
+import ClassLesson from '#models/class_lesson'
+import EnrollmentStage from '#models/enrollment_stage'
+import LearnerAssessment from '#models/learner_assessment'
+import LessonAttendance from '#models/lesson_attendance'
+import LevelStageSkill from '#models/level_stage_skill'
+import ParentFollowUp from '#models/parent_follow_up'
+import StageInstructor from '#models/stage_instructor'
+import {
+  joinSchool,
+  seedEnrolledChild,
+  seedLinkedLevel,
+  seedRoles,
+  seedSwimYear,
+  sendPageRequest,
+} from '#tests/helpers'
+import { ClassInstructorRole } from '#values/class_instructor_role'
+import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
+import { RoleName } from '#values/role'
+
+/**
+ * Two stages taught by different teachers, each with a class and a lesson today. Ama is on the
+ * first stage and missed its last three lessons after attending the one before; Kojo is on the
+ * second stage.
+ */
+async function seedCycle() {
+  const admin = await UserFactory.apply('completed').create()
+  const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+  await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+  const { swimYear, term } = await seedSwimYear(school)
+  const linked = await seedLinkedLevel(school, { stageNames: ['Starter', 'Improver'] })
+  const [starter, improver] = linked.levelStages
+  const makeClass = (name: string, stageIndex: number) =>
+    SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
+      levelId: linked.level.id,
+      levelStageId: linked.levelStages[stageIndex].id,
+      curriculumClassId: linked.curriculumClasses[stageIndex][0].id,
+      name,
+    }).create()
+  const splash = await makeClass('Starter Splash', 0)
+  const laps = await makeClass('Improver Laps', 1)
+  const today = DateTime.now().setZone('Africa/Accra').startOf('day')
+  for (const swimmingClass of [splash, laps]) {
+    await ClassLesson.create({ swimmingClassId: swimmingClass.id, termId: term.id, date: today })
+  }
+  const past = []
+  for (const days of [4, 3, 2, 1]) {
+    past.push(
+      await ClassLesson.create({
+        swimmingClassId: splash.id,
+        termId: term.id,
+        date: today.minus({ days }),
+      })
+    )
+  }
+
+  const staff = async (role: string, stageId?: number) => {
+    const user = await UserFactory.apply('completed').create()
+    const membership = await joinSchool(user, school, role)
+    if (stageId) {
+      await StageInstructor.create({
+        schoolId: school.id,
+        levelStageId: stageId,
+        membershipId: membership.id,
+        invitationId: null,
+        role: ClassInstructorRole.LEAD,
+      })
+    }
+    return user
+  }
+  const teacher = await staff(RoleName.TEACHER, starter.id)
+  await staff(RoleName.TEACHER, improver.id)
+
+  const child = async (firstName: string, stages: typeof linked.levelStages) => {
+    const seeded = await seedEnrolledChild({
+      school,
+      levelId: linked.level.id,
+      swimYearId: swimYear.id,
+      termId: term.id,
+      firstName,
+    })
+    for (const [index, stage] of stages.entries()) {
+      await EnrollmentStage.create({
+        enrollmentId: seeded.enrollment.id,
+        levelStageId: stage.id,
+        position: index + 1,
+        status: index === 0 ? EnrollmentStageStatus.CURRENT : EnrollmentStageStatus.UPCOMING,
+        startedAt: index === 0 ? DateTime.now().minus({ weeks: 3 }) : null,
+        completedAt: null,
+      })
+    }
+    return seeded
+  }
+  const ama = await child('Ama', [starter, improver])
+  const kojo = await child('Kojo', [improver])
+  for (const [index, lesson] of past.entries()) {
+    await LessonAttendance.create({
+      classLessonId: lesson.id,
+      learnerId: ama.learner.id,
+      status: index === 0 ? 'present' : 'absent',
+    })
+  }
+  for (const name of ['Front float', 'Push and glide']) {
+    await LevelStageSkill.create({
+      levelStageId: starter.id,
+      name,
+      passCriteria: `${name} on their own`,
+      description: null,
+    })
+  }
+  const skills = await LevelStageSkill.query().where('levelStageId', starter.id)
+  return { school, term, admin, teacher, staff, starter, improver, ama, kojo, skills, past }
+}
+
+test.group('Dashboard cycle view', (group) => {
+  group.each.setup(async () => {
+    await testUtils.db().truncate()
+    await seedRoles()
+  })
+
+  test('a teacher sees only their own stage; an administrator sees every instructor', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { admin, teacher, ama, kojo, past } = await seedCycle()
+
+    await browserContext.loginAs(teacher)
+    const page = await visit(route('home'))
+    await page.assertVisible(page.getByRole('heading', { name: 'Your cycle' }))
+    await page.assertVisible(page.getByText('Showing your lessons only'))
+    await page.assertVisible(page.getByRole('button', { name: /Starter Splash/ }).first())
+    await page.assertNotExists(page.getByRole('button', { name: /Improver Laps/ }))
+
+    // Another teacher's learner stays hidden, and attendance belongs to the deck supervisor.
+    const other = await page.request.get(
+      route('learner_progress.show', { id: kojo.learner.id }, { qs: { termId: past[0].termId } })
+    )
+    assert.equal(other.status(), 404)
+    await sendPageRequest(page, 'POST', urlFor('attendance.save', { id: past[1].id }), {
+      marks: [{ learnerId: ama.learner.id, status: 'present' }],
+    })
+    const mark = await LessonAttendance.findByOrFail({
+      classLessonId: past[1].id,
+      learnerId: ama.learner.id,
+    })
+    assert.equal(mark.status, 'absent')
+
+    await browserContext.clearCookies()
+    await browserContext.loginAs(admin)
+    const adminPage = await visit(route('home'))
+    await adminPage.assertVisible(adminPage.getByRole('button', { name: /Starter Splash/ }).first())
+    await adminPage.assertVisible(adminPage.getByRole('button', { name: /Improver Laps/ }).first())
+    await adminPage.assertVisible(adminPage.getByPlaceholder('All instructors'))
+  })
+
+  test('the deck supervisor emails the parent of a learner who missed three lessons, once', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    using fake = mail.fake()
+    const { staff, ama } = await seedCycle()
+    const deck = await staff(RoleName.DECK_SUPERVISOR)
+    await browserContext.loginAs(deck)
+
+    const page = await visit(route('home'))
+    const attention = page.getByRole('region', { name: 'Needs your attention' })
+    await page.assertVisible(attention.getByText('has missed 3 lessons in a row'))
+    // The deck supervisor acts only on absences, not on plans or reflections.
+    await page.assertNotExists(attention.getByText('Lesson plans missing'))
+
+    await attention.getByRole('button', { name: 'Follow up with parent' }).click()
+    const dialog = page.getByRole('dialog')
+    await page.assertVisible(dialog.getByText(ama.signup.contactEmail))
+    await dialog.getByRole('button', { name: 'Send email' }).click()
+    await page.assertVisible(attention.getByText(/Parent emailed/))
+
+    fake.mails.assertQueued(
+      ParentFollowUpMail,
+      (sent) =>
+        sent.message.hasTo(ama.signup.contactEmail) &&
+        sent.message.hasReplyTo(deck.email) &&
+        sent.message.hasSubject("We've missed Ama at swimming")
+    )
+
+    // A second send for the same missed lessons is refused.
+    await sendPageRequest(
+      page,
+      'POST',
+      urlFor('learner_progress.follow_up', { id: ama.learner.id }),
+      {
+        subject: 'Again',
+        body: 'Again',
+      }
+    )
+    const followUps = await ParentFollowUp.query().where('learnerId', ama.learner.id)
+    assert.lengthOf(followUps, 1)
+    assert.equal(followUps[0].missedLessons, 3)
+  })
+
+  test('a teacher scores every skill, then the head coach moves the learner on', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { staff, teacher, term, ama, skills, starter, improver } = await seedCycle()
+
+    await browserContext.loginAs(teacher)
+    const teacherPage = await visit(route('home'))
+    const assess = (scores: { skillId: number; score: number }[]) =>
+      sendPageRequest(
+        teacherPage,
+        'POST',
+        urlFor('learner_progress.assessment', { id: ama.learner.id }),
+        { termId: term.id, scores }
+      )
+    await assess([{ skillId: skills[0].id, score: 2 }])
+    assert.isNull(await LearnerAssessment.findBy('learnerId', ama.learner.id))
+    await assess(skills.map((skill) => ({ skillId: skill.id, score: 2 })))
+    const assessment = await LearnerAssessment.findByOrFail('learnerId', ama.learner.id)
+    assert.equal(assessment.total, skills.length * 2)
+    assert.equal(assessment.maxTotal, skills.length * 2)
+
+    const head = await staff(RoleName.HEAD_COACH)
+    await browserContext.clearCookies()
+    await browserContext.loginAs(head)
+    const page = await visit(route('home'))
+    await page
+      .getByRole('button', { name: /Starter Splash/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: /Ama Mensah/ }).click()
+    await page.getByRole('tab', { name: 'Assessment' }).click()
+    await page.getByRole('button', { name: 'Move on to Improver' }).click()
+    await page.assertVisible(page.getByText('Ama moves on to Improver.'))
+
+    const stages = await EnrollmentStage.query()
+      .where('enrollmentId', ama.enrollment.id)
+      .orderBy('position')
+    assert.deepEqual(
+      stages.map((stage) => [stage.levelStageId, stage.status]),
+      [
+        [starter.id, EnrollmentStageStatus.COMPLETED],
+        [improver.id, EnrollmentStageStatus.CURRENT],
+      ]
+    )
+  })
+})

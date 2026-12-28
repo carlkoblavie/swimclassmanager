@@ -1758,3 +1758,150 @@ export class UserSchema extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
+
+export class LearnerAssessmentSchema extends BaseModel {
+  static $columns = [
+    'confirmedAt',
+    'confirmedByMembershipId',
+    'createdAt',
+    'decision',
+    'id',
+    'learnerId',
+    'levelStageId',
+    'maxTotal',
+    'nextLevelStageId',
+    'scores',
+    'submittedAt',
+    'submittedByMembershipId',
+    'termId',
+    'total',
+    'updatedAt',
+  ] as const
+  $columns = LearnerAssessmentSchema.$columns
+  @column.dateTime()
+  declare confirmedAt: DateTime | null
+  @column()
+  declare confirmedByMembershipId: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare decision: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare learnerId: number
+  @column()
+  declare levelStageId: number
+  @column()
+  declare maxTotal: number
+  @column()
+  declare nextLevelStageId: number | null
+  @column()
+  declare scores: string
+  @column.dateTime()
+  declare submittedAt: DateTime | null
+  @column()
+  declare submittedByMembershipId: number | null
+  @column()
+  declare termId: number
+  @column()
+  declare total: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class LearnerCommentSchema extends BaseModel {
+  static $columns = [
+    'authorMembershipId',
+    'body',
+    'createdAt',
+    'id',
+    'learnerId',
+    'termId',
+    'updatedAt',
+  ] as const
+  $columns = LearnerCommentSchema.$columns
+  @column()
+  declare authorMembershipId: number | null
+  @column()
+  declare body: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare learnerId: number
+  @column()
+  declare termId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class LearnerReflectionSchema extends BaseModel {
+  static $columns = [
+    'authorMembershipId',
+    'classLessonId',
+    'createdAt',
+    'id',
+    'learnerId',
+    'nextFocus',
+    'strongPoints',
+    'updatedAt',
+    'weakPoints',
+  ] as const
+  $columns = LearnerReflectionSchema.$columns
+  @column()
+  declare authorMembershipId: number | null
+  @column()
+  declare classLessonId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare learnerId: number
+  @column()
+  declare nextFocus: string | null
+  @column()
+  declare strongPoints: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare weakPoints: string | null
+}
+
+export class ParentFollowUpSchema extends BaseModel {
+  static $columns = [
+    'body',
+    'createdAt',
+    'id',
+    'lastAbsentLessonId',
+    'learnerId',
+    'missedLessons',
+    'recipientEmail',
+    'sentByMembershipId',
+    'subject',
+    'updatedAt',
+  ] as const
+  $columns = ParentFollowUpSchema.$columns
+  @column()
+  declare body: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare lastAbsentLessonId: number
+  @column()
+  declare learnerId: number
+  @column()
+  declare missedLessons: number
+  @column()
+  declare recipientEmail: string
+  @column()
+  declare sentByMembershipId: number | null
+  @column()
+  declare subject: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}

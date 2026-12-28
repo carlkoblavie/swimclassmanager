@@ -29,6 +29,7 @@ export const controllers = {
   Enrolments: () => import('#controllers/enrolments_controller'),
   Home: () => import('#controllers/home_controller'),
   Invitations: () => import('#controllers/invitations_controller'),
+  LearnerProgress: () => import('#controllers/learner_progress_controller'),
   Learners: () => import('#controllers/learners_controller'),
   LessonBookings: () => import('#controllers/lesson_bookings_controller'),
   LessonPhases: () => import('#controllers/lesson_phases_controller'),

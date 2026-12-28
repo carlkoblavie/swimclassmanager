@@ -20,6 +20,18 @@ export const permissions = definePermissions({
     'instructors.manage': 'Assign lesson instructors',
     'instructors.bulk_manage': 'Assign instructors to multiple lessons',
   },
+  attendance: {
+    take: 'Take lesson attendance',
+  },
+  learner: {
+    reflect: "Write learners' weekly reflections",
+    comment: 'Write head coach comments on learners',
+    assess: "Score learners' skills at the end of a cycle",
+    place: "Confirm learners' stage for the next cycle",
+  },
+  parent: {
+    follow_up: 'Email parents when a learner keeps missing lessons',
+  },
   program: {
     manage: 'Manage swim programs and levels',
   },
@@ -78,6 +90,8 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('class.manage'),
     permissions.getKey('school.create'),
     permissions.getKey('settings.manage'),
+    permissions.getKey('learner.comment'),
+    permissions.getKey('learner.place'),
   ],
   [RoleName.TEACHER]: [
     permissions.getKey('class.view'),
@@ -85,6 +99,8 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('lesson.generate'),
     permissions.getKey('lesson.edit'),
     permissions.getKey('lesson.activities.manage'),
+    permissions.getKey('learner.reflect'),
+    permissions.getKey('learner.assess'),
   ],
   [RoleName.ASSISTANT_COACH]: [
     permissions.getKey('class.view'),
@@ -92,8 +108,14 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('lesson.generate'),
     permissions.getKey('lesson.edit'),
     permissions.getKey('lesson.activities.manage'),
+    permissions.getKey('learner.reflect'),
+    permissions.getKey('learner.assess'),
   ],
-  [RoleName.DECK_SUPERVISOR]: [permissions.getKey('class.view')],
+  [RoleName.DECK_SUPERVISOR]: [
+    permissions.getKey('class.view'),
+    permissions.getKey('attendance.take'),
+    permissions.getKey('parent.follow_up'),
+  ],
   [RoleName.PARENT]: [permissions.getKey('class.view')],
   [RoleName.STUDENT]: [permissions.getKey('class.view')],
 }

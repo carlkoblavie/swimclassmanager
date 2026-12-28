@@ -1296,6 +1296,22 @@
   line-height: 1.45;
 }
 
+/* The dashboard's lesson plan drawer shows the same sheet on screen. */
+.lesson-plan-view .lesson-plan-sheet {
+  display: block;
+  color: inherit;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.lesson-plan-view .lesson-plan-sheet h1 {
+  display: none;
+}
+
+.lesson-plan-view .lesson-plan-sheet h2 {
+  border-bottom-color: var(--mantine-color-gray-3);
+}
+
 .lesson-plan-sheet h1 {
   font-size: 15pt;
   text-transform: uppercase;

@@ -508,12 +508,50 @@ router
       .get('class-lessons/:id/attendance', [controllers.Attendance, 'show'])
       .as('attendance.show')
       .where('id', router.matchers.number())
-      .use(middleware.authorize('lesson.activities.manage'))
+      .use(middleware.authorize('attendance.take'))
     router
       .post('class-lessons/:id/attendance', [controllers.Attendance, 'save'])
       .as('attendance.save')
       .where('id', router.matchers.number())
-      .use(middleware.authorize('lesson.activities.manage'))
+      .use(middleware.authorize('attendance.take'))
+
+    router
+      .get('dashboard/lessons/:id/plan', [controllers.Home, 'lessonPlan'])
+      .as('home.lesson_plan')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('class.view'))
+
+    // The dashboard's learner panel: each role writes only its own part.
+    router
+      .get('dashboard/learners/:id', [controllers.LearnerProgress, 'show'])
+      .as('learner_progress.show')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('class.view'))
+    router
+      .post('dashboard/learners/:id/reflections', [controllers.LearnerProgress, 'saveReflection'])
+      .as('learner_progress.reflection')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('learner.reflect'))
+    router
+      .post('dashboard/learners/:id/comment', [controllers.LearnerProgress, 'saveComment'])
+      .as('learner_progress.comment')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('learner.comment'))
+    router
+      .post('dashboard/learners/:id/assessment', [controllers.LearnerProgress, 'submitAssessment'])
+      .as('learner_progress.assessment')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('learner.assess'))
+    router
+      .post('dashboard/learners/:id/placement', [controllers.LearnerProgress, 'confirmPlacement'])
+      .as('learner_progress.placement')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('learner.place'))
+    router
+      .post('dashboard/learners/:id/follow-ups', [controllers.LearnerProgress, 'sendFollowUp'])
+      .as('learner_progress.follow_up')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('parent.follow_up'))
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

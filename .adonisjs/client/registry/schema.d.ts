@@ -1579,4 +1579,88 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/attendance_controller').default['save']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'home.lesson_plan': {
+    methods: ["GET","HEAD"]
+    pattern: '/dashboard/lessons/:id/plan'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/home_controller').default['lessonPlan']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/home_controller').default['lessonPlan']>>>
+    }
+  }
+  'learner_progress.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/dashboard/learners/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['show']>>>
+    }
+  }
+  'learner_progress.reflection': {
+    methods: ["POST"]
+    pattern: '/dashboard/learners/:id/reflections'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/learner_progress').saveReflectionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/learner_progress').saveReflectionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['saveReflection']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['saveReflection']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'learner_progress.comment': {
+    methods: ["POST"]
+    pattern: '/dashboard/learners/:id/comment'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/learner_progress').saveCommentValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/learner_progress').saveCommentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['saveComment']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['saveComment']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'learner_progress.assessment': {
+    methods: ["POST"]
+    pattern: '/dashboard/learners/:id/assessment'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/learner_progress').submitAssessmentValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/learner_progress').submitAssessmentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['submitAssessment']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['submitAssessment']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'learner_progress.placement': {
+    methods: ["POST"]
+    pattern: '/dashboard/learners/:id/placement'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/learner_progress').confirmPlacementValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/learner_progress').confirmPlacementValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['confirmPlacement']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['confirmPlacement']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'learner_progress.follow_up': {
+    methods: ["POST"]
+    pattern: '/dashboard/learners/:id/follow-ups'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/learner_progress').sendFollowUpValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/learner_progress').sendFollowUpValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['sendFollowUp']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['sendFollowUp']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
 }

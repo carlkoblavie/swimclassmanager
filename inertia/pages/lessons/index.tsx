@@ -557,7 +557,7 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                             View lesson
                           </Button>
                           {isPastOrToday && (
-                            <Guard for="lesson.activities.manage">
+                            <Guard for="attendance.take">
                               <Button
                                 variant="light"
                                 onClick={() => setAttendanceLessonId(lesson.id)}

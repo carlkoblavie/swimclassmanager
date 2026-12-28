@@ -80,7 +80,7 @@ function instructorBadges(instructors: ClassInstructor[]) {
  * A lesson's activities by phase, in the organisation's phase order. Lessons planned before
  * phases existed group by activity category, as they always did.
  */
-function lessonActivityGroups(
+export function lessonActivityGroups(
   lesson: Lesson,
   skills: Data.SwimmingClass['skills'],
   phases: LessonPhaseOption[]
@@ -139,7 +139,7 @@ function lessonActivityLeaderLabel(value: number | null) {
  * The skills a lesson assesses: its own `skillIds` resolved against the bank skills the
  * page received, or, when the lesson names none, the class's current curriculum skills.
  */
-function lessonSkills(
+export function lessonSkills(
   lesson: Lesson,
   classSkills: Data.SwimmingClass['skills'],
   lessonSkillBank: Data.SwimmingClass['skills']
@@ -197,7 +197,7 @@ function printLesson(button: HTMLElement, title: string) {
  * class details, lesson details, then each phase with its activities' name, purpose and notes.
  * Hidden on screen; printLesson shows it in place of the on-screen card.
  */
-function LessonPlanPrintSheet({
+export function LessonPlanPrintSheet({
   lesson,
   swimmingClass,
   skills,
@@ -358,7 +358,7 @@ function formatClock(date: Date) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
 }
 
-function lessonTimeRange(
+export function lessonTimeRange(
   swimmingClass: Data.SwimmingClass,
   durationMinutes = swimmingClass.durationMinutes,
   startTimeRaw?: string | null
@@ -787,7 +787,7 @@ export default function ClassPageBody({
                     Print
                   </Button>
                   {isPastOrToday && (
-                    <Guard for="lesson.activities.manage">
+                    <Guard for="attendance.take">
                       <Button variant="light" onClick={() => setAttendanceLessonId(lesson.id)}>
                         Take attendance
                       </Button>

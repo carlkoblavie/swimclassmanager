@@ -792,6 +792,48 @@ const routes = {
     tokens: [{"old":"/class-lessons/:id/attendance","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/attendance","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/attendance","type":0,"val":"attendance","end":""}],
     types: placeholder as Registry['attendance.save']['types'],
   },
+  'home.lesson_plan': {
+    methods: ["GET","HEAD"],
+    pattern: '/dashboard/lessons/:id/plan',
+    tokens: [{"old":"/dashboard/lessons/:id/plan","type":0,"val":"dashboard","end":""},{"old":"/dashboard/lessons/:id/plan","type":0,"val":"lessons","end":""},{"old":"/dashboard/lessons/:id/plan","type":1,"val":"id","end":""},{"old":"/dashboard/lessons/:id/plan","type":0,"val":"plan","end":""}],
+    types: placeholder as Registry['home.lesson_plan']['types'],
+  },
+  'learner_progress.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/dashboard/learners/:id',
+    tokens: [{"old":"/dashboard/learners/:id","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['learner_progress.show']['types'],
+  },
+  'learner_progress.reflection': {
+    methods: ["POST"],
+    pattern: '/dashboard/learners/:id/reflections',
+    tokens: [{"old":"/dashboard/learners/:id/reflections","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id/reflections","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id/reflections","type":1,"val":"id","end":""},{"old":"/dashboard/learners/:id/reflections","type":0,"val":"reflections","end":""}],
+    types: placeholder as Registry['learner_progress.reflection']['types'],
+  },
+  'learner_progress.comment': {
+    methods: ["POST"],
+    pattern: '/dashboard/learners/:id/comment',
+    tokens: [{"old":"/dashboard/learners/:id/comment","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id/comment","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id/comment","type":1,"val":"id","end":""},{"old":"/dashboard/learners/:id/comment","type":0,"val":"comment","end":""}],
+    types: placeholder as Registry['learner_progress.comment']['types'],
+  },
+  'learner_progress.assessment': {
+    methods: ["POST"],
+    pattern: '/dashboard/learners/:id/assessment',
+    tokens: [{"old":"/dashboard/learners/:id/assessment","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id/assessment","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id/assessment","type":1,"val":"id","end":""},{"old":"/dashboard/learners/:id/assessment","type":0,"val":"assessment","end":""}],
+    types: placeholder as Registry['learner_progress.assessment']['types'],
+  },
+  'learner_progress.placement': {
+    methods: ["POST"],
+    pattern: '/dashboard/learners/:id/placement',
+    tokens: [{"old":"/dashboard/learners/:id/placement","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id/placement","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id/placement","type":1,"val":"id","end":""},{"old":"/dashboard/learners/:id/placement","type":0,"val":"placement","end":""}],
+    types: placeholder as Registry['learner_progress.placement']['types'],
+  },
+  'learner_progress.follow_up': {
+    methods: ["POST"],
+    pattern: '/dashboard/learners/:id/follow-ups',
+    tokens: [{"old":"/dashboard/learners/:id/follow-ups","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id/follow-ups","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id/follow-ups","type":1,"val":"id","end":""},{"old":"/dashboard/learners/:id/follow-ups","type":0,"val":"follow-ups","end":""}],
+    types: placeholder as Registry['learner_progress.follow_up']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

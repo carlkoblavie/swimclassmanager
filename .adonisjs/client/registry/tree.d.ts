@@ -3,7 +3,9 @@ import type { routes } from './index.ts'
 
 export interface ApiDefinition {
   landing: typeof routes['landing']
-  home: typeof routes['home']
+  home: typeof routes['home'] & {
+    lessonPlan: typeof routes['home.lesson_plan']
+  }
   release: {
     index: typeof routes['release.index']
   }
@@ -234,5 +236,13 @@ export interface ApiDefinition {
   attendance: {
     show: typeof routes['attendance.show']
     save: typeof routes['attendance.save']
+  }
+  learnerProgress: {
+    show: typeof routes['learner_progress.show']
+    reflection: typeof routes['learner_progress.reflection']
+    comment: typeof routes['learner_progress.comment']
+    assessment: typeof routes['learner_progress.assessment']
+    placement: typeof routes['learner_progress.placement']
+    followUp: typeof routes['learner_progress.follow_up']
   }
 }

@@ -23,9 +23,7 @@ export default class AttendanceController {
     const lesson = await ClassLesson.query()
       .where('id', params.id)
       .whereHas('swimmingClass', (classQuery) => classQuery.where('schoolId', schoolId))
-      .preload('swimmingClass', (classQuery) =>
-        classQuery.preload('level').preload('levelStage')
-      )
+      .preload('swimmingClass', (classQuery) => classQuery.preload('level').preload('levelStage'))
       .firstOrFail()
 
     // Roster = learners whose CURRENT stage is this lesson's class's stage —
@@ -101,6 +99,6 @@ export default class AttendanceController {
     })
 
     session.flash('success', 'Attendance saved.')
-    return response.redirect().toRoute('lessons.index', {}, { qs: { classId: lesson.swimmingClassId } })
+    return response.redirect().back()
   }
 }

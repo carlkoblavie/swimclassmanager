@@ -135,6 +135,13 @@ export type ScannedRoutes = {
     'lesson_bookings.store_slot': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'home.lesson_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.reflection': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.comment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.assessment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.placement': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'landing': { paramsTuple?: []; params?: {} }
@@ -180,6 +187,8 @@ export type ScannedRoutes = {
     'swimming_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.index': { paramsTuple?: []; params?: {} }
     'attendance.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'home.lesson_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'landing': { paramsTuple?: []; params?: {} }
@@ -225,6 +234,8 @@ export type ScannedRoutes = {
     'swimming_classes.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.index': { paramsTuple?: []; params?: {} }
     'attendance.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'home.lesson_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'sessions.store': { paramsTuple?: []; params?: {} }
@@ -269,6 +280,11 @@ export type ScannedRoutes = {
     'lesson_bookings.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.store_slot': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.reflection': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.comment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.assessment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.placement': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learner_progress.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
     'accounts.update': { paramsTuple?: []; params?: {} }
