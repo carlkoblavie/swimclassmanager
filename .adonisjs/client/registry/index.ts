@@ -126,6 +126,18 @@ const routes = {
     tokens: [{"old":"/members","type":0,"val":"members","end":""}],
     types: placeholder as Registry['members.index']['types'],
   },
+  'members.disable': {
+    methods: ["POST"],
+    pattern: '/members/:id/disable',
+    tokens: [{"old":"/members/:id/disable","type":0,"val":"members","end":""},{"old":"/members/:id/disable","type":1,"val":"id","end":""},{"old":"/members/:id/disable","type":0,"val":"disable","end":""}],
+    types: placeholder as Registry['members.disable']['types'],
+  },
+  'members.enable': {
+    methods: ["POST"],
+    pattern: '/members/:id/enable',
+    tokens: [{"old":"/members/:id/enable","type":0,"val":"members","end":""},{"old":"/members/:id/enable","type":1,"val":"id","end":""},{"old":"/members/:id/enable","type":0,"val":"enable","end":""}],
+    types: placeholder as Registry['members.enable']['types'],
+  },
   'invitations.create': {
     methods: ["GET","HEAD"],
     pattern: '/invitations/create',

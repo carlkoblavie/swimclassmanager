@@ -78,6 +78,7 @@ export default class StageInstructorService {
   async optionsForSchool(schoolId: number) {
     const memberships = await Membership.query()
       .where('schoolId', schoolId)
+      .whereNull('disabledAt')
       .whereHas('roles', (rolesQuery) => rolesQuery.whereIn('name', INSTRUCTOR_ROLE_NAMES))
       .preload('user')
       .preload('roles')
@@ -206,6 +207,7 @@ export default class StageInstructorService {
       const memberships = await Membership.query({ client: trx })
         .whereIn('id', membershipIds)
         .where('schoolId', school.id)
+        .whereNull('disabledAt')
         .preload('roles')
 
       if (

@@ -10,6 +10,7 @@ export default class ActiveSchoolsController {
     const membership = await Membership.query()
       .where('userId', user.id)
       .where('schoolId', schoolId)
+      .whereNull('disabledAt')
       .preload('school')
       .first()
 

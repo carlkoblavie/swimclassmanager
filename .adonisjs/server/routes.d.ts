@@ -24,6 +24,8 @@ export type ScannedRoutes = {
     'schools.store': { paramsTuple?: []; params?: {} }
     'active_schools.update': { paramsTuple?: []; params?: {} }
     'members.index': { paramsTuple?: []; params?: {} }
+    'members.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'members.enable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'invitations.create': { paramsTuple?: []; params?: {} }
     'invitations.store': { paramsTuple?: []; params?: {} }
     'memberships.store': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -245,6 +247,8 @@ export type ScannedRoutes = {
     'account_passwords.request': { paramsTuple?: []; params?: {} }
     'sessions.destroy': { paramsTuple?: []; params?: {} }
     'schools.store': { paramsTuple?: []; params?: {} }
+    'members.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'members.enable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'invitations.store': { paramsTuple?: []; params?: {} }
     'signups.store': { paramsTuple: [ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue} }
     'customer_purchases.store': { paramsTuple: [ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue} }

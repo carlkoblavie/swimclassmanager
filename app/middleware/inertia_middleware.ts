@@ -42,6 +42,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       const membership = await Membership.query()
         .where('schoolId', activeSchoolId)
         .where('userId', auth.user.id)
+        .whereNull('disabledAt')
         .preload('roles')
         .first()
       if (membership) {

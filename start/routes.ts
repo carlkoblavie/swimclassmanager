@@ -90,6 +90,14 @@ router
 router
   .group(() => {
     router.get('members', [controllers.Members, 'index']).as('members.index')
+    router
+      .post('members/:id/disable', [controllers.Members, 'disable'])
+      .as('members.disable')
+      .where('id', router.matchers.number())
+    router
+      .post('members/:id/enable', [controllers.Members, 'enable'])
+      .as('members.enable')
+      .where('id', router.matchers.number())
     router.get('invitations/create', [controllers.Invitations, 'create'])
     router.post('invitations', [controllers.Invitations, 'store'])
   })

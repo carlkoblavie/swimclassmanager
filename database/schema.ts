@@ -797,6 +797,7 @@ export class MembershipSchema extends BaseModel {
   static $columns = [
     'certifications',
     'createdAt',
+    'disabledAt',
     'id',
     'schoolId',
     'updatedAt',
@@ -807,6 +808,8 @@ export class MembershipSchema extends BaseModel {
   declare certifications: string[] | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column.dateTime()
+  declare disabledAt: DateTime | null
   @column({ isPrimary: true })
   declare id: number
   @column()

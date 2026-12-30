@@ -17,6 +17,7 @@ export default class AuthorizeMiddleware {
     const membership = await Membership.query()
       .where('schoolId', user.activeSchoolId!)
       .where('userId', user.id)
+      .whereNull('disabledAt')
       .first()
 
     if (!membership) {

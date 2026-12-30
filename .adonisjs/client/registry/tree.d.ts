@@ -45,6 +45,8 @@ export interface ApiDefinition {
   }
   members: {
     index: typeof routes['members.index']
+    disable: typeof routes['members.disable']
+    enable: typeof routes['members.enable']
   }
   invitations: {
     create: typeof routes['invitations.create']

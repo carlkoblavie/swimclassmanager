@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { router } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
 import {
   Avatar,
@@ -7,6 +9,7 @@ import {
   Card,
   Container,
   Group,
+  Modal,
   Paper,
   Stack,
   Switch,
@@ -16,11 +19,13 @@ import {
 } from '@mantine/core'
 import { IconPlus, IconUsers } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
+import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 
 type PageProps = InertiaProps<{
   members: Data.Membership[]
   invitations: Data.Invitation[]
+  removableMemberIds: number[]
   currentUserId: number
 }>
 
@@ -46,7 +51,15 @@ function lessonLabel(count: number): string {
   return `${count} ${count === 1 ? 'lesson' : 'lessons'}`
 }
 
-function MemberRow({ member, currentUserId }: { member: Data.Membership; currentUserId: number }) {
+function MemberRow({
+  member,
+  currentUserId,
+  onToggle,
+}: {
+  member: Data.Membership
+  currentUserId: number
+  onToggle: (member: Data.Membership) => void
+}) {
   const name = member.user?.fullName?.trim() || member.user?.email || member.label
   const email = member.user?.email ?? ''
   const role = roleLabel(member.roles[0])
@@ -86,12 +99,21 @@ function MemberRow({ member, currentUserId }: { member: Data.Membership; current
       </Text>
 
       <Group gap="xs" style={{ flex: '0 0 150px' }}>
-        <Text c="teal.8" fw={700} tt="uppercase" size="sm">
-          <Text span c="teal.6" mr={6}>
-            ●
+        {member.disabled ? (
+          <Text c="gray.7" fw={700} tt="uppercase" size="sm">
+            <Text span c="gray.5" mr={6}>
+              ●
+            </Text>
+            Disabled
           </Text>
-          Active
-        </Text>
+        ) : (
+          <Text c="teal.8" fw={700} tt="uppercase" size="sm">
+            <Text span c="teal.6" mr={6}>
+              ●
+            </Text>
+            Active
+          </Text>
+        )}
       </Group>
 
       <Text
@@ -105,7 +127,16 @@ function MemberRow({ member, currentUserId }: { member: Data.Membership; current
         {lessonLabel(lessonsCount)}
       </Text>
 
-      <Switch checked readOnly aria-label={`${name} active`} color="blue" />
+      {member.user?.id === currentUserId ? (
+        <Box w={42} />
+      ) : (
+        <Switch
+          checked={!member.disabled}
+          onChange={() => onToggle(member)}
+          aria-label={`${name} active`}
+          color="blue"
+        />
+      )}
     </Group>
   )
 }
@@ -154,10 +185,42 @@ function InvitationRow({ invitation }: { invitation: Data.Invitation }) {
 export default function MembersIndex({
   members,
   invitations,
+  removableMemberIds,
   currentUserId,
   activeSchool,
 }: PageProps) {
-  const disabledCount = 0
+  const activeMembers = members.filter((member) => !member.disabled)
+  const disabledMembers = members.filter((member) => member.disabled)
+  const disabledCount = disabledMembers.length
+  const [confirming, setConfirming] = useState<Data.Membership | null>(null)
+  const [processing, setProcessing] = useState(false)
+  const removing = confirming !== null && removableMemberIds.includes(confirming.id)
+  const confirmingName =
+    confirming?.user?.fullName?.trim() || confirming?.user?.email || confirming?.label
+  const toggle = (member: Data.Membership) => {
+    if (!member.disabled) {
+      setConfirming(member)
+      return
+    }
+    router.post(urlFor('members.enable', { id: member.id }), {}, { preserveScroll: true })
+  }
+  const disable = () => {
+    if (!confirming) {
+      return
+    }
+    router.post(
+      urlFor('members.disable', { id: confirming.id }),
+      {},
+      {
+        preserveScroll: true,
+        onStart: () => setProcessing(true),
+        onFinish: () => {
+          setProcessing(false)
+          setConfirming(null)
+        },
+      }
+    )
+  }
 
   return (
     <Container className="record-panel" size="xl" py="xl">
@@ -173,14 +236,14 @@ export default function MembersIndex({
             </Text>
           </Stack>
           <Text c="dimmed" size="lg">
-            {members.length} active · {invitations.length} invited · {disabledCount} disabled
+            {activeMembers.length} active · {invitations.length} invited · {disabledCount} disabled
           </Text>
         </Group>
 
         <Tabs defaultValue="active" variant="pills">
           <Group justify="space-between" align="center">
             <Tabs.List bg="gray.1" p={4} style={{ borderRadius: 14 }}>
-              <Tabs.Tab value="active">Active ({members.length})</Tabs.Tab>
+              <Tabs.Tab value="active">Active ({activeMembers.length})</Tabs.Tab>
               <Tabs.Tab value="invited">Invited ({invitations.length})</Tabs.Tab>
               <Tabs.Tab value="disabled">Disabled ({disabledCount})</Tabs.Tab>
             </Tabs.List>
@@ -195,9 +258,14 @@ export default function MembersIndex({
 
           <Tabs.Panel value="active">
             <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
-              {members.length > 0 ? (
-                members.map((member) => (
-                  <MemberRow key={member.id} member={member} currentUserId={currentUserId} />
+              {activeMembers.length > 0 ? (
+                activeMembers.map((member) => (
+                  <MemberRow
+                    key={member.id}
+                    member={member}
+                    currentUserId={currentUserId}
+                    onToggle={toggle}
+                  />
                 ))
               ) : (
                 <Card padding="xl">
@@ -233,17 +301,60 @@ export default function MembersIndex({
           </Tabs.Panel>
 
           <Tabs.Panel value="disabled">
-            <Paper withBorder radius="lg" p="xl">
-              <Stack align="center" gap="xs">
-                <Text fw={700}>No disabled members</Text>
-                <Text c="dimmed" size="sm">
-                  Disabled members will appear here while keeping their history.
-                </Text>
-              </Stack>
-            </Paper>
+            {disabledMembers.length > 0 ? (
+              <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+                {disabledMembers.map((member) => (
+                  <MemberRow
+                    key={member.id}
+                    member={member}
+                    currentUserId={currentUserId}
+                    onToggle={toggle}
+                  />
+                ))}
+              </Paper>
+            ) : (
+              <Paper withBorder radius="lg" p="xl">
+                <Stack align="center" gap="xs">
+                  <Text fw={700}>No disabled members</Text>
+                  <Text c="dimmed" size="sm">
+                    Disabled members will appear here while keeping their history.
+                  </Text>
+                </Stack>
+              </Paper>
+            )}
           </Tabs.Panel>
         </Tabs>
       </Stack>
+
+      <Modal
+        opened={confirming !== null}
+        onClose={() => setConfirming(null)}
+        title={`${removing ? 'Remove' : 'Disable'} ${confirmingName ?? 'member'}?`}
+        centered
+      >
+        <Stack gap="md">
+          {removing ? (
+            <Text size="sm">
+              They haven&apos;t taught a lesson or written any notes yet, so they&apos;ll be removed
+              from the school completely. To add them back, invite them again.
+            </Text>
+          ) : (
+            <Text size="sm">
+              They won&apos;t be able to sign in to this school, and they come off any Levels they
+              instruct. Their lessons, attendance and notes stay. You can turn them back on at any
+              time, but you&apos;ll need to assign their Levels again.
+            </Text>
+          )}
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" onClick={() => setConfirming(null)}>
+              Cancel
+            </Button>
+            <Button color="red" loading={processing} onClick={disable}>
+              {removing ? 'Remove member' : 'Disable member'}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Container>
   )
 }
