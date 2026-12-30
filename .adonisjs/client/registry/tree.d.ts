@@ -228,6 +228,7 @@ export interface ApiDefinition {
     submitPlan: typeof routes['class_lessons.submit_plan']
     approvePlan: typeof routes['class_lessons.approve_plan']
     sendBackPlan: typeof routes['class_lessons.send_back_plan']
+    debrief: typeof routes['class_lessons.debrief']
     destroy: typeof routes['class_lessons.destroy']
   }
   lessons: {

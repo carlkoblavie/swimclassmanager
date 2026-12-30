@@ -160,3 +160,11 @@ export const bookSlotValidator = vine.create({
 export const sendBackLessonPlanValidator = vine.create({
   note: vine.string().trim().maxLength(2000).optional(),
 })
+
+const debriefText = () => vine.string().trim().maxLength(4000).optional()
+
+export const saveLessonDebriefValidator = vine.create({
+  good: debriefText(),
+  bad: debriefText(),
+  ugly: debriefText(),
+})

@@ -415,5 +415,53 @@ test.group('Dashboard cycle view', (group) => {
     )
     await lesson.refresh()
     assert.equal(lesson.planStatus, 'draft')
+
+    // A lesson that has been taught can't be planned.
+    await sendPageRequest(
+      editPage,
+      'PATCH',
+      urlFor('class_lessons.activities_update', { id: past[1].id }),
+      { schoolActivityIds: [drill.id], schoolActivityDurations: [15] }
+    )
+    assert.lengthOf(await LessonActivity.query().where('classLessonId', past[1].id), 0)
+  })
+
+  test('a teacher writes how a taught lesson went; another teacher cannot', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { staff, teacher, past, improver } = await seedCycle()
+    await browserContext.loginAs(teacher)
+    const page = await visit(route('home'))
+    await page
+      .getByRole('button', { name: /Starter Splash/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: 'How did it go?' }).first().click()
+    const drawer = page.getByRole('dialog')
+    await drawer.getByLabel('The good').fill('Everyone floated on their own.')
+    await drawer.getByLabel('The ugly').fill('Two learners swallowed water.')
+    await drawer.getByRole('button', { name: 'Save comment' }).click()
+    await page.assertVisible('text=Lesson comment saved.')
+
+    const lesson = await ClassLesson.query()
+      .where('swimmingClassId', past[0].swimmingClassId)
+      .whereNotNull('debriefedAt')
+      .firstOrFail()
+    assert.equal(lesson.debriefGood, 'Everyone floated on their own.')
+    assert.isNull(lesson.debriefBad)
+
+    // A teacher of another stage can't comment on this lesson.
+    const other = await staff(RoleName.TEACHER, improver.id)
+    await browserContext.clearCookies()
+    await browserContext.loginAs(other)
+    const otherPage = await visit(route('home'))
+    await sendPageRequest(otherPage, 'POST', urlFor('class_lessons.debrief', { id: lesson.id }), {
+      good: 'Not mine',
+    })
+    await lesson.refresh()
+    assert.equal(lesson.debriefGood, 'Everyone floated on their own.')
   })
 })

@@ -792,6 +792,12 @@ const routes = {
     tokens: [{"old":"/class-lessons/:id/plan/send-back","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/plan/send-back","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/plan/send-back","type":0,"val":"plan","end":""},{"old":"/class-lessons/:id/plan/send-back","type":0,"val":"send-back","end":""}],
     types: placeholder as Registry['class_lessons.send_back_plan']['types'],
   },
+  'class_lessons.debrief': {
+    methods: ["POST"],
+    pattern: '/class-lessons/:id/debrief',
+    tokens: [{"old":"/class-lessons/:id/debrief","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/debrief","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/debrief","type":0,"val":"debrief","end":""}],
+    types: placeholder as Registry['class_lessons.debrief']['types'],
+  },
   'class_lessons.destroy': {
     methods: ["DELETE"],
     pattern: '/class-lessons/:id',

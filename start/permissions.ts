@@ -20,6 +20,7 @@ export const permissions = definePermissions({
     'instructors.manage': 'Assign lesson instructors',
     'instructors.bulk_manage': 'Assign instructors to multiple lessons',
     'review': 'Approve lesson plans instructors submit for review',
+    'debrief': 'Comment on how a taught lesson went',
   },
   attendance: {
     take: 'Take lesson attendance',
@@ -82,6 +83,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('incident.report'),
     permissions.getKey('incident.review'),
     permissions.getKey('lesson.review'),
+    permissions.getKey('lesson.debrief'),
   ],
   [RoleName.HEAD_COACH]: [
     permissions.getKey('invitation.create'),
@@ -104,6 +106,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('incident.report'),
     permissions.getKey('incident.review'),
     permissions.getKey('lesson.review'),
+    permissions.getKey('lesson.debrief'),
   ],
   [RoleName.TEACHER]: [
     permissions.getKey('class.view'),
@@ -114,6 +117,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('learner.reflect'),
     permissions.getKey('learner.assess'),
     permissions.getKey('incident.report'),
+    permissions.getKey('lesson.debrief'),
   ],
   [RoleName.ASSISTANT_COACH]: [
     permissions.getKey('class.view'),
@@ -124,6 +128,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('learner.reflect'),
     permissions.getKey('learner.assess'),
     permissions.getKey('incident.report'),
+    permissions.getKey('lesson.debrief'),
   ],
   [RoleName.DECK_SUPERVISOR]: [
     permissions.getKey('class.view'),

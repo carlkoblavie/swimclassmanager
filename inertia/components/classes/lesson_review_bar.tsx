@@ -25,16 +25,19 @@ export default function LessonReviewBar({
   plan,
   hasActivities,
   canEdit,
+  taught,
 }: {
   lessonId: number
   plan: Plan
   hasActivities: boolean
   /** The viewer may change this lesson's plan (a manager or the stage's lead instructor). */
   canEdit: boolean
+  /** Today's or a past lesson: its plan can no longer change, so only its status shows. */
+  taught: boolean
 }) {
-  const canReview = useCan('lesson.review')
+  const canReview = useCan('lesson.review') && !taught
   // Reviewers approve their own changes directly instead of submitting them.
-  const canSubmit = useCan('lesson.activities.manage') && canEdit && !canReview
+  const canSubmit = useCan('lesson.activities.manage') && canEdit && !canReview && !taught
   const [sendingBack, setSendingBack] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,7 +65,9 @@ export default function LessonReviewBar({
         ? plan.reviewedBy && `Approved by ${plan.reviewedBy} · ${plan.reviewedAt}`
         : plan.reviewNote
           ? `Sent back by ${plan.reviewedBy ?? 'a reviewer'} · ${plan.reviewedAt}`
-          : 'Submit the plan when it is ready for the head coach to review.'
+          : taught
+            ? null
+            : 'Submit the plan when it is ready for the head coach to review.'
 
   return (
     <Box

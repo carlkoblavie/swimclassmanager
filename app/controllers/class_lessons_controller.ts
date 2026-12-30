@@ -49,7 +49,9 @@ import {
   updateLessonActivitiesValidator,
   updateLessonPlanValidator,
   sendBackLessonPlanValidator,
+  saveLessonDebriefValidator,
 } from '#validators/swimming_class'
+import { instructorStageIds, viewerOf } from '#services/learner_progress_service'
 
 async function activeMembership(schoolId: number, userId: number) {
   return Membership.query()
@@ -104,6 +106,13 @@ async function lessonForUser(lessonId: number, schoolId: number, userId: number)
 
   return query.firstOrFail()
 }
+
+/** Today's and past lessons have been taught: their plan is fixed. */
+function isTaught(lesson: ClassLesson) {
+  return lesson.date.toISODate()! <= DateTime.now().toISODate()!
+}
+
+const TAUGHT_MESSAGE = 'Lessons that have already been taught can’t be planned.'
 
 function lessonInSchool(lessonId: number, schoolId: number) {
   return ClassLesson.query()
@@ -168,6 +177,10 @@ export default class ClassLessonsController {
   ) {
     const schoolId = auth.getUserOrFail().activeSchoolId!
     const lesson = await lessonForUser(params.id, schoolId, auth.getUserOrFail().id)
+    if (isTaught(lesson)) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
 
     const payload = await request.validateUsing(storeClassLessonValidator)
     await authoring.updateLesson(lesson, payload)
@@ -191,6 +204,10 @@ export default class ClassLessonsController {
   ) {
     const schoolId = auth.getUserOrFail().activeSchoolId!
     const lesson = await lessonForUser(params.id, schoolId, auth.getUserOrFail().id)
+    if (isTaught(lesson)) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
 
     const payload = await request.validateUsing(updateLessonActivitiesValidator)
     await authoring.updateLessonActivities(lesson, payload)
@@ -216,6 +233,14 @@ export default class ClassLessonsController {
     const sourceLesson = await lessonForUser(params.id, schoolId, auth.getUserOrFail().id)
 
     const payload = await request.validateUsing(copyLessonActivitiesValidator)
+    const taughtTarget = await ClassLesson.query()
+      .whereIn('id', payload.targetLessonIds)
+      .where('date', '<=', DateTime.now().toISODate()!)
+      .first()
+    if (taughtTarget) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
     const copiedCount = await authoring.copyLessonActivities(sourceLesson, payload.targetLessonIds)
 
     session.flash(
@@ -233,6 +258,10 @@ export default class ClassLessonsController {
   ) {
     const schoolId = auth.getUserOrFail().activeSchoolId!
     const lesson = await lessonForUser(params.id, schoolId, auth.getUserOrFail().id)
+    if (isTaught(lesson)) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
 
     const payload = await request.validateUsing(updateLessonPlanValidator)
     await authoring.updateLessonPlan(lesson, payload)
@@ -250,6 +279,10 @@ export default class ClassLessonsController {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
     const lesson = await lessonForUser(params.id, schoolId, user.id)
+    if (isTaught(lesson)) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
     const activities = await LessonActivity.query().where('classLessonId', lesson.id).first()
     if (!activities) {
       session.flash('error', 'Add activities to the plan before submitting it for review.')
@@ -294,6 +327,10 @@ export default class ClassLessonsController {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
     const lesson = await lessonInSchool(params.id, schoolId)
+    if (isTaught(lesson)) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
     const reviewer = await activeMembership(schoolId, user.id)
     lesson.merge({
       planStatus: LessonPlanStatus.APPROVED,
@@ -312,6 +349,10 @@ export default class ClassLessonsController {
     const user = auth.getUserOrFail()
     const schoolId = user.activeSchoolId!
     const lesson = await lessonInSchool(params.id, schoolId)
+    if (isTaught(lesson)) {
+      session.flash('error', TAUGHT_MESSAGE)
+      return response.redirect().back()
+    }
     const { note } = await request.validateUsing(sendBackLessonPlanValidator)
     const reviewer = await activeMembership(schoolId, user.id)
     lesson.merge({
@@ -323,6 +364,53 @@ export default class ClassLessonsController {
     await lesson.save()
 
     session.flash('success', 'Lesson plan sent back to the instructor.')
+    return response.redirect().back()
+  }
+
+  /**
+   * The instructor's comment on how a taught lesson went: the good, the bad and the ugly.
+   * Teachers and assistant coaches only debrief lessons of the stages they teach.
+   */
+  async saveDebrief({ auth, params, request, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const schoolId = user.activeSchoolId!
+    const lesson = await ClassLesson.query()
+      .where('id', params.id)
+      .whereHas('swimmingClass', (classQuery) => classQuery.where('schoolId', schoolId))
+      .preload('swimmingClass')
+      .firstOrFail()
+    const membership = await Membership.query()
+      .where('schoolId', schoolId)
+      .where('userId', user.id)
+      .preload('roles')
+      .firstOrFail()
+    if (viewerOf(membership).ownOnly) {
+      const own = await instructorStageIds(schoolId, membership.id)
+      if (!own.includes(lesson.swimmingClass.levelStageId)) {
+        session.flash('error', 'You can only comment on your own lessons.')
+        return response.redirect().back()
+      }
+    }
+    if (lesson.date.toISODate()! > DateTime.now().toISODate()!) {
+      session.flash('error', 'You can comment on a lesson once it has been taught.')
+      return response.redirect().back()
+    }
+
+    const { good, bad, ugly } = await request.validateUsing(saveLessonDebriefValidator)
+    if (!good && !bad && !ugly) {
+      session.flash('error', 'Write at least one comment.')
+      return response.redirect().back()
+    }
+    lesson.merge({
+      debriefGood: good ?? null,
+      debriefBad: bad ?? null,
+      debriefUgly: ugly ?? null,
+      debriefByMembershipId: membership.id,
+      debriefedAt: DateTime.now(),
+    })
+    await lesson.save()
+
+    session.flash('success', 'Lesson comment saved.')
     return response.redirect().back()
   }
 

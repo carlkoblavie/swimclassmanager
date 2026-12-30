@@ -80,6 +80,13 @@ type CycleLesson = {
   time: string
   durationMinutes: number
   hasPlan: boolean
+  debrief: {
+    good: string | null
+    bad: string | null
+    ugly: string | null
+    by: string | null
+    at: string
+  } | null
   marked: number
   href: string
   instructor: string | null
@@ -206,6 +213,7 @@ export default function Home({ dashboard }: PageProps) {
   const [attendanceLessonId, setAttendanceLessonId] = useState<number | null>(null)
   const [planLessonId, setPlanLessonId] = useState<number | null>(null)
   const [incidentLessonId, setIncidentLessonId] = useState<number | null>(null)
+  const [debriefLessonId, setDebriefLessonId] = useState<number | null>(null)
 
   const [weekStart, setWeekStart] = useState(dashboard.week)
   const cycleLessons = dashboard.lessons.filter((lesson) =>
@@ -259,6 +267,7 @@ export default function Home({ dashboard }: PageProps) {
     onAttendance: setAttendanceLessonId,
     onPlan: setPlanLessonId,
     onIncident: setIncidentLessonId,
+    onDebrief: setDebriefLessonId,
     today: dashboard.today,
   }
 
@@ -406,6 +415,10 @@ export default function Home({ dashboard }: PageProps) {
           ] ?? []
         }
         onClose={() => setIncidentLessonId(null)}
+      />
+      <DebriefModal
+        lesson={dashboard.lessons.find((lesson) => lesson.id === debriefLessonId) ?? null}
+        onClose={() => setDebriefLessonId(null)}
       />
       <AttendanceDrawer
         lessonId={attendanceLessonId}
@@ -782,6 +795,7 @@ type LessonListProps = {
   onAttendance: (lessonId: number) => void
   onPlan: (lessonId: number) => void
   onIncident: (lessonId: number) => void
+  onDebrief: (lessonId: number) => void
   today: string
 }
 
@@ -796,15 +810,18 @@ function LessonActions({
   onAttendance,
   onPlan,
   onIncident,
+  onDebrief,
 }: {
   lesson: CycleLesson
   today: string
   onAttendance: (lessonId: number) => void
   onPlan: (lessonId: number) => void
   onIncident: (lessonId: number) => void
+  onDebrief: (lessonId: number) => void
 }) {
   const canAttend = useCan('attendance.take')
   const canReport = useCan('incident.report')
+  const canDebrief = useCan('lesson.debrief')
   return (
     <Group gap="xs">
       {canAttend && lesson.date <= today && (
@@ -822,8 +839,21 @@ function LessonActions({
           Lesson plan
         </Button>
       ) : (
-        <Button component={Link} href={lesson.href} size="xs" variant="default">
-          Plan lesson
+        // Taught lessons can't be planned any more.
+        lesson.date > today && (
+          <Button component={Link} href={lesson.href} size="xs" variant="default">
+            Plan lesson
+          </Button>
+        )
+      )}
+      {lesson.date <= today && (canDebrief || lesson.debrief) && (
+        <Button
+          size="xs"
+          variant={lesson.debrief ? 'light' : 'default'}
+          color={lesson.debrief ? 'teal' : undefined}
+          onClick={() => onDebrief(lesson.id)}
+        >
+          {lesson.debrief ? 'How it went ✓' : 'How did it go?'}
         </Button>
       )}
       {canReport && lesson.date <= today && (
@@ -920,6 +950,7 @@ function LessonPanel({
         onAttendance={props.onAttendance}
         onPlan={props.onPlan}
         onIncident={props.onIncident}
+        onDebrief={props.onDebrief}
       />
       <Roster lesson={lesson} roster={props.rosterOf(lesson)} onLearner={props.onLearner} />
     </Stack>
@@ -984,6 +1015,7 @@ function TodayFirst({
                   onAttendance={props.onAttendance}
                   onPlan={props.onPlan}
                   onIncident={props.onIncident}
+                  onDebrief={props.onDebrief}
                 />
               )}
             </Box>
@@ -1889,6 +1921,78 @@ function CreditsTab({ data, onFollowUp }: { data: LearnerData; onFollowUp: () =>
 }
 
 /** Reports something that happened at a lesson, optionally about one of its learners. */
+const DEBRIEF_FIELDS = [
+  { key: 'good', label: 'The good', description: 'What went well' },
+  { key: 'bad', label: 'The bad', description: "What didn't go to plan" },
+  { key: 'ugly', label: 'The ugly', description: 'Anything that went wrong' },
+] as const
+
+/** The instructor's comment on a taught lesson. Anyone without lesson.debrief reads it only. */
+function DebriefModal({ lesson, onClose }: { lesson: CycleLesson | null; onClose: () => void }) {
+  const isPhone = useMediaQuery('(max-width: 36em)')
+  return (
+    <Drawer
+      opened={lesson !== null}
+      onClose={onClose}
+      position="right"
+      size={isPhone ? '100%' : 520}
+      title={<Text fw={800}>How did the lesson go?</Text>}
+    >
+      {lesson && <DebriefForm key={lesson.id} lesson={lesson} onClose={onClose} />}
+    </Drawer>
+  )
+}
+
+function DebriefForm({ lesson, onClose }: { lesson: CycleLesson; onClose: () => void }) {
+  const canDebrief = useCan('lesson.debrief')
+  const [values, setValues] = useState({
+    good: lesson.debrief?.good ?? '',
+    bad: lesson.debrief?.bad ?? '',
+    ugly: lesson.debrief?.ugly ?? '',
+  })
+  const [busy, setBusy] = useState(false)
+  const empty = !values.good.trim() && !values.bad.trim() && !values.ugly.trim()
+  return (
+    <Stack gap="sm">
+      <Text size="sm" c="dimmed">
+        {lesson.dayLabel} · {lesson.time} · {lesson.className}
+        {lesson.debrief?.by ? ` · Last written by ${lesson.debrief.by}, ${lesson.debrief.at}` : ''}
+      </Text>
+      {DEBRIEF_FIELDS.map((field) => (
+        <Textarea
+          key={field.key}
+          label={field.label}
+          description={field.description}
+          autosize
+          minRows={2}
+          readOnly={!canDebrief}
+          value={values[field.key]}
+          onChange={(event) => {
+            const value = event.currentTarget.value
+            setValues((current) => ({ ...current, [field.key]: value }))
+          }}
+        />
+      ))}
+      <Group gap="xs">
+        {canDebrief && (
+          <Button
+            loading={busy}
+            disabled={empty}
+            onClick={() =>
+              post(urlFor('class_lessons.debrief', { id: lesson.id }), values, onClose, setBusy)
+            }
+          >
+            Save comment
+          </Button>
+        )}
+        <Button variant="default" onClick={onClose}>
+          {canDebrief ? 'Cancel' : 'Close'}
+        </Button>
+      </Group>
+    </Stack>
+  )
+}
+
 function IncidentModal({
   lesson,
   roster,
@@ -1898,17 +2002,17 @@ function IncidentModal({
   roster: StageLearner[]
   onClose: () => void
 }) {
-  const compact = useMediaQuery('(max-width: 36em), (max-height: 31.25em)')
+  const isPhone = useMediaQuery('(max-width: 36em)')
   return (
-    <Modal
+    <Drawer
       opened={lesson !== null}
       onClose={onClose}
-      size="lg"
-      fullScreen={compact}
+      position="right"
+      size={isPhone ? '100%' : 520}
       title={<Text fw={800}>Report an incident</Text>}
     >
       {lesson && <IncidentForm key={lesson.id} lesson={lesson} roster={roster} onClose={onClose} />}
-    </Modal>
+    </Drawer>
   )
 }
 

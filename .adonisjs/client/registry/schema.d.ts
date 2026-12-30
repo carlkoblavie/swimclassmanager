@@ -1579,6 +1579,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['sendBackPlan']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'class_lessons.debrief': {
+    methods: ["POST"]
+    pattern: '/class-lessons/:id/debrief'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').saveLessonDebriefValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').saveLessonDebriefValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['saveDebrief']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['saveDebrief']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'class_lessons.destroy': {
     methods: ["DELETE"]
     pattern: '/class-lessons/:id'

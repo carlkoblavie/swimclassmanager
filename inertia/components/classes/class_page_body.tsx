@@ -855,6 +855,7 @@ export default function ClassPageBody({
                 plan={lesson.plan}
                 hasActivities={lesson.activities.length > 0}
                 canEdit={canManageLessons}
+                taught={isPastOrToday}
               />
               <Divider />
               <Stack gap="sm" p="md" pt="sm">

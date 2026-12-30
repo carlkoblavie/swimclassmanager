@@ -207,6 +207,7 @@ export default class HomeController {
         )
         .preload('swimmingClass', (classQuery) => classQuery.preload('level').preload('levelStage'))
         .preload('coach', (coachQuery) => coachQuery.preload('user'))
+        .preload('debriefBy', (memberQuery) => memberQuery.preload('user'))
         .preload('lessonActivities')
         .orderBy('date')
 
@@ -312,6 +313,15 @@ export default class HomeController {
       time: formatTime(lesson.startTime ?? lesson.swimmingClass.startTime),
       durationMinutes: lesson.durationMinutes ?? lesson.swimmingClass.durationMinutes,
       hasPlan: lesson.lessonActivities.length > 0,
+      debrief: lesson.debriefedAt
+        ? {
+            good: lesson.debriefGood,
+            bad: lesson.debriefBad,
+            ugly: lesson.debriefUgly,
+            by: lesson.debriefBy?.user?.fullName ?? lesson.debriefBy?.user?.email ?? null,
+            at: lesson.debriefedAt.toFormat('d LLL, h:mm a'),
+          }
+        : null,
       marked: weekMarks.filter((mark) => mark.classLessonId === lesson.id).length,
       href: `/classes/${lesson.swimmingClassId}?lessonId=${lesson.id}`,
       ...lessonStaff(lesson, stageInstructors),

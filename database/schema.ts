@@ -46,6 +46,11 @@ export class ClassLessonSchema extends BaseModel {
     'concludedAt',
     'createdAt',
     'date',
+    'debriefBad',
+    'debriefByMembershipId',
+    'debriefGood',
+    'debriefUgly',
+    'debriefedAt',
     'durationMinutes',
     'equipment',
     'id',
@@ -75,6 +80,16 @@ export class ClassLessonSchema extends BaseModel {
   declare createdAt: DateTime
   @column.date()
   declare date: DateTime
+  @column()
+  declare debriefBad: string | null
+  @column()
+  declare debriefByMembershipId: number | null
+  @column()
+  declare debriefGood: string | null
+  @column()
+  declare debriefUgly: string | null
+  @column.dateTime()
+  declare debriefedAt: DateTime | null
   @column()
   declare durationMinutes: number | null
   @column()

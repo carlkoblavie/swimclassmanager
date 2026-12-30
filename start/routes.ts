@@ -512,6 +512,12 @@ router
       .use(middleware.authorize('lesson.review'))
 
     router
+      .post('class-lessons/:id/debrief', [controllers.ClassLessons, 'saveDebrief'])
+      .as('class_lessons.debrief')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('lesson.debrief'))
+
+    router
       .delete('class-lessons/:id', [controllers.ClassLessons, 'destroy'])
       .as('class_lessons.destroy')
       .where('id', router.matchers.number())

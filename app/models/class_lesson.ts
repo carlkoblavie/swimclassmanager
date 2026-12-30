@@ -55,6 +55,10 @@ export default class ClassLesson extends ClassLessonSchema {
   @belongsTo(() => Membership, { foreignKey: 'planReviewedByMembershipId' })
   declare planReviewedBy: BelongsTo<typeof Membership>
 
+  /** Who wrote the post-lesson debrief. */
+  @belongsTo(() => Membership, { foreignKey: 'debriefByMembershipId' })
+  declare debriefBy: BelongsTo<typeof Membership>
+
   @hasMany(() => LessonActivity)
   declare lessonActivities: HasMany<typeof LessonActivity>
 
