@@ -92,30 +92,6 @@ test.group('Level instructors', (group) => {
     await stagePage.assertVisible(region.getByText('Set on the Level'))
   })
 
-  test('stages staffed differently show as mixed until the Level is saved', async ({
-    visit,
-    route,
-    browserContext,
-  }) => {
-    const manager = await UserFactory.apply('completed').create()
-    const school = await SchoolFactory.merge({ createdByUserId: manager.id }).create()
-    await joinSchool(manager, school, RoleName.ADMINISTRATOR)
-    const ama = await teacher(school, 'Ama Mensah')
-    const { level, levelStages } = await seedLinkedLevel(school)
-    await StageInstructor.create({
-      schoolId: school.id,
-      levelStageId: levelStages[0].id,
-      membershipId: ama.id,
-      invitationId: null,
-      role: ClassInstructorRole.LEAD,
-    })
-
-    await browserContext.loginAs(manager)
-    const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
-    await page.assertVisible(page.getByText('Different instructors on each stage'))
-    await page.assertVisible(page.getByText('Saving sets the same instructors on every stage.'))
-  })
-
   test('the curriculum stage page no longer assigns instructors', async ({
     visit,
     route,

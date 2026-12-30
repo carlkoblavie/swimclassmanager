@@ -119,7 +119,7 @@ function Availability({
 
 /**
  * Who takes the Level's learners through its stages: one lead and any supporting instructors,
- * set once for every stage. Stages staffed differently (from before) show as mixed until saved.
+ * set once for the Level. Saving puts them on every stage, and new stages take them too.
  */
 export function LevelInstructors({
   level,
@@ -133,14 +133,7 @@ export function LevelInstructors({
   pendingInstructorOptions: Data.Invitation[]
 }) {
   const [editing, setEditing] = useState(false)
-  const sets = level.stages.map((stage) => stage.instructors ?? [])
-  const signature = (set: (typeof sets)[number]) =>
-    set
-      .map((instructor) => `${instructor.type}:${instructor.id}:${instructor.role}`)
-      .sort()
-      .join(',')
-  const mixed = new Set(sets.map(signature)).size > 1
-  const current = sets.find((set) => set.length > 0) ?? []
+  const current = level.stages.find((stage) => stage.instructors?.length)?.instructors ?? []
 
   return (
     <Stack gap="sm" align="flex-start">
@@ -149,14 +142,12 @@ export function LevelInstructors({
           Instructors
         </Text>
         <Text size="sm" mt={2} data-testid="level-instructors">
-          {mixed ? 'Different instructors on each stage' : stageInstructorSummary(current)}
+          {stageInstructorSummary(current)}
         </Text>
         <Text size="xs" c="dimmed" mt={2}>
           {level.stages.length === 0
             ? 'Link a curriculum in Settings to give this Level stages first.'
-            : mixed
-              ? 'Saving sets the same instructors on every stage.'
-              : 'They take learners through every stage, with all its classes and lessons.'}
+            : 'They take learners through every stage, with all its classes and lessons.'}
         </Text>
       </div>
       <Button
@@ -173,7 +164,7 @@ export function LevelInstructors({
         levelId={level.id}
         levelName={level.name}
         termId={termId}
-        current={mixed ? [] : current}
+        current={current}
         instructorOptions={instructorOptions}
         pendingInstructorOptions={pendingInstructorOptions}
         onClose={() => setEditing(false)}
