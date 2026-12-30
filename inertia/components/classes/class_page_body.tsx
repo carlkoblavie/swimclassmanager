@@ -819,7 +819,10 @@ export default function ClassPageBody({
                         size="sm"
                         aria-label={`Remove lesson ${lesson.date.formatted}`}
                         onClick={() =>
-                          router.delete(urlFor('class_lessons.destroy', { id: lesson.id }))
+                          router.delete(urlFor('class_lessons.destroy', { id: lesson.id }), {
+                            preserveScroll: true,
+                            preserveState: true,
+                          })
                         }
                       >
                         <IconTrash size={14} />

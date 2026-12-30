@@ -396,16 +396,16 @@ test.group('Class lessons', (group) => {
 
   test('a manager removes a planned lesson', async ({ visit, route, browserContext, db }) => {
     const { user, swimmingClass } = await setupClass()
-    const lesson = await ClassLesson.create({
-      swimmingClassId: swimmingClass.id,
-      date: DateTime.fromISO('2026-07-13'),
-    })
+    const date = DateTime.now().plus({ weeks: 2 }).startOf('day')
+    const lesson = await ClassLesson.create({ swimmingClassId: swimmingClass.id, date })
     await browserContext.loginAs(user)
 
-    const page = await visit(route('swimming_classes.show', { id: swimmingClass.id }))
-    await page.getByRole('button', { name: `Remove lesson Monday 13 Jul 2026` }).click()
+    const classUrl = route('swimming_classes.show', { id: swimmingClass.id })
+    const page = await visit(classUrl)
+    await page.getByRole('button', { name: /^Remove lesson / }).click()
 
     await page.assertVisible('text=Lesson removed.')
+    await page.assertPath(classUrl)
     await db.assertMissing('class_lessons', { id: lesson.id })
   })
 

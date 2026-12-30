@@ -599,7 +599,11 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                             )}
                             {!isPastOrToday && canManageSelectedClass && (
                               <Guard for="class.manage">
-                                <Form route="class_lessons.destroy" routeParams={{ id: lesson.id }}>
+                                <Form
+                                  route="class_lessons.destroy"
+                                  routeParams={{ id: lesson.id }}
+                                  options={{ preserveScroll: true, preserveState: true }}
+                                >
                                   {({ processing }) => (
                                     <Tooltip label="Remove lesson">
                                       <ActionIcon

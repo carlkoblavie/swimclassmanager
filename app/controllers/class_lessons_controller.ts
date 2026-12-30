@@ -214,10 +214,9 @@ export default class ClassLessonsController {
       return response.redirect().back()
     }
 
-    const classId = lesson.swimmingClassId
     await authoring.removeLesson(lesson)
 
     session.flash('success', 'Lesson removed.')
-    return response.redirect().toRoute('lessons.index', {}, { qs: { classId } })
+    return response.redirect().back()
   }
 }
