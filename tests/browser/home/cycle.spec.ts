@@ -7,6 +7,12 @@ import { UserFactory } from '#database/factories/user_factory'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import ParentFollowUpMail from '#mails/parent_follow_up'
+import LessonReviewRequestMail from '#mails/lesson_review_request'
+import LessonActivity from '#models/lesson_activity'
+import SchoolActivity from '#models/school_activity'
+import SchoolActivityCategory from '#models/school_activity_category'
+import { LessonActivityCategoryPurpose } from '#values/lesson_activity_category_purpose'
+import { LessonActivityLeader } from '#values/lesson_activity_leader'
 import ClassLesson from '#models/class_lesson'
 import EnrollmentStage from '#models/enrollment_stage'
 import LearnerAssessment from '#models/learner_assessment'
@@ -324,5 +330,90 @@ test.group('Dashboard cycle view', (group) => {
     await adminPage.assertNotExists(attention.getByText('Incidents to review'))
     await report.refresh()
     assert.isNotNull(report.reviewedAt)
+  })
+
+  test('a teacher submits a lesson plan, the head coach is emailed and approves it', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    using fake = mail.fake()
+    const { school, staff, teacher, term, past } = await seedCycle()
+    const head = await staff(RoleName.HEAD_COACH)
+    const lesson = await ClassLesson.create({
+      swimmingClassId: past[0].swimmingClassId,
+      termId: term.id,
+      date: DateTime.now().setZone('Africa/Accra').startOf('day').plus({ days: 2 }),
+    })
+    const category = await SchoolActivityCategory.create({
+      organisationId: school.organisationId,
+      name: 'Main',
+      purpose: LessonActivityCategoryPurpose.CORE_SKILLS,
+      position: 1,
+      isActive: true,
+    })
+    const drill = await SchoolActivity.create({
+      organisationId: school.organisationId,
+      schoolActivityCategoryId: category.id,
+      levelId: null,
+      levelStageId: null,
+      name: 'Kick drill',
+      focusArea: null,
+      ledBy: LessonActivityLeader.INSTRUCTOR,
+      description: null,
+      successCue: null,
+      durationMinutes: 10,
+      position: 1,
+      isActive: true,
+    })
+    await LessonActivity.create({
+      classLessonId: lesson.id,
+      schoolActivityId: drill.id,
+      position: 1,
+    })
+    const lessonUrl = `/classes/${lesson.swimmingClassId}?lessonId=${lesson.id}`
+
+    await browserContext.loginAs(teacher)
+    const teacherPage = await visit(lessonUrl)
+    const review = teacherPage.getByRole('region', { name: 'Plan review' })
+    await teacherPage.assertVisible(review.getByText('Draft', { exact: true }))
+    // Only reviewers approve.
+    await teacherPage.assertNotExists(review.getByRole('button', { name: 'Approve' }))
+    await review.getByRole('button', { name: 'Submit for review' }).click()
+    await teacherPage.assertVisible(review.getByText('Waiting for review', { exact: true }))
+
+    fake.mails.assertQueued(
+      LessonReviewRequestMail,
+      (sent) =>
+        sent.message.hasTo(head.email) &&
+        sent.message.toJSON().message.text!.toString().includes(lessonUrl)
+    )
+    // Administrators aren't emailed while the school has a head coach.
+    assert.lengthOf(fake.mails.queued(), 1)
+
+    await browserContext.clearCookies()
+    await browserContext.loginAs(head)
+    const headHome = await visit(route('home'))
+    const attention = headHome.getByRole('region', { name: 'Needs your attention' })
+    await attention.getByRole('link', { name: 'Review plan' }).click()
+    const headReview = headHome.getByRole('region', { name: 'Plan review' })
+    await headReview.getByRole('button', { name: 'Approve' }).click()
+    await headHome.assertVisible(headReview.getByText('Approved', { exact: true }))
+    await lesson.refresh()
+    assert.equal(lesson.planStatus, 'approved')
+
+    // The teacher's next change makes the plan a draft again.
+    await browserContext.clearCookies()
+    await browserContext.loginAs(teacher)
+    const editPage = await visit(lessonUrl)
+    await sendPageRequest(
+      editPage,
+      'PATCH',
+      urlFor('class_lessons.activities_update', { id: lesson.id }),
+      { schoolActivityIds: [drill.id], schoolActivityDurations: [15] }
+    )
+    await lesson.refresh()
+    assert.equal(lesson.planStatus, 'draft')
   })
 })

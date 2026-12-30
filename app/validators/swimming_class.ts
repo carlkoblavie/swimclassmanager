@@ -156,3 +156,7 @@ export const bookSlotValidator = vine.create({
     .regex(/^\d{2}:\d{2}$/)
     .nullable(),
 })
+
+export const sendBackLessonPlanValidator = vine.create({
+  note: vine.string().trim().maxLength(2000).optional(),
+})

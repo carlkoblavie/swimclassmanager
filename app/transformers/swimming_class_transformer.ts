@@ -1,3 +1,4 @@
+import type { LessonPlanStatus } from '#values/lesson_plan_status'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import { DateTime } from 'luxon'
 import type ClassLesson from '#models/class_lesson'
@@ -139,6 +140,13 @@ function transformInstructor(
       (withEmails ? invitation?.email : undefined) ||
       (withEmails ? 'Pending instructor' : 'Invited instructor'),
   }
+}
+
+/** The name of a lesson's preloaded plan submitter or reviewer, if any. */
+function memberName(lesson: ClassLesson, relation: 'planSubmittedBy' | 'planReviewedBy') {
+  const member = (lesson.$preloaded as Record<string, Membership | undefined>)[relation]
+  const user = member ? (member.$preloaded as { user?: User }).user : undefined
+  return user ? user.fullName?.trim() || user.email : null
 }
 
 /** A lesson's own coach from its preloaded `coach.user`, when they don't staff its stage. */
@@ -361,6 +369,15 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
               }
             : null,
           isConcluded: lesson.concludedAt !== null,
+          // Where the plan is in review: instructors submit drafts, head coaches approve them.
+          plan: {
+            status: lesson.planStatus as LessonPlanStatus,
+            submittedBy: memberName(lesson, 'planSubmittedBy'),
+            submittedAt: lesson.planSubmittedAt?.toFormat('d LLL, h:mm a') ?? null,
+            reviewedBy: memberName(lesson, 'planReviewedBy'),
+            reviewedAt: lesson.planReviewedAt?.toFormat('d LLL, h:mm a') ?? null,
+            reviewNote: lesson.planReviewNote,
+          },
           instructors: lessonInstructors,
           leadInstructor: lessonLeadInstructor,
           supportingInstructors: lessonSupportingInstructors,

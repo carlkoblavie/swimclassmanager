@@ -54,6 +54,12 @@ export class ClassLessonSchema extends BaseModel {
     'notes',
     'objectives',
     'observation',
+    'planReviewNote',
+    'planReviewedAt',
+    'planReviewedByMembershipId',
+    'planStatus',
+    'planSubmittedAt',
+    'planSubmittedByMembershipId',
     'skills',
     'startTime',
     'swimmingClassId',
@@ -85,6 +91,18 @@ export class ClassLessonSchema extends BaseModel {
   declare objectives: string | null
   @column()
   declare observation: string | null
+  @column()
+  declare planReviewNote: string | null
+  @column.dateTime()
+  declare planReviewedAt: DateTime | null
+  @column()
+  declare planReviewedByMembershipId: number | null
+  @column()
+  declare planStatus: string
+  @column.dateTime()
+  declare planSubmittedAt: DateTime | null
+  @column()
+  declare planSubmittedByMembershipId: number | null
   @column()
   declare skills: string | null
   @column()

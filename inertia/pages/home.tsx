@@ -108,6 +108,14 @@ type AbsenceAlert = {
 
 type ReflectionAlert = PlanAlert & { missing: number; of: number }
 
+type ReviewAlert = {
+  lessonId: number
+  label: string
+  when: string
+  submittedBy: string | null
+  href: string
+}
+
 type IncidentAlert = {
   id: number
   kind: string
@@ -147,6 +155,7 @@ type CycleDashboard = {
   lessons: CycleLesson[]
   rosters: Record<string, StageLearner[]>
   alerts: {
+    reviews: ReviewAlert[]
     plans: PlanAlert[]
     absences: AbsenceAlert[]
     reflections: ReflectionAlert[]
@@ -212,6 +221,7 @@ export default function Home({ dashboard }: PageProps) {
       visibleTo(alert.instructorIds, instructor)
     ),
     incidents: dashboard.alerts.incidents,
+    reviews: dashboard.alerts.reviews,
   }
   const rosterOf = (lesson: CycleLesson): RosterLearner[] =>
     (dashboard.rosters[String(lesson.stageId)] ?? []).map((kid) => ({
@@ -533,6 +543,7 @@ function AttentionCard({
   const canFollowUp = useCan('parent.follow_up')
   const [open, setOpen] = useLocalStorage({ key: 'scm-attention-open', defaultValue: true })
   const total =
+    alerts.reviews.length +
     alerts.plans.length +
     alerts.absences.length +
     alerts.reflections.length +
@@ -540,6 +551,7 @@ function AttentionCard({
   const [reviewing, setReviewing] = useState<number | null>(null)
   const summary = [
     alerts.incidents.length && plural(alerts.incidents.length, 'incident'),
+    alerts.reviews.length && `${plural(alerts.reviews.length, 'plan')} to review`,
     alerts.plans.length && plural(alerts.plans.length, 'missing plan'),
     alerts.absences.length && plural(alerts.absences.length, 'absence streak'),
     alerts.reflections.length && plural(alerts.reflections.length, 'missing reflection'),
@@ -641,6 +653,26 @@ function AttentionCard({
                     {alert.parentInformed ? 'Parent informed' : 'Parent not informed yet'}
                     {alert.reportedBy ? ` · Reported by ${alert.reportedBy}` : ''}
                   </Text>
+                </AlertRow>
+              )}
+            />
+            <AlertGroup
+              title="Lesson plans to review"
+              items={alerts.reviews}
+              render={(alert) => (
+                <AlertRow
+                  key={alert.lessonId}
+                  tone="yellow"
+                  action={
+                    <Button component={Link} href={alert.href} size="xs" variant="default">
+                      Review plan
+                    </Button>
+                  }
+                >
+                  <b>
+                    {alert.when} · {alert.label}
+                  </b>
+                  {alert.submittedBy ? ` · submitted by ${alert.submittedBy}` : ''}
                 </AlertRow>
               )}
             />

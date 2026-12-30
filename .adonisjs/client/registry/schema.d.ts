@@ -1543,6 +1543,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['updatePlan']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'class_lessons.submit_plan': {
+    methods: ["POST"]
+    pattern: '/class-lessons/:id/plan/submit'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['submitPlan']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['submitPlan']>>>
+    }
+  }
+  'class_lessons.approve_plan': {
+    methods: ["POST"]
+    pattern: '/class-lessons/:id/plan/approve'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['approvePlan']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['approvePlan']>>>
+    }
+  }
+  'class_lessons.send_back_plan': {
+    methods: ["POST"]
+    pattern: '/class-lessons/:id/plan/send-back'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/swimming_class').sendBackLessonPlanValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/swimming_class').sendBackLessonPlanValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['sendBackPlan']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/class_lessons_controller').default['sendBackPlan']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'class_lessons.destroy': {
     methods: ["DELETE"]
     pattern: '/class-lessons/:id'

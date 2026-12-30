@@ -774,6 +774,24 @@ const routes = {
     tokens: [{"old":"/class-lessons/:id/plan","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/plan","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/plan","type":0,"val":"plan","end":""}],
     types: placeholder as Registry['class_lessons.update_plan']['types'],
   },
+  'class_lessons.submit_plan': {
+    methods: ["POST"],
+    pattern: '/class-lessons/:id/plan/submit',
+    tokens: [{"old":"/class-lessons/:id/plan/submit","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/plan/submit","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/plan/submit","type":0,"val":"plan","end":""},{"old":"/class-lessons/:id/plan/submit","type":0,"val":"submit","end":""}],
+    types: placeholder as Registry['class_lessons.submit_plan']['types'],
+  },
+  'class_lessons.approve_plan': {
+    methods: ["POST"],
+    pattern: '/class-lessons/:id/plan/approve',
+    tokens: [{"old":"/class-lessons/:id/plan/approve","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/plan/approve","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/plan/approve","type":0,"val":"plan","end":""},{"old":"/class-lessons/:id/plan/approve","type":0,"val":"approve","end":""}],
+    types: placeholder as Registry['class_lessons.approve_plan']['types'],
+  },
+  'class_lessons.send_back_plan': {
+    methods: ["POST"],
+    pattern: '/class-lessons/:id/plan/send-back',
+    tokens: [{"old":"/class-lessons/:id/plan/send-back","type":0,"val":"class-lessons","end":""},{"old":"/class-lessons/:id/plan/send-back","type":1,"val":"id","end":""},{"old":"/class-lessons/:id/plan/send-back","type":0,"val":"plan","end":""},{"old":"/class-lessons/:id/plan/send-back","type":0,"val":"send-back","end":""}],
+    types: placeholder as Registry['class_lessons.send_back_plan']['types'],
+  },
   'class_lessons.destroy': {
     methods: ["DELETE"],
     pattern: '/class-lessons/:id',

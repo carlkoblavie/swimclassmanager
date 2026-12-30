@@ -30,6 +30,7 @@ import LessonSkillTiles from '~/components/lesson_skill_tiles'
 import MetaStrip from '~/components/meta_strip'
 import ScheduleLessonsForm from '~/components/schedule_lessons_form'
 import ClassRoster from '~/components/classes/class_roster'
+import LessonReviewBar from '~/components/classes/lesson_review_bar'
 import type { ClassRoster as ClassRosterData } from '~/types'
 import { programsHref } from '~/components/programs/programs_href'
 
@@ -849,6 +850,12 @@ export default function ClassPageBody({
                   )}
                 </Group>
               </Group>
+              <LessonReviewBar
+                lessonId={lesson.id}
+                plan={lesson.plan}
+                hasActivities={lesson.activities.length > 0}
+                canEdit={canManageLessons}
+              />
               <Divider />
               <Stack gap="sm" p="md" pt="sm">
                 {!isPlanned && (

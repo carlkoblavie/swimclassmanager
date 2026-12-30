@@ -132,6 +132,9 @@ export type ScannedRoutes = {
     'class_lessons.activities_update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.copy_activities': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.update_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'class_lessons.submit_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'class_lessons.approve_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'class_lessons.send_back_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'class_lessons.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'enrollmentId': ParamValue} }
@@ -285,6 +288,9 @@ export type ScannedRoutes = {
     'class_lessons.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lessons.store': { paramsTuple?: []; params?: {} }
     'class_lessons.copy_activities': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'class_lessons.submit_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'class_lessons.approve_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'class_lessons.send_back_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.store_slot': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'attendance.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

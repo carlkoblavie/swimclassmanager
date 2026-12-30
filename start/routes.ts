@@ -494,6 +494,24 @@ router
       .use(middleware.authorize('lesson.edit'))
 
     router
+      .post('class-lessons/:id/plan/submit', [controllers.ClassLessons, 'submitPlan'])
+      .as('class_lessons.submit_plan')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('lesson.activities.manage'))
+
+    router
+      .post('class-lessons/:id/plan/approve', [controllers.ClassLessons, 'approvePlan'])
+      .as('class_lessons.approve_plan')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('lesson.review'))
+
+    router
+      .post('class-lessons/:id/plan/send-back', [controllers.ClassLessons, 'sendBackPlan'])
+      .as('class_lessons.send_back_plan')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('lesson.review'))
+
+    router
       .delete('class-lessons/:id', [controllers.ClassLessons, 'destroy'])
       .as('class_lessons.destroy')
       .where('id', router.matchers.number())

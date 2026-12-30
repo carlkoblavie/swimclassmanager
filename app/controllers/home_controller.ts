@@ -2,6 +2,7 @@ import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
 import ClassLesson from '#models/class_lesson'
+import { LessonPlanStatus } from '#values/lesson_plan_status'
 import IncidentReport from '#models/incident_report'
 import LearnerReflection from '#models/learner_reflection'
 import LessonAttendance from '#models/lesson_attendance'
@@ -100,6 +101,27 @@ async function incidentsToReview(schoolId: number, reviews: boolean) {
   }))
 }
 
+/** Lesson plans instructors have submitted, for members who approve them. Soonest lesson first. */
+async function plansToReview(schoolId: number, reviews: boolean) {
+  if (!reviews) {
+    return []
+  }
+  const lessons = await ClassLesson.query()
+    .where('planStatus', LessonPlanStatus.SUBMITTED)
+    .whereHas('swimmingClass', (classQuery) => classQuery.where('schoolId', schoolId))
+    .preload('swimmingClass', (classQuery) => classQuery.preload('levelStage'))
+    .preload('planSubmittedBy', (memberQuery) => memberQuery.preload('user'))
+    .orderBy('date')
+  return lessons.map((lesson) => ({
+    lessonId: lesson.id,
+    label: lessonLabel(lesson),
+    when: `${lesson.date.toFormat('ccc d LLL')} · ${formatTime(lesson.startTime ?? lesson.swimmingClass.startTime)}`,
+    submittedBy:
+      lesson.planSubmittedBy?.user?.fullName ?? lesson.planSubmittedBy?.user?.email ?? null,
+    href: `/classes/${lesson.swimmingClassId}?lessonId=${lesson.id}`,
+  }))
+}
+
 export default class HomeController {
   /** The cycle view: where the current cycle is, this week's lessons and their learners. */
   async index({ auth, inertia, request }: HttpContext) {
@@ -127,7 +149,10 @@ export default class HomeController {
       roles.includes(RoleName.ADMINISTRATOR)
 
     const greeting = `${greetingFor(now.hour)}, ${user.fullName ?? user.email}`
-    const incidents = await incidentsToReview(schoolId, held.includes('incident.review'))
+    const [incidents, reviews] = await Promise.all([
+      incidentsToReview(schoolId, held.includes('incident.review')),
+      plansToReview(schoolId, held.includes('lesson.review')),
+    ])
     if (!cycle) {
       return inertia.render('home', {
         dashboard: {
@@ -140,7 +165,7 @@ export default class HomeController {
           instructors: [],
           lessons: [],
           rosters: {},
-          alerts: { plans: [], absences: [], reflections: [], incidents },
+          alerts: { reviews, plans: [], absences: [], reflections: [], incidents },
         },
       })
     }
@@ -439,7 +464,7 @@ export default class HomeController {
               .sort((a, b) => a.label.localeCompare(b.label)),
         lessons,
         rosters,
-        alerts: { plans, absences, reflections, incidents },
+        alerts: { reviews, plans, absences, reflections, incidents },
       },
     })
   }

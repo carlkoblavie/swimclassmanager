@@ -19,6 +19,7 @@ export const permissions = definePermissions({
     'activities.manage': 'Add and edit lesson activities',
     'instructors.manage': 'Assign lesson instructors',
     'instructors.bulk_manage': 'Assign instructors to multiple lessons',
+    'review': 'Approve lesson plans instructors submit for review',
   },
   attendance: {
     take: 'Take lesson attendance',
@@ -80,6 +81,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('attendance.take'),
     permissions.getKey('incident.report'),
     permissions.getKey('incident.review'),
+    permissions.getKey('lesson.review'),
   ],
   [RoleName.HEAD_COACH]: [
     permissions.getKey('invitation.create'),
@@ -101,6 +103,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('learner.place'),
     permissions.getKey('incident.report'),
     permissions.getKey('incident.review'),
+    permissions.getKey('lesson.review'),
   ],
   [RoleName.TEACHER]: [
     permissions.getKey('class.view'),

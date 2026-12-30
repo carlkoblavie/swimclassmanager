@@ -225,6 +225,9 @@ export interface ApiDefinition {
     activitiesUpdate: typeof routes['class_lessons.activities_update']
     copyActivities: typeof routes['class_lessons.copy_activities']
     updatePlan: typeof routes['class_lessons.update_plan']
+    submitPlan: typeof routes['class_lessons.submit_plan']
+    approvePlan: typeof routes['class_lessons.approve_plan']
+    sendBackPlan: typeof routes['class_lessons.send_back_plan']
     destroy: typeof routes['class_lessons.destroy']
   }
   lessons: {

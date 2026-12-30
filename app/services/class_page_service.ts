@@ -59,6 +59,8 @@ export default class ClassPageService {
         lessonsQuery
           .if(options.termId, (query) => query.where('termId', options.termId!))
           .preload('coach', (coachQuery) => coachQuery.preload('user'))
+          .preload('planSubmittedBy', (memberQuery) => memberQuery.preload('user'))
+          .preload('planReviewedBy', (memberQuery) => memberQuery.preload('user'))
           .preload('lessonActivities', (activitiesQuery) =>
             activitiesQuery
               .preload('levelStageActivity')
