@@ -37,3 +37,17 @@ export const sendFollowUpValidator = vine.create({
   subject: vine.string().trim().minLength(1).maxLength(200),
   body: vine.string().trim().minLength(1).maxLength(5000),
 })
+
+export const storeIncidentValidator = vine.create({
+  lessonId: vine.number().withoutDecimals().positive(),
+  learnerId: vine.number().withoutDecimals().positive().optional(),
+  kind: vine.enum(['injury', 'near_miss', 'behaviour', 'safety', 'other'] as const),
+  occurredTime: vine
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+  whatHappened: vine.string().trim().minLength(1).maxLength(4000),
+  actionTaken: vine.string().trim().maxLength(4000).optional(),
+  parentInformed: vine.boolean().optional(),
+})

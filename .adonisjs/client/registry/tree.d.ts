@@ -248,4 +248,8 @@ export interface ApiDefinition {
     placement: typeof routes['learner_progress.placement']
     followUp: typeof routes['learner_progress.follow_up']
   }
+  incidentReports: {
+    store: typeof routes['incident_reports.store']
+    review: typeof routes['incident_reports.review']
+  }
 }

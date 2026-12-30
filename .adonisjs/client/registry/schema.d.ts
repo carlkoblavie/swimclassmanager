@@ -1699,4 +1699,28 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learner_progress_controller').default['sendFollowUp']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'incident_reports.store': {
+    methods: ["POST"]
+    pattern: '/incident-reports'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/learner_progress').storeIncidentValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/learner_progress').storeIncidentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/incident_reports_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/incident_reports_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'incident_reports.review': {
+    methods: ["POST"]
+    pattern: '/incident-reports/:id/review'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/incident_reports_controller').default['review']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/incident_reports_controller').default['review']>>>
+    }
+  }
 }

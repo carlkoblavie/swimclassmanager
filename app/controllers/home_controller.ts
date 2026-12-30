@@ -2,6 +2,7 @@ import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
 import ClassLesson from '#models/class_lesson'
+import IncidentReport from '#models/incident_report'
 import LearnerReflection from '#models/learner_reflection'
 import LessonAttendance from '#models/lesson_attendance'
 import Membership from '#models/membership'
@@ -21,6 +22,7 @@ import type { TransformedInstructor } from '#transformers/swimming_class_transfo
 import { permissions } from '#start/permissions'
 import { AttendanceStatus } from '#values/attendance_status'
 import { ClassInstructorRole } from '#values/class_instructor_role'
+import { INCIDENT_KIND_LABELS, type IncidentKind } from '#values/incident_kind'
 import { RoleName } from '#values/role'
 
 /** Lessons this close (in days, today included) without a plan raise an alert. */
@@ -71,6 +73,33 @@ function lessonLabel(lesson: ClassLesson) {
     .join(' · ')
 }
 
+/** Incident reports nobody has reviewed yet, for members who review them. */
+async function incidentsToReview(schoolId: number, reviews: boolean) {
+  if (!reviews) {
+    return []
+  }
+  const reports = await IncidentReport.query()
+    .where('schoolId', schoolId)
+    .whereNull('reviewedAt')
+    .preload('learner')
+    .preload('classLesson', (lessonQuery) => lessonQuery.preload('swimmingClass'))
+    .preload('reportedBy', (memberQuery) => memberQuery.preload('user'))
+    .orderBy('id', 'desc')
+  return reports.map((report) => ({
+    id: report.id,
+    kind: INCIDENT_KIND_LABELS[report.kind as IncidentKind] ?? report.kind,
+    learnerId: report.learnerId,
+    learner: report.learner
+      ? `${report.learner.firstName} ${report.learner.lastName}`.trim()
+      : null,
+    lesson: `${report.classLesson.date.toFormat('ccc d LLL')}${report.occurredTime ? ` · ${report.occurredTime}` : ''} · ${report.classLesson.swimmingClass?.name ?? 'Lesson'}`,
+    whatHappened: report.whatHappened,
+    actionTaken: report.actionTaken,
+    parentInformed: Boolean(report.parentInformed),
+    reportedBy: report.reportedBy?.user?.fullName ?? report.reportedBy?.user?.email ?? null,
+  }))
+}
+
 export default class HomeController {
   /** The cycle view: where the current cycle is, this week's lessons and their learners. */
   async index({ auth, inertia, request }: HttpContext) {
@@ -98,6 +127,7 @@ export default class HomeController {
       roles.includes(RoleName.ADMINISTRATOR)
 
     const greeting = `${greetingFor(now.hour)}, ${user.fullName ?? user.email}`
+    const incidents = await incidentsToReview(schoolId, held.includes('incident.review'))
     if (!cycle) {
       return inertia.render('home', {
         dashboard: {
@@ -110,7 +140,7 @@ export default class HomeController {
           instructors: [],
           lessons: [],
           rosters: {},
-          alerts: { plans: [], absences: [], reflections: [] },
+          alerts: { plans: [], absences: [], reflections: [], incidents },
         },
       })
     }
@@ -409,7 +439,7 @@ export default class HomeController {
               .sort((a, b) => a.label.localeCompare(b.label)),
         lessons,
         rosters,
-        alerts: { plans, absences, reflections },
+        alerts: { plans, absences, reflections, incidents },
       },
     })
   }

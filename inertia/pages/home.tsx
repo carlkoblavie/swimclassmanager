@@ -7,6 +7,7 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Collapse,
   Container,
   Divider,
@@ -107,6 +108,26 @@ type AbsenceAlert = {
 
 type ReflectionAlert = PlanAlert & { missing: number; of: number }
 
+type IncidentAlert = {
+  id: number
+  kind: string
+  learnerId: number | null
+  learner: string | null
+  lesson: string
+  whatHappened: string
+  actionTaken: string | null
+  parentInformed: boolean
+  reportedBy: string | null
+}
+
+const INCIDENT_KINDS = [
+  { value: 'injury', label: 'Injury' },
+  { value: 'near_miss', label: 'Near miss' },
+  { value: 'behaviour', label: 'Behaviour' },
+  { value: 'safety', label: 'Safety issue' },
+  { value: 'other', label: 'Other' },
+]
+
 type CycleDashboard = {
   greeting: string
   ownOnly: boolean
@@ -125,7 +146,12 @@ type CycleDashboard = {
   instructors: { id: number; label: string }[]
   lessons: CycleLesson[]
   rosters: Record<string, StageLearner[]>
-  alerts: { plans: PlanAlert[]; absences: AbsenceAlert[]; reflections: ReflectionAlert[] }
+  alerts: {
+    plans: PlanAlert[]
+    absences: AbsenceAlert[]
+    reflections: ReflectionAlert[]
+    incidents: IncidentAlert[]
+  }
 }
 
 type PageProps = InertiaProps<{ dashboard: CycleDashboard }>
@@ -170,6 +196,7 @@ export default function Home({ dashboard }: PageProps) {
   const [followUp, setFollowUp] = useState<AbsenceAlert | null>(null)
   const [attendanceLessonId, setAttendanceLessonId] = useState<number | null>(null)
   const [planLessonId, setPlanLessonId] = useState<number | null>(null)
+  const [incidentLessonId, setIncidentLessonId] = useState<number | null>(null)
 
   const [weekStart, setWeekStart] = useState(dashboard.week)
   const cycleLessons = dashboard.lessons.filter((lesson) =>
@@ -184,6 +211,7 @@ export default function Home({ dashboard }: PageProps) {
     reflections: dashboard.alerts.reflections.filter((alert) =>
       visibleTo(alert.instructorIds, instructor)
     ),
+    incidents: dashboard.alerts.incidents,
   }
   const rosterOf = (lesson: CycleLesson): RosterLearner[] =>
     (dashboard.rosters[String(lesson.stageId)] ?? []).map((kid) => ({
@@ -220,6 +248,7 @@ export default function Home({ dashboard }: PageProps) {
     onLearner: (id: number, lessonId: number) => setLearner({ id, lessonId }),
     onAttendance: setAttendanceLessonId,
     onPlan: setPlanLessonId,
+    onIncident: setIncidentLessonId,
     today: dashboard.today,
   }
 
@@ -359,6 +388,15 @@ export default function Home({ dashboard }: PageProps) {
         href={dashboard.lessons.find((lesson) => lesson.id === planLessonId)?.href ?? null}
         onClose={() => setPlanLessonId(null)}
       />
+      <IncidentModal
+        lesson={dashboard.lessons.find((lesson) => lesson.id === incidentLessonId) ?? null}
+        roster={
+          dashboard.rosters[
+            String(dashboard.lessons.find((lesson) => lesson.id === incidentLessonId)?.stageId)
+          ] ?? []
+        }
+        onClose={() => setIncidentLessonId(null)}
+      />
       <AttendanceDrawer
         lessonId={attendanceLessonId}
         opened={attendanceLessonId !== null}
@@ -494,8 +532,14 @@ function AttentionCard({
 }) {
   const canFollowUp = useCan('parent.follow_up')
   const [open, setOpen] = useLocalStorage({ key: 'scm-attention-open', defaultValue: true })
-  const total = alerts.plans.length + alerts.absences.length + alerts.reflections.length
+  const total =
+    alerts.plans.length +
+    alerts.absences.length +
+    alerts.reflections.length +
+    alerts.incidents.length
+  const [reviewing, setReviewing] = useState<number | null>(null)
   const summary = [
+    alerts.incidents.length && plural(alerts.incidents.length, 'incident'),
     alerts.plans.length && plural(alerts.plans.length, 'missing plan'),
     alerts.absences.length && plural(alerts.absences.length, 'absence streak'),
     alerts.reflections.length && plural(alerts.reflections.length, 'missing reflection'),
@@ -544,6 +588,62 @@ function AttentionCard({
       ) : (
         <Collapse expanded={open}>
           <Stack gap="md" pt="md">
+            <AlertGroup
+              title="Incidents to review"
+              items={alerts.incidents}
+              render={(alert) => (
+                <AlertRow
+                  key={alert.id}
+                  tone="red"
+                  action={
+                    <Group gap="xs">
+                      {alert.learnerId && (
+                        <Button
+                          size="xs"
+                          variant="default"
+                          onClick={() => onLearner(alert.learnerId!)}
+                        >
+                          Open learner
+                        </Button>
+                      )}
+                      <Button
+                        size="xs"
+                        variant="default"
+                        loading={reviewing === alert.id}
+                        onClick={() =>
+                          post(
+                            urlFor('incident_reports.review', { id: alert.id }),
+                            {},
+                            () => {},
+                            (busy) => setReviewing(busy ? alert.id : null)
+                          )
+                        }
+                      >
+                        Mark reviewed
+                      </Button>
+                    </Group>
+                  }
+                >
+                  <b>
+                    {alert.kind}
+                    {alert.learner ? ` · ${alert.learner}` : ''}
+                  </b>{' '}
+                  · {alert.lesson}
+                  <Text span display="block" mt={4} style={{ whiteSpace: 'pre-wrap' }}>
+                    {alert.whatHappened}
+                  </Text>
+                  {alert.actionTaken && (
+                    <Text span display="block" mt={4} c="dimmed">
+                      Action taken: {alert.actionTaken}
+                    </Text>
+                  )}
+                  <Text span display="block" mt={4} size="xs" c="dimmed">
+                    {alert.parentInformed ? 'Parent informed' : 'Parent not informed yet'}
+                    {alert.reportedBy ? ` · Reported by ${alert.reportedBy}` : ''}
+                  </Text>
+                </AlertRow>
+              )}
+            />
             <AlertGroup
               title="Lesson plans missing (next 3 days)"
               items={alerts.plans}
@@ -649,6 +749,7 @@ type LessonListProps = {
   onLearner: (id: number, lessonId: number) => void
   onAttendance: (lessonId: number) => void
   onPlan: (lessonId: number) => void
+  onIncident: (lessonId: number) => void
   today: string
 }
 
@@ -662,13 +763,16 @@ function LessonActions({
   today,
   onAttendance,
   onPlan,
+  onIncident,
 }: {
   lesson: CycleLesson
   today: string
   onAttendance: (lessonId: number) => void
   onPlan: (lessonId: number) => void
+  onIncident: (lessonId: number) => void
 }) {
   const canAttend = useCan('attendance.take')
+  const canReport = useCan('incident.report')
   return (
     <Group gap="xs">
       {canAttend && lesson.date <= today && (
@@ -688,6 +792,11 @@ function LessonActions({
       ) : (
         <Button component={Link} href={lesson.href} size="xs" variant="default">
           Plan lesson
+        </Button>
+      )}
+      {canReport && lesson.date <= today && (
+        <Button size="xs" variant="subtle" color="red" onClick={() => onIncident(lesson.id)}>
+          Report incident
         </Button>
       )}
     </Group>
@@ -778,6 +887,7 @@ function LessonPanel({
         today={props.today}
         onAttendance={props.onAttendance}
         onPlan={props.onPlan}
+        onIncident={props.onIncident}
       />
       <Roster lesson={lesson} roster={props.rosterOf(lesson)} onLearner={props.onLearner} />
     </Stack>
@@ -841,6 +951,7 @@ function TodayFirst({
                   today={props.today}
                   onAttendance={props.onAttendance}
                   onPlan={props.onPlan}
+                  onIncident={props.onIncident}
                 />
               )}
             </Box>
@@ -1136,6 +1247,16 @@ type LearnerData = {
     sentBy: string | null
     forCurrentStreak: boolean
   }[]
+  incidents: {
+    id: number
+    kind: string
+    lesson: string
+    whatHappened: string
+    actionTaken: string | null
+    parentInformed: boolean
+    reportedBy: string | null
+    reviewed: boolean
+  }[]
 }
 
 function useLearnerData(id: number | null, termId: number, lessonId: number | null) {
@@ -1252,7 +1373,38 @@ function LearnerDrawer({
             {isStaff && <Tabs.Tab value="reflection">Reflection</Tabs.Tab>}
             {isStaff && <Tabs.Tab value="assessment">Assessment</Tabs.Tab>}
             <Tabs.Tab value="credits">Credits</Tabs.Tab>
+            {data.incidents.length > 0 && (
+              <Tabs.Tab value="incidents">Incidents ({data.incidents.length})</Tabs.Tab>
+            )}
           </Tabs.List>
+          <Tabs.Panel value="incidents">
+            <Stack gap="sm">
+              {data.incidents.map((incident) => (
+                <Card key={incident.id} withBorder radius="md" padding="sm">
+                  <Group justify="space-between" gap="xs" wrap="wrap">
+                    <Text size="sm" fw={700}>
+                      {incident.kind} · {incident.lesson}
+                    </Text>
+                    <Badge variant="light" color={incident.reviewed ? 'teal' : 'red'} size="sm">
+                      {incident.reviewed ? 'Reviewed' : 'Not reviewed'}
+                    </Badge>
+                  </Group>
+                  <Text size="sm" mt={4} style={{ whiteSpace: 'pre-wrap' }}>
+                    {incident.whatHappened}
+                  </Text>
+                  {incident.actionTaken && (
+                    <Text size="sm" c="dimmed" mt={4}>
+                      Action taken: {incident.actionTaken}
+                    </Text>
+                  )}
+                  <Text size="xs" c="dimmed" mt={4}>
+                    {incident.parentInformed ? 'Parent informed' : 'Parent not informed'}
+                    {incident.reportedBy ? ` · Reported by ${incident.reportedBy}` : ''}
+                  </Text>
+                </Card>
+              ))}
+            </Stack>
+          </Tabs.Panel>
           <Tabs.Panel value="reflection">
             <ReflectionTab
               key={`${data.learner.id}-${data.reflectLesson?.id}`}
@@ -1700,6 +1852,133 @@ function CreditsTab({ data, onFollowUp }: { data: LearnerData; onFollowUp: () =>
           Attendance is taken by the deck supervisor or an administrator.
         </Text>
       )}
+    </Stack>
+  )
+}
+
+/** Reports something that happened at a lesson, optionally about one of its learners. */
+function IncidentModal({
+  lesson,
+  roster,
+  onClose,
+}: {
+  lesson: CycleLesson | null
+  roster: StageLearner[]
+  onClose: () => void
+}) {
+  const compact = useMediaQuery('(max-width: 36em), (max-height: 31.25em)')
+  return (
+    <Modal
+      opened={lesson !== null}
+      onClose={onClose}
+      size="lg"
+      fullScreen={compact}
+      title={<Text fw={800}>Report an incident</Text>}
+    >
+      {lesson && <IncidentForm key={lesson.id} lesson={lesson} roster={roster} onClose={onClose} />}
+    </Modal>
+  )
+}
+
+function IncidentForm({
+  lesson,
+  roster,
+  onClose,
+}: {
+  lesson: CycleLesson
+  roster: StageLearner[]
+  onClose: () => void
+}) {
+  const [learnerId, setLearnerId] = useState<string | null>(null)
+  const [kind, setKind] = useState<string | null>(null)
+  const [occurredTime, setOccurredTime] = useState('')
+  const [whatHappened, setWhatHappened] = useState('')
+  const [actionTaken, setActionTaken] = useState('')
+  const [parentInformed, setParentInformed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  return (
+    <Stack gap="sm">
+      <Text size="sm" c="dimmed">
+        {lesson.dayLabel} · {lesson.time} · {lesson.className}
+      </Text>
+      <Select
+        label="Learner"
+        placeholder="No single learner (whole class or other)"
+        data={roster.map((kid) => ({ value: String(kid.id), label: kid.name }))}
+        value={learnerId}
+        onChange={setLearnerId}
+        searchable
+        clearable
+      />
+      <Group grow align="flex-start" wrap="wrap">
+        <Select
+          label="Type"
+          placeholder="Choose a type"
+          data={INCIDENT_KINDS}
+          value={kind}
+          onChange={setKind}
+          required
+          miw={180}
+        />
+        <TextInput
+          label="Time"
+          type="time"
+          value={occurredTime}
+          onChange={(event) => setOccurredTime(event.currentTarget.value)}
+          miw={140}
+        />
+      </Group>
+      <Textarea
+        label="What happened"
+        autosize
+        minRows={3}
+        required
+        value={whatHappened}
+        onChange={(event) => setWhatHappened(event.currentTarget.value)}
+      />
+      <Textarea
+        label="Action taken"
+        autosize
+        minRows={2}
+        value={actionTaken}
+        onChange={(event) => setActionTaken(event.currentTarget.value)}
+      />
+      <Checkbox
+        label="Parent has been informed"
+        checked={parentInformed}
+        onChange={(event) => setParentInformed(event.currentTarget.checked)}
+      />
+      <Group gap="xs">
+        <Button
+          color="red"
+          loading={busy}
+          disabled={!kind || !whatHappened.trim()}
+          onClick={() =>
+            post(
+              urlFor('incident_reports.store'),
+              {
+                lessonId: lesson.id,
+                learnerId: learnerId ? Number(learnerId) : undefined,
+                kind,
+                occurredTime: occurredTime || undefined,
+                whatHappened,
+                actionTaken: actionTaken || undefined,
+                parentInformed,
+              },
+              onClose,
+              setBusy
+            )
+          }
+        >
+          Submit report
+        </Button>
+        <Button variant="default" onClick={onClose}>
+          Cancel
+        </Button>
+      </Group>
+      <Text size="xs" c="dimmed">
+        Admins and the head coach see new reports under Needs your attention.
+      </Text>
     </Stack>
   )
 }

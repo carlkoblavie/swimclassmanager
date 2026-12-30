@@ -145,6 +145,8 @@ export type ScannedRoutes = {
     'learner_progress.assessment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learner_progress.placement': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learner_progress.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'incident_reports.store': { paramsTuple?: []; params?: {} }
+    'incident_reports.review': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'landing': { paramsTuple?: []; params?: {} }
@@ -291,6 +293,8 @@ export type ScannedRoutes = {
     'learner_progress.assessment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learner_progress.placement': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learner_progress.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'incident_reports.store': { paramsTuple?: []; params?: {} }
+    'incident_reports.review': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
     'accounts.update': { paramsTuple?: []; params?: {} }

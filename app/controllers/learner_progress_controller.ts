@@ -5,6 +5,7 @@ import mail from '@adonisjs/mail/services/main'
 import { DateTime } from 'luxon'
 import ParentFollowUpMail from '#mails/parent_follow_up'
 import ClassLesson from '#models/class_lesson'
+import IncidentReport from '#models/incident_report'
 import EnrollmentStage from '#models/enrollment_stage'
 import Learner from '#models/learner'
 import LearnerAssessment from '#models/learner_assessment'
@@ -35,6 +36,7 @@ import {
   submitAssessmentValidator,
 } from '#validators/learner_progress'
 import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
+import { INCIDENT_KIND_LABELS, type IncidentKind } from '#values/incident_kind'
 
 type Ctx = Pick<HttpContext, 'auth' | 'params'>
 
@@ -173,6 +175,13 @@ export default class LearnerProgressController {
     const maxTotal = skills.length * SKILL_SCORE_MAX
     const markOf = new Map(marks.map((mark) => [mark.classLessonId, mark.status]))
 
+    const incidents = await IncidentReport.query()
+      .where('schoolId', schoolId)
+      .where('learnerId', learner.id)
+      .preload('classLesson', (lessonQuery) => lessonQuery.preload('swimmingClass'))
+      .orderBy('id', 'desc')
+    const reporters = await namesOf(incidents.map((incident) => incident.reportedByMembershipId))
+
     return ctx.response.json({
       learner: {
         id: learner.id,
@@ -269,6 +278,18 @@ export default class LearnerProgressController {
         forCurrentStreak: Boolean(
           streak && followUp.lastAbsentLessonId === streak.lastAbsentLessonId
         ),
+      })),
+      incidents: incidents.map((incident) => ({
+        id: incident.id,
+        kind: INCIDENT_KIND_LABELS[incident.kind as IncidentKind] ?? incident.kind,
+        lesson: `${incident.classLesson.date.toFormat('ccc d LLL')}${incident.occurredTime ? ` · ${incident.occurredTime}` : ''} · ${incident.classLesson.swimmingClass?.name ?? 'Lesson'}`,
+        whatHappened: incident.whatHappened,
+        actionTaken: incident.actionTaken,
+        parentInformed: Boolean(incident.parentInformed),
+        reportedBy: incident.reportedByMembershipId
+          ? (reporters.get(incident.reportedByMembershipId) ?? null)
+          : null,
+        reviewed: incident.reviewedAt !== null,
       })),
     })
   }

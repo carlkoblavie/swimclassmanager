@@ -565,6 +565,15 @@ router
       .as('learner_progress.follow_up')
       .where('id', router.matchers.number())
       .use(middleware.authorize('parent.follow_up'))
+    router
+      .post('incident-reports', [controllers.IncidentReports, 'store'])
+      .as('incident_reports.store')
+      .use(middleware.authorize('incident.report'))
+    router
+      .post('incident-reports/:id/review', [controllers.IncidentReports, 'review'])
+      .as('incident_reports.review')
+      .where('id', router.matchers.number())
+      .use(middleware.authorize('incident.review'))
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

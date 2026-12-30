@@ -32,6 +32,10 @@ export const permissions = definePermissions({
   parent: {
     follow_up: 'Email parents when a learner keeps missing lessons',
   },
+  incident: {
+    report: 'Report incidents at lessons',
+    review: 'Review incident reports',
+  },
   program: {
     manage: 'Manage swim programs and levels',
   },
@@ -74,6 +78,8 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('school.create'),
     permissions.getKey('settings.manage'),
     permissions.getKey('attendance.take'),
+    permissions.getKey('incident.report'),
+    permissions.getKey('incident.review'),
   ],
   [RoleName.HEAD_COACH]: [
     permissions.getKey('invitation.create'),
@@ -93,6 +99,8 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('settings.manage'),
     permissions.getKey('learner.comment'),
     permissions.getKey('learner.place'),
+    permissions.getKey('incident.report'),
+    permissions.getKey('incident.review'),
   ],
   [RoleName.TEACHER]: [
     permissions.getKey('class.view'),
@@ -102,6 +110,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('lesson.activities.manage'),
     permissions.getKey('learner.reflect'),
     permissions.getKey('learner.assess'),
+    permissions.getKey('incident.report'),
   ],
   [RoleName.ASSISTANT_COACH]: [
     permissions.getKey('class.view'),
@@ -111,11 +120,13 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('lesson.activities.manage'),
     permissions.getKey('learner.reflect'),
     permissions.getKey('learner.assess'),
+    permissions.getKey('incident.report'),
   ],
   [RoleName.DECK_SUPERVISOR]: [
     permissions.getKey('class.view'),
     permissions.getKey('attendance.take'),
     permissions.getKey('parent.follow_up'),
+    permissions.getKey('incident.report'),
   ],
   [RoleName.PARENT]: [permissions.getKey('class.view')],
   [RoleName.STUDENT]: [permissions.getKey('class.view')],

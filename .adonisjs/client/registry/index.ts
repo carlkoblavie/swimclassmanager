@@ -852,6 +852,18 @@ const routes = {
     tokens: [{"old":"/dashboard/learners/:id/follow-ups","type":0,"val":"dashboard","end":""},{"old":"/dashboard/learners/:id/follow-ups","type":0,"val":"learners","end":""},{"old":"/dashboard/learners/:id/follow-ups","type":1,"val":"id","end":""},{"old":"/dashboard/learners/:id/follow-ups","type":0,"val":"follow-ups","end":""}],
     types: placeholder as Registry['learner_progress.follow_up']['types'],
   },
+  'incident_reports.store': {
+    methods: ["POST"],
+    pattern: '/incident-reports',
+    tokens: [{"old":"/incident-reports","type":0,"val":"incident-reports","end":""}],
+    types: placeholder as Registry['incident_reports.store']['types'],
+  },
+  'incident_reports.review': {
+    methods: ["POST"],
+    pattern: '/incident-reports/:id/review',
+    tokens: [{"old":"/incident-reports/:id/review","type":0,"val":"incident-reports","end":""},{"old":"/incident-reports/:id/review","type":1,"val":"id","end":""},{"old":"/incident-reports/:id/review","type":0,"val":"review","end":""}],
+    types: placeholder as Registry['incident_reports.review']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

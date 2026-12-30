@@ -449,6 +449,39 @@ export class EnrollmentSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class IncidentReportSchema extends BaseModel {
+  static $columns = ['actionTaken', 'classLessonId', 'createdAt', 'id', 'kind', 'learnerId', 'occurredTime', 'parentInformed', 'reportedByMembershipId', 'reviewedAt', 'reviewedByMembershipId', 'schoolId', 'updatedAt', 'whatHappened'] as const
+  $columns = IncidentReportSchema.$columns
+  @column()
+  declare actionTaken: string | null
+  @column()
+  declare classLessonId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare kind: string
+  @column()
+  declare learnerId: number | null
+  @column()
+  declare occurredTime: string | null
+  @column()
+  declare parentInformed: boolean
+  @column()
+  declare reportedByMembershipId: number | null
+  @column.dateTime()
+  declare reviewedAt: DateTime | null
+  @column()
+  declare reviewedByMembershipId: number | null
+  @column()
+  declare schoolId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare whatHappened: string
+}
+
 export class InvitationSchema extends BaseModel {
   static $columns = [
     'acceptedAt',

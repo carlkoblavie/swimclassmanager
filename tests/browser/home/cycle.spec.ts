@@ -12,6 +12,7 @@ import EnrollmentStage from '#models/enrollment_stage'
 import LearnerAssessment from '#models/learner_assessment'
 import LessonAttendance from '#models/lesson_attendance'
 import LevelStageSkill from '#models/level_stage_skill'
+import IncidentReport from '#models/incident_report'
 import ParentFollowUp from '#models/parent_follow_up'
 import StageInstructor from '#models/stage_instructor'
 import {
@@ -265,5 +266,63 @@ test.group('Dashboard cycle view', (group) => {
         [improver.id, EnrollmentStageStatus.CURRENT],
       ]
     )
+  })
+
+  test('the deck supervisor reports an incident and an administrator reviews it', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { admin, staff, ama, past } = await seedCycle()
+    const deck = await staff(RoleName.DECK_SUPERVISOR)
+    const outsider = await staff(RoleName.TEACHER)
+
+    await browserContext.loginAs(deck)
+    const page = await visit(route('home'))
+    await page
+      .getByRole('button', { name: /Starter Splash/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: 'Report incident' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Report an incident' })
+    await dialog.getByPlaceholder('No single learner (whole class or other)').click()
+    await page.getByRole('option', { name: /^Ama/ }).click()
+    await dialog.getByPlaceholder('Choose a type').click()
+    await page.getByRole('option', { name: 'Injury' }).click()
+    await dialog.getByLabel('What happened').fill('Slipped on the deck and grazed her knee.')
+    await dialog.getByLabel('Action taken').fill('Cleaned and plastered.')
+    await dialog.getByLabel('Parent has been informed').check()
+    await dialog.getByRole('button', { name: 'Submit report' }).click()
+    await page.assertVisible(page.getByText('Incident reported.'))
+
+    const report = await IncidentReport.firstOrFail()
+    assert.equal(report.learnerId, ama.learner.id)
+    assert.equal(report.kind, 'injury')
+    assert.isTrue(Boolean(report.parentInformed))
+    assert.isNull(report.reviewedAt)
+
+    // A teacher can't report on a lesson outside their own stages.
+    await browserContext.clearCookies()
+    await browserContext.loginAs(outsider)
+    const outsiderPage = await visit(route('home'))
+    await sendPageRequest(outsiderPage, 'POST', urlFor('incident_reports.store'), {
+      lessonId: past[0].id,
+      kind: 'other',
+      whatHappened: 'Not my lesson',
+    })
+    assert.lengthOf(await IncidentReport.all(), 1)
+
+    await browserContext.clearCookies()
+    await browserContext.loginAs(admin)
+    const adminPage = await visit(route('home'))
+    const attention = adminPage.getByRole('region', { name: 'Needs your attention' })
+    await adminPage.assertVisible(attention.getByText('Incidents to review · 1'))
+    await adminPage.assertVisible(attention.getByText('Slipped on the deck and grazed her knee.'))
+    await attention.getByRole('button', { name: 'Mark reviewed' }).click()
+    await adminPage.assertVisible(adminPage.getByText('Incident marked as reviewed.'))
+    await adminPage.assertNotExists(attention.getByText('Incidents to review'))
+    await report.refresh()
+    assert.isNotNull(report.reviewedAt)
   })
 })
