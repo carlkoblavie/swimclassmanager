@@ -1,27 +1,38 @@
 import { useState } from 'react'
 import {
   Box,
+  Button,
   Card,
+  Drawer,
   Container,
   Group,
   NativeSelect,
+  Select,
   SimpleGrid,
   Stack,
   Tabs,
   Text,
   Title,
 } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
+import { IconCalendar } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import ClassCard from '~/components/class_card'
 import ClassesEmptyState from '~/components/classes_empty_state'
+import ScheduleLessonsForm from '~/components/schedule_lessons_form'
+import { Guard } from '~/utils/permissions'
 
 type ClassOption = { curriculumClassId: number; name: string }
+type Placement = ClassOption & { program: string; level: string; stage: string; levelId: number }
 
 type PageProps = InertiaProps<{
   classes: Data.SwimmingClass[]
-  placements: (ClassOption & { program: string; level: string; stage: string })[]
+  placements: Placement[]
   library: ClassOption[]
+  // Managers only: the open cycles lessons can be scheduled in, as in Programs.
+  scheduleYears: Data.SwimYear[] | null
+  scheduleTermId: number | null
   // Stages the current instructor leads; null for managers (no lead/assist split).
   leadStageIds: number[] | null
 }>
@@ -36,7 +47,109 @@ function options(values: (string | undefined)[]) {
   )
 }
 
-export default function ClassesIndex({ classes, placements, library, leadStageIds }: PageProps) {
+/**
+ * Schedules a curriculum class's lessons from the Classes page: pick the cycle and the class
+ * (a stage's placement in a Level), then the same form Programs shows under the class.
+ */
+function ScheduleLessonsDrawer({
+  opened,
+  onClose,
+  placements,
+  scheduleYears,
+  scheduleTermId,
+  initialPlacement,
+}: {
+  opened: boolean
+  onClose: () => void
+  placements: Placement[]
+  scheduleYears: Data.SwimYear[]
+  scheduleTermId: number | null
+  initialPlacement: string | null
+}) {
+  const isPhone = useMediaQuery('(max-width: 36em)')
+  const terms = scheduleYears.flatMap((year) =>
+    year.terms.map((term) => ({ ...term, yearName: year.name }))
+  )
+  const [termId, setTermId] = useState(String(scheduleTermId ?? terms[0]?.id ?? ''))
+  const [placementKey, setPlacementKey] = useState<string | null>(initialPlacement)
+  const term = terms.find((entry) => String(entry.id) === termId) ?? null
+  const placement =
+    placements.find((row) => `${row.levelId}:${row.curriculumClassId}` === placementKey) ?? null
+
+  const groups = new Map<string, { value: string; label: string }[]>()
+  for (const row of placements) {
+    const group = `${row.program} · ${row.level} · ${row.stage}`
+    const value = `${row.levelId}:${row.curriculumClassId}`
+    const items = groups.get(group) ?? []
+    if (!items.some((item) => item.value === value)) items.push({ value, label: row.name })
+    groups.set(group, items)
+  }
+
+  return (
+    <Drawer
+      opened={opened}
+      onClose={onClose}
+      position="right"
+      size={isPhone ? '100%' : 560}
+      title={<Text fw={800}>Schedule lessons</Text>}
+    >
+      {terms.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          There&apos;s no current or upcoming cycle. Add one under Settings → Swim years first.
+        </Text>
+      ) : (
+        <Stack gap="md">
+          <NativeSelect
+            label="Cycle"
+            value={termId}
+            onChange={(event) => setTermId(event.currentTarget.value)}
+            data={scheduleYears.map((year) => ({
+              group: year.name,
+              items: year.terms.map((entry) => ({
+                value: String(entry.id),
+                label: `${entry.name} · ${entry.startsOn.formatted} – ${entry.endsOn.formatted}`,
+              })),
+            }))}
+          />
+          <Select
+            label="Class"
+            placeholder="Pick a class"
+            searchable
+            nothingFoundMessage="No class matches"
+            value={placementKey}
+            onChange={setPlacementKey}
+            data={[...groups].map(([group, items]) => ({ group, items }))}
+            comboboxProps={{ withinPortal: true }}
+          />
+          {term && placement ? (
+            // Keyed by cycle and class: a new choice restarts the form on its dates.
+            <ScheduleLessonsForm
+              key={`${term.id}-${placementKey}`}
+              term={term}
+              levelId={placement.levelId}
+              curriculumClassId={placement.curriculumClassId}
+              onClose={onClose}
+            />
+          ) : (
+            <Text size="sm" c="dimmed">
+              Pick a class to choose its dates, weekdays and time.
+            </Text>
+          )}
+        </Stack>
+      )}
+    </Drawer>
+  )
+}
+
+export default function ClassesIndex({
+  classes,
+  placements,
+  library,
+  scheduleYears,
+  scheduleTermId,
+  leadStageIds,
+}: PageProps) {
+  const [scheduling, setScheduling] = useState(false)
   const [programFilter, setProgramFilter] = useState(ALL)
   const [levelFilter, setLevelFilter] = useState(ALL)
   const [stageFilter, setStageFilter] = useState(ALL)
@@ -80,19 +193,42 @@ export default function ClassesIndex({ classes, placements, library, leadStageId
     (item) => statusFilter === 'all' || item.isCancelled === (statusFilter === 'cancelled')
   )
   const needLessonsCount = visibleClasses.filter((item) => item.lessons.length === 0).length
+  // The filters narrowed to one class in one Level: Schedule lessons starts on it.
+  const filteredKeys = new Set(
+    placements
+      .filter(
+        (row) =>
+          (programFilter === ALL || row.program === programFilter) &&
+          (levelFilter === ALL || row.level === levelFilter) &&
+          (stageFilter === ALL || row.stage === stageFilter) &&
+          classFilter !== ALL &&
+          String(row.curriculumClassId) === classFilter
+      )
+      .map((row) => `${row.levelId}:${row.curriculumClassId}`)
+  )
+  const filteredPlacement = filteredKeys.size === 1 ? [...filteredKeys][0] : null
 
   return (
     <Container size="xl" py="xl">
       <Stack gap="lg">
-        <Box>
-          <Text size="xs" tt="uppercase" c="dimmed" fw={700} lts="0.16em">
-            School
-          </Text>
-          <Title order={1}>Classes</Title>
-          <Text c="dimmed" size="lg" maw={720}>
-            Weekly classes across every program, level, and stage.
-          </Text>
-        </Box>
+        <Group justify="space-between" align="flex-end" gap="md">
+          <Box>
+            <Text size="xs" tt="uppercase" c="dimmed" fw={700} lts="0.16em">
+              School
+            </Text>
+            <Title order={1}>Classes</Title>
+            <Text c="dimmed" size="lg" maw={720}>
+              Weekly classes across every program, level, and stage.
+            </Text>
+          </Box>
+          {scheduleYears && placements.length > 0 && (
+            <Guard for="lesson.generate">
+              <Button leftSection={<IconCalendar size={16} />} onClick={() => setScheduling(true)}>
+                Schedule lessons
+              </Button>
+            </Guard>
+          )}
+        </Group>
 
         {classes.length === 0 && placements.length === 0 && library.length === 0 ? (
           <ClassesEmptyState />
@@ -236,6 +372,18 @@ export default function ClassesIndex({ classes, placements, library, leadStageId
           </>
         )}
       </Stack>
+      {scheduleYears && (
+        // Remounted on each opening, so it starts from the class the filters narrow to.
+        <ScheduleLessonsDrawer
+          key={scheduling ? 'open' : 'closed'}
+          opened={scheduling}
+          onClose={() => setScheduling(false)}
+          placements={placements}
+          scheduleYears={scheduleYears}
+          scheduleTermId={scheduleTermId}
+          initialPlacement={filteredPlacement}
+        />
+      )}
     </Container>
   )
 }

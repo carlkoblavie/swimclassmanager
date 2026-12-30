@@ -11,6 +11,7 @@ import Term from '#models/term'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import SwimmingClassTransformer from '#transformers/swimming_class_transformer'
+import SwimYearTransformer from '#transformers/swim_year_transformer'
 import { programSelectionValidator } from '#validators/program'
 
 export default class SwimmingClassesController {
@@ -77,6 +78,7 @@ export default class SwimmingClassesController {
               program: program.name,
               level: level.name,
               stage: stage.name,
+              levelId: level.id,
               curriculumClassId: item.curriculumClassId,
               name: item.name,
             }))
@@ -91,8 +93,14 @@ export default class SwimmingClassesController {
             .select('id', 'name')
         : []
 
+    // Managers schedule lessons from here as they do in Programs: the open cycles to pick from.
+    const scheduling =
+      access.canManage && !staffed ? await programTree.termPicker(schoolId, null) : null
+
     return inertia.render('classes/index', {
       placements,
+      scheduleYears: scheduling ? SwimYearTransformer.transform(scheduling.termYears) : null,
+      scheduleTermId: scheduling?.selectedTerm?.id ?? null,
       library: library.map(({ id, name }) => ({ curriculumClassId: id, name })),
       classes: SwimmingClassTransformer.transform(
         classes,

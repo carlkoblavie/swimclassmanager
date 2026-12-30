@@ -480,4 +480,47 @@ test.group('Scheduling curriculum class lessons', (group) => {
     assert.equal(classes[0].levelStageId, levelStages[0].id)
     assert.lengthOf(await ClassLesson.all(), 2)
   })
+
+  test('administrators schedule lessons from the Classes page; teachers do not see it', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { user, school } = await administrator()
+    const { level, curriculumClasses } = await seedLinkedLevel(school, { classesCount: 30 })
+    const bodyPosition = curriculumClasses[0][1]
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('swimming_classes.index'))
+    await page.getByRole('button', { name: 'Schedule lessons' }).click()
+    await page.getByRole('combobox', { name: 'Class', exact: true }).click()
+    await page
+      .getByRole('listbox', { name: 'Class' })
+      .getByRole('option', { name: 'Body Position WTS002' })
+      .click()
+    const { startDate, endDate } = nextWeek()
+    await page.getByLabel('Start date').fill(startDate)
+    await page.getByLabel('End date').fill(endDate)
+    await page.getByRole('checkbox', { name: 'Mon' }).check()
+    await page.getByRole('checkbox', { name: 'Wed' }).check()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.assertExists(page.getByText('2 lessons generated.'))
+
+    const [instance] = await SwimmingClass.all()
+    assert.equal(instance.levelId, level.id)
+    assert.equal(instance.curriculumClassId, bodyPosition.id)
+    const lessons = await ClassLesson.query().where('swimmingClassId', instance.id).orderBy('date')
+    assert.deepEqual(
+      lessons.map((lesson) => lesson.date.toISODate()),
+      [startDate, DateTime.fromISO(startDate).plus({ days: 2 }).toISODate()]
+    )
+
+    const teacher = await UserFactory.apply('completed').create()
+    await joinSchool(teacher, school, RoleName.TEACHER)
+    await browserContext.clearCookies()
+    await browserContext.loginAs(teacher)
+    const teacherPage = await visit(route('swimming_classes.index'))
+    await teacherPage.assertNotExists(teacherPage.getByRole('button', { name: 'Schedule lessons' }))
+  })
 })
