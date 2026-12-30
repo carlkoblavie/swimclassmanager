@@ -208,9 +208,9 @@ test.group('Programs tree panes', (group) => {
     )
     const starter = page.getByRole('region', { name: 'Starter' })
     await page.assertVisible(starter.getByText('Lead: Ama Mensah'))
-    // Staffing is read-only on a stage; it is set in Level settings.
+    // Staffing is read-only on a stage; it is set on the Level.
     await page.assertNotExists(starter.getByRole('button', { name: 'Manage' }))
-    await page.assertVisible(starter.getByText('Set in Level settings'))
+    await page.assertVisible(starter.getByText('Set on the Level'))
     await page.assertVisible(starter.getByText('Instructors', { exact: true }))
     await page.assertVisible(starter.getByText('Water Confidence WTS001', { exact: true }))
     await page.assertVisible(starter.getByText('Body Position WTS002', { exact: true }))

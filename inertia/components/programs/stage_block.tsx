@@ -110,7 +110,7 @@ export default function StageBlock({
                 </Text>
               </Box>
               <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
-                Set in Level settings
+                Set on the Level
               </Text>
             </Group>
           </Card>

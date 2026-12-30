@@ -50,13 +50,12 @@ test.group('Level instructors', (group) => {
 
     await browserContext.loginAs(manager)
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
-    await page.getByRole('button', { name: 'Settings' }).click()
-    const drawer = page.getByRole('dialog', { name: 'Level settings' })
+    // Instructors are assigned on the Level itself, not in its Settings drawer.
     await page.assertVisible(
-      drawer.getByTestId('level-instructors').getByText('No instructors assigned')
+      page.getByTestId('level-instructors').getByText('No instructors assigned')
     )
 
-    await drawer.getByRole('button', { name: 'Manage instructors' }).click()
+    await page.getByRole('button', { name: 'Assign instructors' }).click()
     const dialog = page.getByRole('dialog', { name: 'Instructors · Level One' })
     await dialog.getByPlaceholder('No lead instructor').click()
     await page.getByRole('option', { name: 'Ama Mensah' }).click()
@@ -84,13 +83,13 @@ test.group('Level instructors', (group) => {
       .firstOrFail()
     assert.deepEqual(await staffing(added.id), expected)
 
-    // The stage pane shows them read-only and points to Level settings.
+    // The stage pane shows them read-only and points to the Level.
     const stagePage = await visit(
       route('programs.index', {}, { qs: { levelId: level.id, stageId: added.id } })
     )
     const region = stagePage.getByRole('region', { name: added.name })
     await stagePage.assertVisible(region.getByText('Lead: Ama Mensah · Assistants: Kofi Boateng'))
-    await stagePage.assertVisible(region.getByText('Set in Level settings'))
+    await stagePage.assertVisible(region.getByText('Set on the Level'))
   })
 
   test('stages staffed differently show as mixed until the Level is saved', async ({
@@ -113,10 +112,8 @@ test.group('Level instructors', (group) => {
 
     await browserContext.loginAs(manager)
     const page = await visit(route('programs.index', {}, { qs: { levelId: level.id } }))
-    await page.getByRole('button', { name: 'Settings' }).click()
-    const drawer = page.getByRole('dialog', { name: 'Level settings' })
-    await page.assertVisible(drawer.getByText('Different instructors on each stage'))
-    await page.assertVisible(drawer.getByText('Saving sets the same instructors on every stage.'))
+    await page.assertVisible(page.getByText('Different instructors on each stage'))
+    await page.assertVisible(page.getByText('Saving sets the same instructors on every stage.'))
   })
 
   test('the curriculum stage page no longer assigns instructors', async ({
@@ -133,6 +130,6 @@ test.group('Level instructors', (group) => {
     const page = await visit(route('curriculum_stages.show', { id: curriculumStages[0].id }))
     await page.assertVisible(page.getByRole('heading', { name: curriculumStages[0].name }))
     await page.assertNotExists(page.getByTestId('stage-instructors'))
-    await page.assertNotExists(page.getByRole('button', { name: 'Manage instructors' }))
+    await page.assertNotExists(page.getByRole('button', { name: 'Assign instructors' }))
   })
 })

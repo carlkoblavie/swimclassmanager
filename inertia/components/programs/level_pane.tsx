@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from '@adonisjs/inertia/react'
-import { Anchor, Badge, Button, Card, Group, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Badge, Button, Card, Divider, Group, Stack, Text, Title } from '@mantine/core'
 import { IconSettings } from '@tabler/icons-react'
 import type { Data } from '@generated/data'
 import type { LevelClassRow, ProgramClassCard } from '~/types'
 import { Guard } from '~/utils/permissions'
 import { curriculumLinkLabel } from '~/components/curriculum_stage_checklist'
 import LevelSettingsDrawer, {
+  LevelInstructors,
   type LevelCurriculumLink,
   type LevelCurriculumOption,
 } from '~/components/programs/level_settings_drawer'
@@ -225,6 +226,17 @@ export default function LevelPane({
             )
           }
         />
+        {curriculumLink && (
+          <Guard for="program.manage">
+            <Divider my="md" />
+            <LevelInstructors
+              level={level}
+              termId={termId}
+              instructorOptions={instructorOptions}
+              pendingInstructorOptions={pendingInstructorOptions}
+            />
+          </Guard>
+        )}
       </Card>
       {curriculumLink && (
         <Guard for="program.manage">
@@ -235,8 +247,6 @@ export default function LevelPane({
             link={curriculumLink}
             options={curriculumOptions}
             termId={termId}
-            instructorOptions={instructorOptions}
-            pendingInstructorOptions={pendingInstructorOptions}
           />
         </Guard>
       )}

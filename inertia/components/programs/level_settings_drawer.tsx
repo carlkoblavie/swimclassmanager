@@ -121,18 +121,16 @@ function Availability({
  * Who takes the Level's learners through its stages: one lead and any supporting instructors,
  * set once for every stage. Stages staffed differently (from before) show as mixed until saved.
  */
-function Instructors({
+export function LevelInstructors({
   level,
   termId,
   instructorOptions,
   pendingInstructorOptions,
-  onSaved,
 }: {
   level: Data.Level
   termId: number | null
   instructorOptions: Data.Membership[]
   pendingInstructorOptions: Data.Invitation[]
-  onSaved: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const sets = level.stages.map((stage) => stage.instructors ?? [])
@@ -155,7 +153,7 @@ function Instructors({
         </Text>
         <Text size="xs" c="dimmed" mt={2}>
           {level.stages.length === 0
-            ? 'Link a curriculum below to give this Level stages first.'
+            ? 'Link a curriculum in Settings to give this Level stages first.'
             : mixed
               ? 'Saving sets the same instructors on every stage.'
               : 'They take learners through every stage, with all its classes and lessons.'}
@@ -168,7 +166,7 @@ function Instructors({
         disabled={level.stages.length === 0}
         onClick={() => setEditing(true)}
       >
-        Manage instructors
+        Assign instructors
       </Button>
       <LevelInstructorsModal
         opened={editing}
@@ -179,10 +177,7 @@ function Instructors({
         instructorOptions={instructorOptions}
         pendingInstructorOptions={pendingInstructorOptions}
         onClose={() => setEditing(false)}
-        onSaved={() => {
-          setEditing(false)
-          onSaved()
-        }}
+        onSaved={() => setEditing(false)}
       />
     </Stack>
   )
@@ -299,7 +294,7 @@ function CurriculumLink({
 
 /**
  * The Level's settings for program managers, in a drawer: this school's
- * availability, its instructors, and the curriculum link. Each save returns to the Level
+ * availability and the curriculum link. Each save returns to the Level
  * selection.
  */
 export default function LevelSettingsDrawer({
@@ -309,8 +304,6 @@ export default function LevelSettingsDrawer({
   link,
   options,
   termId,
-  instructorOptions,
-  pendingInstructorOptions,
 }: {
   opened: boolean
   onClose: () => void
@@ -318,22 +311,12 @@ export default function LevelSettingsDrawer({
   link: LevelCurriculumLink
   options: LevelCurriculumOption[]
   termId: number | null
-  instructorOptions: Data.Membership[]
-  pendingInstructorOptions: Data.Invitation[]
 }) {
   return (
     <Drawer opened={opened} onClose={onClose} position="right" title="Level settings" size="md">
       {/* Saving closes the drawer; reopening starts from the saved values. */}
       <Stack gap="lg" key={`${level.available}-${link.curriculumId}-${link.stageCount}`}>
         <Availability level={level} termId={termId} onSaved={onClose} />
-        <Divider />
-        <Instructors
-          level={level}
-          termId={termId}
-          instructorOptions={instructorOptions}
-          pendingInstructorOptions={pendingInstructorOptions}
-          onSaved={onClose}
-        />
         <Divider />
         <CurriculumLink
           level={level}
