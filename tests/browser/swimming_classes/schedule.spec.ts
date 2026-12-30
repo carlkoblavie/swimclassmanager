@@ -521,6 +521,26 @@ test.group('Scheduling curriculum class lessons', (group) => {
     await browserContext.clearCookies()
     await browserContext.loginAs(teacher)
     const teacherPage = await visit(route('swimming_classes.index'))
+    // Wait for the page to render before checking the button is absent.
+    await teacherPage.assertVisible(teacherPage.getByRole('heading', { name: 'Classes' }))
     await teacherPage.assertNotExists(teacherPage.getByRole('button', { name: 'Schedule lessons' }))
+  })
+
+  test('the Classes page offers no ended cycle to schedule in', async ({
+    visit,
+    route,
+    browserContext,
+  }) => {
+    // The swim year is still running, but its only cycle ended yesterday.
+    const { user, school, term } = await administrator()
+    term.endsOn = DateTime.now().minus({ days: 1 }).startOf('day')
+    await term.save()
+    await seedLinkedLevel(school)
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('swimming_classes.index'))
+    await page.getByRole('button', { name: 'Schedule lessons' }).click()
+    await page.assertVisible(page.getByText(/no current or upcoming cycle/))
+    await page.assertNotExists(page.getByRole('combobox', { name: 'Class', exact: true }))
   })
 })

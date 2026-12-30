@@ -47,96 +47,121 @@ function options(values: (string | undefined)[]) {
   )
 }
 
-/**
- * Schedules a curriculum class's lessons from the Classes page: pick the cycle and the class
- * (a stage's placement in a Level), then the same form Programs shows under the class.
- */
-function ScheduleLessonsDrawer({
-  opened,
-  onClose,
-  placements,
-  scheduleYears,
-  scheduleTermId,
-  initialPlacement,
-}: {
-  opened: boolean
+/** Today in the browser's timezone, as YYYY-MM-DD. */
+function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+type SchedulePickerProps = {
   onClose: () => void
   placements: Placement[]
   scheduleYears: Data.SwimYear[]
   scheduleTermId: number | null
   initialPlacement: string | null
-}) {
-  const isPhone = useMediaQuery('(max-width: 36em)')
-  const terms = scheduleYears.flatMap((year) =>
-    year.terms.map((term) => ({ ...term, yearName: year.name }))
+}
+
+/**
+ * Schedules a curriculum class's lessons from the Classes page: pick the cycle and the class
+ * (a stage's placement in a Level), then the same form Programs shows under the class.
+ * Only cycles that haven't ended are offered, so a past cycle's dates can't be filled in.
+ */
+function SchedulePicker({
+  onClose,
+  placements,
+  scheduleYears,
+  scheduleTermId,
+  initialPlacement,
+}: SchedulePickerProps) {
+  const today = todayIso()
+  const years = scheduleYears
+    .map((year) => ({ ...year, terms: year.terms.filter((term) => term.endsOn.raw >= today) }))
+    .filter((year) => year.terms.length > 0)
+  const terms = years.flatMap((year) => year.terms)
+  const [termId, setTermId] = useState(
+    String(terms.find((term) => term.id === scheduleTermId)?.id ?? terms[0]?.id ?? '')
   )
-  const [termId, setTermId] = useState(String(scheduleTermId ?? terms[0]?.id ?? ''))
   const [placementKey, setPlacementKey] = useState<string | null>(initialPlacement)
   const term = terms.find((entry) => String(entry.id) === termId) ?? null
   const placement =
     placements.find((row) => `${row.levelId}:${row.curriculumClassId}` === placementKey) ?? null
 
+  if (terms.length === 0) {
+    return (
+      <Text size="sm" c="dimmed">
+        There&apos;s no current or upcoming cycle. Add one under Settings → Swim years first.
+      </Text>
+    )
+  }
+
   const groups = new Map<string, { value: string; label: string }[]>()
   for (const row of placements) {
     const group = `${row.program} · ${row.level} · ${row.stage}`
-    const value = `${row.levelId}:${row.curriculumClassId}`
     const items = groups.get(group) ?? []
-    if (!items.some((item) => item.value === value)) items.push({ value, label: row.name })
+    items.push({ value: `${row.levelId}:${row.curriculumClassId}`, label: row.name })
     groups.set(group, items)
   }
 
   return (
+    <Stack gap="md">
+      <NativeSelect
+        label="Cycle"
+        value={termId}
+        onChange={(event) => setTermId(event.currentTarget.value)}
+        data={years.map((year) => ({
+          group: year.name,
+          items: year.terms.map((entry) => ({
+            value: String(entry.id),
+            label: `${entry.name} · ${entry.startsOn.formatted} – ${entry.endsOn.formatted}`,
+          })),
+        }))}
+      />
+      <Select
+        label="Class"
+        placeholder="Pick a class"
+        searchable
+        nothingFoundMessage="No class matches"
+        value={placementKey}
+        onChange={setPlacementKey}
+        data={[...groups].map(([group, items]) => ({ group, items }))}
+      />
+      {term && placement ? (
+        // Keyed by cycle and class: a new choice restarts the form on its dates.
+        <ScheduleLessonsForm
+          key={`${term.id}-${placementKey}`}
+          term={term}
+          levelId={placement.levelId}
+          curriculumClassId={placement.curriculumClassId}
+          onClose={onClose}
+        />
+      ) : (
+        <Text size="sm" c="dimmed">
+          Pick a class to choose its dates, weekdays and time.
+        </Text>
+      )}
+    </Stack>
+  )
+}
+
+/** The picker in a right drawer that stays mounted, so it slides in and out. */
+function ScheduleLessonsDrawer({
+  opened,
+  openCount,
+  ...picker
+}: SchedulePickerProps & { opened: boolean; openCount: number }) {
+  const isPhone = useMediaQuery('(max-width: 36em)', false, { getInitialValueInEffect: false })
+  return (
     <Drawer
       opened={opened}
-      onClose={onClose}
+      onClose={picker.onClose}
       position="right"
       size={isPhone ? '100%' : 560}
       title={<Text fw={800}>Schedule lessons</Text>}
     >
-      {terms.length === 0 ? (
-        <Text size="sm" c="dimmed">
-          There&apos;s no current or upcoming cycle. Add one under Settings → Swim years first.
-        </Text>
-      ) : (
-        <Stack gap="md">
-          <NativeSelect
-            label="Cycle"
-            value={termId}
-            onChange={(event) => setTermId(event.currentTarget.value)}
-            data={scheduleYears.map((year) => ({
-              group: year.name,
-              items: year.terms.map((entry) => ({
-                value: String(entry.id),
-                label: `${entry.name} · ${entry.startsOn.formatted} – ${entry.endsOn.formatted}`,
-              })),
-            }))}
-          />
-          <Select
-            label="Class"
-            placeholder="Pick a class"
-            searchable
-            nothingFoundMessage="No class matches"
-            value={placementKey}
-            onChange={setPlacementKey}
-            data={[...groups].map(([group, items]) => ({ group, items }))}
-            comboboxProps={{ withinPortal: true }}
-          />
-          {term && placement ? (
-            // Keyed by cycle and class: a new choice restarts the form on its dates.
-            <ScheduleLessonsForm
-              key={`${term.id}-${placementKey}`}
-              term={term}
-              levelId={placement.levelId}
-              curriculumClassId={placement.curriculumClassId}
-              onClose={onClose}
-            />
-          ) : (
-            <Text size="sm" c="dimmed">
-              Pick a class to choose its dates, weekdays and time.
-            </Text>
-          )}
-        </Stack>
-      )}
+      {/* Keyed by opening: each one starts afresh from the class the filters narrow to. */}
+      <SchedulePicker key={openCount} {...picker} />
     </Drawer>
   )
 }
@@ -150,6 +175,7 @@ export default function ClassesIndex({
   leadStageIds,
 }: PageProps) {
   const [scheduling, setScheduling] = useState(false)
+  const [openCount, setOpenCount] = useState(0)
   const [programFilter, setProgramFilter] = useState(ALL)
   const [levelFilter, setLevelFilter] = useState(ALL)
   const [stageFilter, setStageFilter] = useState(ALL)
@@ -223,7 +249,13 @@ export default function ClassesIndex({
           </Box>
           {scheduleYears && placements.length > 0 && (
             <Guard for="lesson.generate">
-              <Button leftSection={<IconCalendar size={16} />} onClick={() => setScheduling(true)}>
+              <Button
+                leftSection={<IconCalendar size={16} />}
+                onClick={() => {
+                  setOpenCount((count) => count + 1)
+                  setScheduling(true)
+                }}
+              >
                 Schedule lessons
               </Button>
             </Guard>
@@ -373,10 +405,9 @@ export default function ClassesIndex({
         )}
       </Stack>
       {scheduleYears && (
-        // Remounted on each opening, so it starts from the class the filters narrow to.
         <ScheduleLessonsDrawer
-          key={scheduling ? 'open' : 'closed'}
           opened={scheduling}
+          openCount={openCount}
           onClose={() => setScheduling(false)}
           placements={placements}
           scheduleYears={scheduleYears}
