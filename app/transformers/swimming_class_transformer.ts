@@ -1,4 +1,5 @@
-import type { LessonPlanStatus } from '#values/lesson_plan_status'
+import type { LessonPlanReviewAction, LessonPlanStatus } from '#values/lesson_plan_status'
+import type LessonPlanReview from '#models/lesson_plan_review'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import { DateTime } from 'luxon'
 import type ClassLesson from '#models/class_lesson'
@@ -377,6 +378,20 @@ export default class SwimmingClassTransformer extends BaseTransformer<SwimmingCl
             reviewedBy: memberName(lesson, 'planReviewedBy'),
             reviewedAt: lesson.planReviewedAt?.toFormat('d LLL, h:mm a') ?? null,
             reviewNote: lesson.planReviewNote,
+            // Newest first.
+            log: (
+              (lesson.$preloaded as { planReviews?: LessonPlanReview[] }).planReviews ?? []
+            ).map((review) => {
+              const member = (review.$preloaded as { membership?: Membership }).membership
+              const reviewer = member ? (member.$preloaded as { user?: User }).user : undefined
+              return {
+                id: review.id,
+                action: review.action as LessonPlanReviewAction,
+                by: reviewer ? reviewer.fullName?.trim() || reviewer.email : null,
+                at: review.createdAt.toFormat('d LLL, h:mm a'),
+                note: review.note,
+              }
+            }),
           },
           instructors: lessonInstructors,
           leadInstructor: lessonLeadInstructor,

@@ -8,23 +8,39 @@ import { rolePermissions } from '#start/permissions'
  */
 export default class extends BaseSchema {
   async up() {
-    this.schema.alterTable('class_lessons', (table) => {
-      table.string('plan_status', 20).notNullable().defaultTo('draft')
-      table.timestamp('plan_submitted_at').nullable()
+    // Native ALTER TABLE: knex's alterTable rebuilds class_lessons on SQLite to add the foreign
+    // keys, and dropping the old table cascades into lesson activities, attendance and bookings.
+    for (const column of [
+      `plan_status VARCHAR(20) NOT NULL DEFAULT 'draft'`,
+      'plan_submitted_at DATETIME NULL',
+      'plan_submitted_by_membership_id INTEGER NULL REFERENCES memberships(id) ON DELETE SET NULL',
+      'plan_reviewed_at DATETIME NULL',
+      'plan_reviewed_by_membership_id INTEGER NULL REFERENCES memberships(id) ON DELETE SET NULL',
+      'plan_review_note TEXT NULL',
+    ]) {
+      this.schema.raw(`ALTER TABLE class_lessons ADD COLUMN ${column}`)
+    }
+
+    // Every step of a plan's review, so the history survives later edits.
+    this.schema.createTable('lesson_plan_reviews', (table) => {
+      table.increments('id')
       table
-        .integer('plan_submitted_by_membership_id')
+        .integer('class_lesson_id')
+        .unsigned()
+        .notNullable()
+        .references('class_lessons.id')
+        .onDelete('CASCADE')
+      table
+        .integer('membership_id')
         .unsigned()
         .nullable()
         .references('memberships.id')
         .onDelete('SET NULL')
-      table.timestamp('plan_reviewed_at').nullable()
-      table
-        .integer('plan_reviewed_by_membership_id')
-        .unsigned()
-        .nullable()
-        .references('memberships.id')
-        .onDelete('SET NULL')
-      table.text('plan_review_note').nullable()
+      table.string('action', 20).notNullable()
+      table.text('note').nullable()
+      table.index(['class_lesson_id'])
+      table.timestamp('created_at').notNullable()
+      table.timestamp('updated_at').nullable()
     })
 
     this.defer(async (db) => {
@@ -46,13 +62,16 @@ export default class extends BaseSchema {
   }
 
   async down() {
-    this.schema.alterTable('class_lessons', (table) => {
-      table.dropColumn('plan_status')
-      table.dropColumn('plan_submitted_at')
-      table.dropColumn('plan_submitted_by_membership_id')
-      table.dropColumn('plan_reviewed_at')
-      table.dropColumn('plan_reviewed_by_membership_id')
-      table.dropColumn('plan_review_note')
-    })
+    this.schema.dropTable('lesson_plan_reviews')
+    for (const column of [
+      'plan_review_note',
+      'plan_reviewed_by_membership_id',
+      'plan_reviewed_at',
+      'plan_submitted_by_membership_id',
+      'plan_submitted_at',
+      'plan_status',
+    ]) {
+      this.schema.raw(`ALTER TABLE class_lessons DROP COLUMN ${column}`)
+    }
   }
 }

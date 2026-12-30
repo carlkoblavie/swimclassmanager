@@ -779,14 +779,27 @@ export default function ClassPageBody({
                   >
                     {status.label}
                   </Badge>
-                  <Button
-                    type="button"
-                    variant="default"
-                    leftSection={<IconPrinter size={16} />}
-                    onClick={(event) => printLesson(event.currentTarget, lessonPrintTitle)}
+                  {/* Only approved plans go out on paper. */}
+                  <Tooltip
+                    label="Print once the plan is approved"
+                    disabled={lesson.plan.status === 'approved'}
                   >
-                    Print
-                  </Button>
+                    <Button
+                      type="button"
+                      variant="default"
+                      leftSection={<IconPrinter size={16} />}
+                      // data-disabled, not disabled, so the tooltip still shows on hover.
+                      data-disabled={lesson.plan.status !== 'approved' || undefined}
+                      aria-disabled={lesson.plan.status !== 'approved'}
+                      onClick={(event) => {
+                        if (lesson.plan.status === 'approved') {
+                          printLesson(event.currentTarget, lessonPrintTitle)
+                        }
+                      }}
+                    >
+                      Print
+                    </Button>
+                  </Tooltip>
                   {isPastOrToday && (
                     <Guard for="attendance.take">
                       <Button variant="light" onClick={() => setAttendanceLessonId(lesson.id)}>

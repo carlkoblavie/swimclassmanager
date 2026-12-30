@@ -82,17 +82,17 @@ async function incidentsToReview(schoolId: number, reviews: boolean) {
   const reports = await IncidentReport.query()
     .where('schoolId', schoolId)
     .whereNull('reviewedAt')
-    .preload('learner')
+    .preload('learners', (learnerQuery) => learnerQuery.orderBy('firstName'))
     .preload('classLesson', (lessonQuery) => lessonQuery.preload('swimmingClass'))
     .preload('reportedBy', (memberQuery) => memberQuery.preload('user'))
     .orderBy('id', 'desc')
   return reports.map((report) => ({
     id: report.id,
     kind: INCIDENT_KIND_LABELS[report.kind as IncidentKind] ?? report.kind,
-    learnerId: report.learnerId,
-    learner: report.learner
-      ? `${report.learner.firstName} ${report.learner.lastName}`.trim()
-      : null,
+    learners: report.learners.map((learner) => ({
+      id: learner.id,
+      name: `${learner.firstName} ${learner.lastName}`.trim(),
+    })),
     lesson: `${report.classLesson.date.toFormat('ccc d LLL')}${report.occurredTime ? ` · ${report.occurredTime}` : ''} · ${report.classLesson.swimmingClass?.name ?? 'Lesson'}`,
     whatHappened: report.whatHappened,
     actionTaken: report.actionTaken,
@@ -507,6 +507,7 @@ export default class HomeController {
         swimmingClass: page.swimmingClass,
         lessonPhases: page.lessonPhases,
         lessonSkillBank: page.lessonSkillBank,
+        canManageLessons: page.canManageLessons,
       },
       ctx.containerResolver
     )

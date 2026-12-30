@@ -17,6 +17,7 @@ import {
   Modal,
   Progress,
   SegmentedControl,
+  MultiSelect,
   Select,
   SimpleGrid,
   Stack,
@@ -47,6 +48,7 @@ import {
   lessonSkills,
   lessonTimeRange,
 } from '~/components/classes/class_page_body'
+import LessonReviewBar from '~/components/classes/lesson_review_bar'
 import type { LessonPhaseOption } from '~/utils/lesson_phases'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
@@ -126,8 +128,7 @@ type ReviewAlert = {
 type IncidentAlert = {
   id: number
   kind: string
-  learnerId: number | null
-  learner: string | null
+  learners: { id: number; name: string }[]
   lesson: string
   whatHappened: string
   actionTaken: string | null
@@ -342,6 +343,7 @@ export default function Home({ dashboard }: PageProps) {
               ownOnly={dashboard.ownOnly}
               onLearner={(id) => setLearner({ id, lessonId: null })}
               onFollowUp={setFollowUp}
+              onPlan={setPlanLessonId}
             />
             {dashboard.ownOnly ? (
               <Text size="sm" c="dimmed">
@@ -404,7 +406,12 @@ export default function Home({ dashboard }: PageProps) {
       )}
       <LessonPlanDrawer
         lessonId={planLessonId}
-        href={dashboard.lessons.find((lesson) => lesson.id === planLessonId)?.href ?? null}
+        today={dashboard.today}
+        href={
+          dashboard.lessons.find((lesson) => lesson.id === planLessonId)?.href ??
+          dashboard.alerts.reviews.find((alert) => alert.lessonId === planLessonId)?.href ??
+          null
+        }
         onClose={() => setPlanLessonId(null)}
       />
       <IncidentModal
@@ -547,11 +554,13 @@ function AttentionCard({
   ownOnly,
   onLearner,
   onFollowUp,
+  onPlan,
 }: {
   alerts: CycleDashboard['alerts']
   ownOnly: boolean
   onLearner: (id: number) => void
   onFollowUp: (alert: AbsenceAlert) => void
+  onPlan: (lessonId: number) => void
 }) {
   const canFollowUp = useCan('parent.follow_up')
   const [open, setOpen] = useLocalStorage({ key: 'scm-attention-open', defaultValue: true })
@@ -622,15 +631,6 @@ function AttentionCard({
                   tone="red"
                   action={
                     <Group gap="xs">
-                      {alert.learnerId && (
-                        <Button
-                          size="xs"
-                          variant="default"
-                          onClick={() => onLearner(alert.learnerId!)}
-                        >
-                          Open learner
-                        </Button>
-                      )}
                       <Button
                         size="xs"
                         variant="default"
@@ -649,11 +649,20 @@ function AttentionCard({
                     </Group>
                   }
                 >
-                  <b>
-                    {alert.kind}
-                    {alert.learner ? ` · ${alert.learner}` : ''}
-                  </b>{' '}
-                  · {alert.lesson}
+                  <b>{alert.kind}</b> · {alert.lesson}
+                  {alert.learners.length > 0 && (
+                    <Text span display="block" mt={4}>
+                      Involved:{' '}
+                      {alert.learners.map((learner, index) => (
+                        <span key={learner.id}>
+                          {index > 0 && ', '}
+                          <Anchor component="button" inherit onClick={() => onLearner(learner.id)}>
+                            {learner.name}
+                          </Anchor>
+                        </span>
+                      ))}
+                    </Text>
+                  )}
                   <Text span display="block" mt={4} style={{ whiteSpace: 'pre-wrap' }}>
                     {alert.whatHappened}
                   </Text>
@@ -677,7 +686,7 @@ function AttentionCard({
                   key={alert.lessonId}
                   tone="yellow"
                   action={
-                    <Button component={Link} href={alert.href} size="xs" variant="default">
+                    <Button size="xs" variant="default" onClick={() => onPlan(alert.lessonId)}>
                       Review plan
                     </Button>
                   }
@@ -2025,7 +2034,7 @@ function IncidentForm({
   roster: StageLearner[]
   onClose: () => void
 }) {
-  const [learnerId, setLearnerId] = useState<string | null>(null)
+  const [learnerIds, setLearnerIds] = useState<string[]>([])
   const [kind, setKind] = useState<string | null>(null)
   const [occurredTime, setOccurredTime] = useState('')
   const [whatHappened, setWhatHappened] = useState('')
@@ -2037,14 +2046,16 @@ function IncidentForm({
       <Text size="sm" c="dimmed">
         {lesson.dayLabel} · {lesson.time} · {lesson.className}
       </Text>
-      <Select
-        label="Learner"
-        placeholder="No single learner (whole class or other)"
+      <MultiSelect
+        label="Learners involved"
+        description="Leave empty if it concerns the whole class or no learner"
+        placeholder={learnerIds.length ? undefined : 'No learners'}
         data={roster.map((kid) => ({ value: String(kid.id), label: kid.name }))}
-        value={learnerId}
-        onChange={setLearnerId}
+        value={learnerIds}
+        onChange={setLearnerIds}
         searchable
         clearable
+        hidePickedOptions
       />
       <Group grow align="flex-start" wrap="wrap">
         <Select
@@ -2094,7 +2105,7 @@ function IncidentForm({
               urlFor('incident_reports.store'),
               {
                 lessonId: lesson.id,
-                learnerId: learnerId ? Number(learnerId) : undefined,
+                learnerIds: learnerIds.map(Number),
                 kind,
                 occurredTime: occurredTime || undefined,
                 whatHappened,
@@ -2259,21 +2270,26 @@ type LessonPlanData = {
   swimmingClass: Data.SwimmingClass
   lessonPhases: LessonPhaseOption[]
   lessonSkillBank: Data.SwimmingClass['skills']
+  canManageLessons: boolean
   lessonId: number
 }
 
 /** A lesson's plan beside the dashboard, laid out like the printed lesson plan sheet. */
 function LessonPlanDrawer({
   lessonId,
+  today,
   href,
   onClose,
 }: {
   lessonId: number | null
+  today: string
   href: string | null
   onClose: () => void
 }) {
   const isPhone = useMediaQuery('(max-width: 36em)')
   const [data, setData] = useState<LessonPlanData | null>(null)
+  // Bumped after a review step so the drawer shows the plan's new status.
+  const [version, setVersion] = useState(0)
   useEffect(() => {
     if (!lessonId) {
       return
@@ -2289,7 +2305,7 @@ function LessonPlanDrawer({
     return () => {
       cancelled = true
     }
-  }, [lessonId])
+  }, [lessonId, version])
   const current = data && data.lessonId === lessonId ? data : null
   const lesson = current?.swimmingClass.lessons.find((item) => item.id === lessonId)
 
@@ -2307,6 +2323,16 @@ function LessonPlanDrawer({
         </Group>
       ) : (
         <Stack gap="md">
+          <Box mx="calc(var(--mantine-spacing-md) * -1)">
+            <LessonReviewBar
+              lessonId={lesson.id}
+              plan={lesson.plan}
+              hasActivities={lesson.activities.length > 0}
+              canEdit={current.canManageLessons}
+              taught={lesson.date.raw <= today}
+              onChanged={() => setVersion((value) => value + 1)}
+            />
+          </Box>
           <div className="lesson-plan-view">
             <LessonPlanPrintSheet
               lesson={lesson}

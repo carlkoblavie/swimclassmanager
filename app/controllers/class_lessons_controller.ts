@@ -8,7 +8,7 @@ import Membership from '#models/membership'
 import StageInstructor from '#models/stage_instructor'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { RoleName } from '#values/role'
-import { LessonPlanStatus } from '#values/lesson_plan_status'
+import { LessonPlanReviewAction, LessonPlanStatus } from '#values/lesson_plan_status'
 import { permissions } from '#start/permissions'
 import { appUrl } from '#config/app'
 import LessonReviewRequestMail from '#mails/lesson_review_request'
@@ -74,6 +74,17 @@ async function reopenPlan(lesson: ClassLesson, schoolId: number, userId: number)
   }
   lesson.planStatus = LessonPlanStatus.DRAFT
   await lesson.save()
+  await logReview(lesson, membership.id, LessonPlanReviewAction.REOPENED)
+}
+
+/** Adds a step to the plan's review log. */
+function logReview(
+  lesson: ClassLesson,
+  membershipId: number,
+  action: LessonPlanReviewAction,
+  note: string | null = null
+) {
+  return lesson.related('planReviews').create({ membershipId, action, note })
 }
 
 async function lessonForUser(lessonId: number, schoolId: number, userId: number) {
@@ -300,6 +311,7 @@ export default class ClassLessonsController {
       planReviewNote: null,
     })
     await lesson.save()
+    await logReview(lesson, submitter.id, LessonPlanReviewAction.SUBMITTED)
 
     const reviewers = await planReviewers(schoolId, submitter.id)
     await lesson.load('swimmingClass', (classQuery) => classQuery.preload('school'))
@@ -339,6 +351,7 @@ export default class ClassLessonsController {
       planReviewNote: null,
     })
     await lesson.save()
+    await logReview(lesson, reviewer.id, LessonPlanReviewAction.APPROVED)
 
     session.flash('success', 'Lesson plan approved.')
     return response.redirect().back()
@@ -362,6 +375,7 @@ export default class ClassLessonsController {
       planReviewNote: note ?? null,
     })
     await lesson.save()
+    await logReview(lesson, reviewer.id, LessonPlanReviewAction.SENT_BACK, note ?? null)
 
     session.flash('success', 'Lesson plan sent back to the instructor.')
     return response.redirect().back()

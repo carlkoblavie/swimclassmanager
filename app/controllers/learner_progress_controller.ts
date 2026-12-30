@@ -177,7 +177,7 @@ export default class LearnerProgressController {
 
     const incidents = await IncidentReport.query()
       .where('schoolId', schoolId)
-      .where('learnerId', learner.id)
+      .whereHas('learners', (learnerQuery) => learnerQuery.where('learners.id', learner.id))
       .preload('classLesson', (lessonQuery) => lessonQuery.preload('swimmingClass'))
       .orderBy('id', 'desc')
     const reporters = await namesOf(incidents.map((incident) => incident.reportedByMembershipId))

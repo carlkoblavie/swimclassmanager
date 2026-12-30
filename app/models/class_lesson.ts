@@ -6,6 +6,7 @@ import LessonActivity from '#models/lesson_activity'
 import Enrollment from '#models/enrollment'
 import Membership from '#models/membership'
 import Term from '#models/term'
+import LessonPlanReview from '#models/lesson_plan_review'
 
 export default class ClassLesson extends ClassLessonSchema {
   // A make-up lesson, for children who bought mid-cycle: counts against their plan but not the
@@ -58,6 +59,10 @@ export default class ClassLesson extends ClassLessonSchema {
   /** Who wrote the post-lesson debrief. */
   @belongsTo(() => Membership, { foreignKey: 'debriefByMembershipId' })
   declare debriefBy: BelongsTo<typeof Membership>
+
+  /** The plan's review log, oldest first. */
+  @hasMany(() => LessonPlanReview)
+  declare planReviews: HasMany<typeof LessonPlanReview>
 
   @hasMany(() => LessonActivity)
   declare lessonActivities: HasMany<typeof LessonActivity>

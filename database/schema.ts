@@ -483,7 +483,7 @@ export class EnrollmentSchema extends BaseModel {
 }
 
 export class IncidentReportSchema extends BaseModel {
-  static $columns = ['actionTaken', 'classLessonId', 'createdAt', 'id', 'kind', 'learnerId', 'occurredTime', 'parentInformed', 'reportedByMembershipId', 'reviewedAt', 'reviewedByMembershipId', 'schoolId', 'updatedAt', 'whatHappened'] as const
+  static $columns = ['actionTaken', 'classLessonId', 'createdAt', 'id', 'kind', 'occurredTime', 'parentInformed', 'reportedByMembershipId', 'reviewedAt', 'reviewedByMembershipId', 'schoolId', 'updatedAt', 'whatHappened'] as const
   $columns = IncidentReportSchema.$columns
   @column()
   declare actionTaken: string | null
@@ -495,8 +495,6 @@ export class IncidentReportSchema extends BaseModel {
   declare id: number
   @column()
   declare kind: string
-  @column()
-  declare learnerId: number | null
   @column()
   declare occurredTime: string | null
   @column()
@@ -652,6 +650,33 @@ export class LessonActivitySchema extends BaseModel {
   declare schoolActivityId: number | null
   @column()
   declare successCue: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class LessonPlanReviewSchema extends BaseModel {
+  static $columns = [
+    'action',
+    'classLessonId',
+    'createdAt',
+    'id',
+    'membershipId',
+    'note',
+    'updatedAt',
+  ] as const
+  $columns = LessonPlanReviewSchema.$columns
+  @column()
+  declare action: string
+  @column()
+  declare classLessonId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare membershipId: number | null
+  @column()
+  declare note: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

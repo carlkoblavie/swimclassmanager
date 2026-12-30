@@ -40,7 +40,7 @@ export const sendFollowUpValidator = vine.create({
 
 export const storeIncidentValidator = vine.create({
   lessonId: vine.number().withoutDecimals().positive(),
-  learnerId: vine.number().withoutDecimals().positive().optional(),
+  learnerIds: vine.array(vine.number().withoutDecimals().positive()).distinct().optional(),
   kind: vine.enum(['injury', 'near_miss', 'behaviour', 'safety', 'other'] as const),
   occurredTime: vine
     .string()

@@ -22,12 +22,6 @@ export default class extends BaseSchema {
         .notNullable()
         .references('class_lessons.id')
         .onDelete('CASCADE')
-      table
-        .integer('learner_id')
-        .unsigned()
-        .nullable()
-        .references('learners.id')
-        .onDelete('SET NULL')
       table.string('kind', 20).notNullable()
       table.string('occurred_time', 5).nullable()
       table.text('what_happened').notNullable()
@@ -47,9 +41,27 @@ export default class extends BaseSchema {
         .references('memberships.id')
         .onDelete('SET NULL')
       table.index(['school_id', 'reviewed_at'])
-      table.index(['learner_id'])
       table.timestamp('created_at').notNullable()
       table.timestamp('updated_at').nullable()
+    })
+
+    // The learners involved, if any: a report can be about the whole class, one learner or several.
+    this.schema.createTable('incident_report_learners', (table) => {
+      table.increments('id')
+      table
+        .integer('incident_report_id')
+        .unsigned()
+        .notNullable()
+        .references('incident_reports.id')
+        .onDelete('CASCADE')
+      table
+        .integer('learner_id')
+        .unsigned()
+        .notNullable()
+        .references('learners.id')
+        .onDelete('CASCADE')
+      table.unique(['incident_report_id', 'learner_id'])
+      table.index(['learner_id'])
     })
 
     this.defer(async (db) => {
@@ -63,6 +75,7 @@ export default class extends BaseSchema {
   }
 
   async down() {
+    this.schema.dropTable('incident_report_learners')
     this.schema.dropTable('incident_reports')
   }
 }

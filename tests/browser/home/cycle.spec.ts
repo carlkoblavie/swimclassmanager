@@ -9,6 +9,7 @@ import { SwimmingClassFactory } from '#database/factories/swimming_class_factory
 import ParentFollowUpMail from '#mails/parent_follow_up'
 import LessonReviewRequestMail from '#mails/lesson_review_request'
 import LessonActivity from '#models/lesson_activity'
+import LessonPlanReview from '#models/lesson_plan_review'
 import SchoolActivity from '#models/school_activity'
 import SchoolActivityCategory from '#models/school_activity_category'
 import { LessonActivityCategoryPurpose } from '#values/lesson_activity_category_purpose'
@@ -280,7 +281,7 @@ test.group('Dashboard cycle view', (group) => {
     browserContext,
     assert,
   }) => {
-    const { admin, staff, ama, past } = await seedCycle()
+    const { admin, staff, ama, kojo, past } = await seedCycle()
     const deck = await staff(RoleName.DECK_SUPERVISOR)
     const outsider = await staff(RoleName.TEACHER)
 
@@ -292,8 +293,9 @@ test.group('Dashboard cycle view', (group) => {
       .click()
     await page.getByRole('button', { name: 'Report incident' }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Report an incident' })
-    await dialog.getByPlaceholder('No single learner (whole class or other)').click()
+    await dialog.getByLabel('Learners involved').click()
     await page.getByRole('option', { name: /^Ama/ }).click()
+    await page.keyboard.press('Escape')
     await dialog.getByPlaceholder('Choose a type').click()
     await page.getByRole('option', { name: 'Injury' }).click()
     await dialog.getByLabel('What happened').fill('Slipped on the deck and grazed her knee.')
@@ -302,8 +304,11 @@ test.group('Dashboard cycle view', (group) => {
     await dialog.getByRole('button', { name: 'Submit report' }).click()
     await page.assertVisible(page.getByText('Incident reported.'))
 
-    const report = await IncidentReport.firstOrFail()
-    assert.equal(report.learnerId, ama.learner.id)
+    const report = await IncidentReport.query().preload('learners').firstOrFail()
+    assert.deepEqual(
+      report.learners.map((learner) => learner.id),
+      [ama.learner.id]
+    )
     assert.equal(report.kind, 'injury')
     assert.isTrue(Boolean(report.parentInformed))
     assert.isNull(report.reviewedAt)
@@ -330,6 +335,32 @@ test.group('Dashboard cycle view', (group) => {
     await adminPage.assertNotExists(attention.getByText('Incidents to review'))
     await report.refresh()
     assert.isNotNull(report.reviewedAt)
+
+    // A report can involve several learners, or none.
+    await browserContext.clearCookies()
+    await browserContext.loginAs(deck)
+    const deckPage = await visit(route('home'))
+    for (const learnerIds of [[ama.learner.id, kojo.learner.id], []]) {
+      await sendPageRequest(deckPage, 'POST', urlFor('incident_reports.store'), {
+        lessonId: past[0].id,
+        kind: 'safety',
+        whatHappened: `Report with ${learnerIds.length} learners`,
+        learnerIds,
+      })
+    }
+    const several = await IncidentReport.query()
+      .where('whatHappened', 'Report with 2 learners')
+      .preload('learners')
+      .firstOrFail()
+    assert.sameMembers(
+      several.learners.map((learner) => learner.id),
+      [ama.learner.id, kojo.learner.id]
+    )
+    const none = await IncidentReport.query()
+      .where('whatHappened', 'Report with 0 learners')
+      .preload('learners')
+      .firstOrFail()
+    assert.lengthOf(none.learners, 0)
   })
 
   test('a teacher submits a lesson plan, the head coach is emailed and approves it', async ({
@@ -380,6 +411,11 @@ test.group('Dashboard cycle view', (group) => {
     await teacherPage.assertVisible(review.getByText('Draft', { exact: true }))
     // Only reviewers approve.
     await teacherPage.assertNotExists(review.getByRole('button', { name: 'Approve' }))
+    // Only approved plans print.
+    assert.equal(
+      await teacherPage.getByRole('button', { name: 'Print' }).getAttribute('aria-disabled'),
+      'true'
+    )
     await review.getByRole('button', { name: 'Submit for review' }).click()
     await teacherPage.assertVisible(review.getByText('Waiting for review', { exact: true }))
 
@@ -396,12 +432,19 @@ test.group('Dashboard cycle view', (group) => {
     await browserContext.loginAs(head)
     const headHome = await visit(route('home'))
     const attention = headHome.getByRole('region', { name: 'Needs your attention' })
-    await attention.getByRole('link', { name: 'Review plan' }).click()
-    const headReview = headHome.getByRole('region', { name: 'Plan review' })
+    // The plan opens beside the Dashboard, where the head coach approves it.
+    await attention.getByRole('button', { name: 'Review plan' }).click()
+    const headReview = headHome.getByRole('dialog').getByRole('region', { name: 'Plan review' })
     await headReview.getByRole('button', { name: 'Approve' }).click()
-    await headHome.assertVisible(headReview.getByText('Approved', { exact: true }))
+    await headHome.assertVisible(headReview.getByText('Approved', { exact: true }).first())
+    await headHome.assertPath('/dashboard')
     await lesson.refresh()
     assert.equal(lesson.planStatus, 'approved')
+    const classPage = await visit(lessonUrl)
+    assert.equal(
+      await classPage.getByRole('button', { name: 'Print' }).getAttribute('aria-disabled'),
+      'false'
+    )
 
     // The teacher's next change makes the plan a draft again.
     await browserContext.clearCookies()
@@ -415,6 +458,12 @@ test.group('Dashboard cycle view', (group) => {
     )
     await lesson.refresh()
     assert.equal(lesson.planStatus, 'draft')
+    // Every step stays in the review log, oldest first.
+    const log = await LessonPlanReview.query().where('classLessonId', lesson.id).orderBy('id')
+    assert.deepEqual(
+      log.map((entry) => entry.action),
+      ['submitted', 'approved', 'reopened']
+    )
 
     // A lesson that has been taught can't be planned.
     await sendPageRequest(

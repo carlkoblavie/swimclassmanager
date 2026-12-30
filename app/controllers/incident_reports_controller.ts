@@ -10,7 +10,7 @@ import { storeIncidentValidator } from '#validators/learner_progress'
 export default class IncidentReportsController {
   /**
    * Records what happened at a lesson. Teachers and assistant coaches may only report on lessons
-   * of the stages they teach; the learner, if any, must be enrolled at the school.
+   * of the stages they teach; the learners, if any, must be enrolled at the school.
    */
   async store({ auth, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
@@ -33,17 +33,20 @@ export default class IncidentReportsController {
         return response.redirect().back()
       }
     }
-    if (payload.learnerId) {
-      await Learner.query()
-        .where('id', payload.learnerId)
-        .whereHas('enrollments', (enrollmentQuery) => enrollmentQuery.where('schoolId', schoolId))
-        .firstOrFail()
+    const learnerIds = payload.learnerIds ?? []
+    const enrolled = learnerIds.length
+      ? await Learner.query()
+          .whereIn('id', learnerIds)
+          .whereHas('enrollments', (enrollmentQuery) => enrollmentQuery.where('schoolId', schoolId))
+      : []
+    if (enrolled.length !== learnerIds.length) {
+      session.flash('error', 'Choose learners enrolled at this school.')
+      return response.redirect().back()
     }
 
-    await IncidentReport.create({
+    const report = await IncidentReport.create({
       schoolId,
       classLessonId: lesson.id,
-      learnerId: payload.learnerId ?? null,
       kind: payload.kind,
       occurredTime: payload.occurredTime ?? null,
       whatHappened: payload.whatHappened,
@@ -51,6 +54,7 @@ export default class IncidentReportsController {
       parentInformed: payload.parentInformed ?? false,
       reportedByMembershipId: membership.id,
     })
+    await report.related('learners').attach(learnerIds)
 
     session.flash('success', 'Incident reported.')
     return response.redirect().back()

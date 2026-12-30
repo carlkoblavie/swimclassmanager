@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Group, Stack, Text, Textarea } from '@mantine/core'
+import { Anchor, Badge, Box, Button, Collapse, Group, Stack, Text, Textarea } from '@mantine/core'
 import { IconCheck, IconSend } from '@tabler/icons-react'
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
@@ -9,6 +9,13 @@ import { useCan } from '~/utils/permissions'
 type Plan = Data.SwimmingClass['lessons'][number]['plan']
 
 const KEEP = { preserveScroll: true, preserveState: true }
+
+const LOG_LABELS = {
+  submitted: 'Submitted for review',
+  approved: 'Approved',
+  sent_back: 'Sent back',
+  reopened: 'Edited after review, back to draft',
+} as const
 
 const STATUS = {
   draft: { label: 'Draft', color: 'gray' },
@@ -26,6 +33,7 @@ export default function LessonReviewBar({
   hasActivities,
   canEdit,
   taught,
+  onChanged,
 }: {
   lessonId: number
   plan: Plan
@@ -34,6 +42,8 @@ export default function LessonReviewBar({
   canEdit: boolean
   /** Today's or a past lesson: its plan can no longer change, so only its status shows. */
   taught: boolean
+  /** Called after a review step saves, for views that fetched the plan themselves. */
+  onChanged?: () => void
 }) {
   const canReview = useCan('lesson.review') && !taught
   // Reviewers approve their own changes directly instead of submitting them.
@@ -41,8 +51,9 @@ export default function LessonReviewBar({
   const [sendingBack, setSendingBack] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showLog, setShowLog] = useState(false)
 
-  if (plan.status === 'draft' && !hasActivities && !plan.reviewNote) {
+  if (plan.status === 'draft' && !hasActivities && !plan.reviewNote && plan.log.length === 0) {
     return null
   }
 
@@ -54,6 +65,7 @@ export default function LessonReviewBar({
       onSuccess: () => {
         setSendingBack(false)
         setNote('')
+        onChanged?.()
       },
     })
 
@@ -126,6 +138,40 @@ export default function LessonReviewBar({
             </Text>
             {plan.reviewNote}
           </Text>
+        )}
+        {plan.log.length > 0 && (
+          <Box>
+            <Anchor
+              component="button"
+              size="xs"
+              aria-expanded={showLog}
+              onClick={() => setShowLog((current) => !current)}
+            >
+              {showLog ? 'Hide review log' : `Review log (${plan.log.length})`}
+            </Anchor>
+            <Collapse expanded={showLog}>
+              <Stack gap={6} mt={6} component="ol" p={0} m={0} style={{ listStyle: 'none' }}>
+                {plan.log.map((entry) => (
+                  <Box component="li" key={entry.id}>
+                    <Text size="xs">
+                      <Text span inherit fw={700}>
+                        {LOG_LABELS[entry.action]}
+                      </Text>
+                      <Text span inherit c="dimmed">
+                        {' '}
+                        · {entry.by ?? 'Former member'} · {entry.at}
+                      </Text>
+                    </Text>
+                    {entry.note && (
+                      <Text size="xs" style={{ whiteSpace: 'pre-wrap' }}>
+                        {entry.note}
+                      </Text>
+                    )}
+                  </Box>
+                ))}
+              </Stack>
+            </Collapse>
+          </Box>
         )}
         {sendingBack && (
           <Stack gap="xs">

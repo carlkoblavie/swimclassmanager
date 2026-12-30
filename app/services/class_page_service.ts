@@ -61,6 +61,11 @@ export default class ClassPageService {
           .preload('coach', (coachQuery) => coachQuery.preload('user'))
           .preload('planSubmittedBy', (memberQuery) => memberQuery.preload('user'))
           .preload('planReviewedBy', (memberQuery) => memberQuery.preload('user'))
+          .preload('planReviews', (reviewQuery) =>
+            reviewQuery
+              .preload('membership', (memberQuery) => memberQuery.preload('user'))
+              .orderBy('id', 'desc')
+          )
           .preload('lessonActivities', (activitiesQuery) =>
             activitiesQuery
               .preload('levelStageActivity')

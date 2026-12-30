@@ -7,18 +7,16 @@ import { rolePermissions } from '#start/permissions'
  */
 export default class extends BaseSchema {
   async up() {
-    this.schema.alterTable('class_lessons', (table) => {
-      table.text('debrief_good').nullable()
-      table.text('debrief_bad').nullable()
-      table.text('debrief_ugly').nullable()
-      table
-        .integer('debrief_by_membership_id')
-        .unsigned()
-        .nullable()
-        .references('memberships.id')
-        .onDelete('SET NULL')
-      table.timestamp('debriefed_at').nullable()
-    })
+    // Native ALTER TABLE, not alterTable: see 1795800000031.
+    for (const column of [
+      'debrief_good TEXT NULL',
+      'debrief_bad TEXT NULL',
+      'debrief_ugly TEXT NULL',
+      'debrief_by_membership_id INTEGER NULL REFERENCES memberships(id) ON DELETE SET NULL',
+      'debriefed_at DATETIME NULL',
+    ]) {
+      this.schema.raw(`ALTER TABLE class_lessons ADD COLUMN ${column}`)
+    }
 
     this.defer(async (db) => {
       for (const [name, keys] of Object.entries(rolePermissions)) {
@@ -31,12 +29,14 @@ export default class extends BaseSchema {
   }
 
   async down() {
-    this.schema.alterTable('class_lessons', (table) => {
-      table.dropColumn('debrief_good')
-      table.dropColumn('debrief_bad')
-      table.dropColumn('debrief_ugly')
-      table.dropColumn('debrief_by_membership_id')
-      table.dropColumn('debriefed_at')
-    })
+    for (const column of [
+      'debriefed_at',
+      'debrief_by_membership_id',
+      'debrief_ugly',
+      'debrief_bad',
+      'debrief_good',
+    ]) {
+      this.schema.raw(`ALTER TABLE class_lessons DROP COLUMN ${column}`)
+    }
   }
 }
