@@ -22,6 +22,11 @@ export default defineConfig({
   },
 
   server: {
+    // Dev only: transform the app and every page at startup, so the module graph behind the
+    // layout's modulepreload tags (start/view.ts) is complete on the first page load.
+    warmup: {
+      clientFiles: ['./inertia/app.tsx', './inertia/pages/**/*.tsx'],
+    },
     watch: {
       ignored: ['**/storage/**', '**/tmp/**'],
     },

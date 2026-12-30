@@ -21,6 +21,7 @@
       rel="stylesheet"
     />
 
+    {{{ devModulePreloads(page.component) }}}
     @viteReactRefresh()
     @vite(['inertia/app.tsx'])
     @inertiaHead()
