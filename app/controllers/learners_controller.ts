@@ -4,6 +4,7 @@ import LearnerProfileTransformer from '#transformers/learner_profile_transformer
 import StageInstructorService from '#services/stage_instructor_service'
 import { summarizePlans } from '#services/enrollment_plan_summary'
 import { ClassInstructorRole } from '#values/class_instructor_role'
+import { updateLearnerValidator } from '#validators/signup'
 
 export default class LearnersController {
   async show({ auth, inertia, params }: HttpContext) {
@@ -61,5 +62,27 @@ export default class LearnersController {
     return inertia.render('learners/show', {
       profile: LearnerProfileTransformer.transform(learner, stageInstructors, planSummaries),
     })
+  }
+
+  /** Corrects a learner's details from the sign-up drawer. */
+  async update({ auth, params, request, response, session }: HttpContext) {
+    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const learner = await Learner.query()
+      .where('id', params.id)
+      .whereHas('signup', (signupQuery) => signupQuery.where('schoolId', schoolId))
+      .firstOrFail()
+    const { dateOfBirth, relation, swimmingExperience, ...details } =
+      await request.validateUsing(updateLearnerValidator)
+
+    learner.merge({
+      ...details,
+      relation: relation ?? null,
+      swimmingExperience: swimmingExperience ?? null,
+      ...(dateOfBirth ? { dateOfBirth } : {}),
+    })
+    await learner.save()
+
+    session.flash('success', `Saved ${learner.firstName} ${learner.lastName}'s details.`)
+    return response.redirect().back()
   }
 }

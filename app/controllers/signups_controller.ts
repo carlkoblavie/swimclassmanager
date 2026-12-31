@@ -10,6 +10,7 @@ import {
   SignupAdminIntent,
   recordPartPaymentValidator,
   storeSignupValidator,
+  updateSignupContactValidator,
   updateSignupValidator,
 } from '#validators/signup'
 import { Gender } from '#values/gender'
@@ -69,6 +70,19 @@ export default class SignupsController {
     return inertia.render('signups/index', {
       signups: SignupTransformer.transform(signups),
     })
+  }
+
+  /** Corrects the parent's contact details; they apply to every learner on the sign-up. */
+  async updateContact({ auth, params, request, response, session }: HttpContext) {
+    const signup = await Signup.query()
+      .where('id', params.id)
+      .where('schoolId', auth.getUserOrFail().activeSchoolId!)
+      .firstOrFail()
+    signup.merge(await request.validateUsing(updateSignupContactValidator))
+    await signup.save()
+
+    session.flash('success', 'Saved the contact details.')
+    return response.redirect().back()
   }
 
   @inject()

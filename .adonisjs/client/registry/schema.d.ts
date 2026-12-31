@@ -451,6 +451,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'signups.update_contact': {
+    methods: ["PATCH"]
+    pattern: '/signups/:id/contact'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/signup').updateSignupContactValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/signup').updateSignupContactValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['updateContact']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['updateContact']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'learners.update': {
+    methods: ["PATCH"]
+    pattern: '/signups/learners/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/signup').updateLearnerValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/signup').updateLearnerValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'enrolment.index': {
     methods: ["GET","HEAD"]
     pattern: '/enrolment'

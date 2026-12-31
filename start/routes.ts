@@ -166,6 +166,15 @@ router
       .patch('signups/:id', [controllers.Signups, 'update'])
       .where('id', router.matchers.number())
       .as('signups.update')
+    // Correcting details after sign-up: the parent's contact, and each learner.
+    router
+      .patch('signups/:id/contact', [controllers.Signups, 'updateContact'])
+      .where('id', router.matchers.number())
+      .as('signups.update_contact')
+    router
+      .patch('signups/learners/:id', [controllers.Learners, 'update'])
+      .where('id', router.matchers.number())
+      .as('learners.update')
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

@@ -111,8 +111,8 @@ export default function LearnerShow({ profile }: PageProps) {
               <Stack gap={3}>
                 <Title order={1}>{learner.name}</Title>
                 <Text c="dimmed">
-                  Age {learner.age} · {learner.gender} · Learner #{learner.id} · Joined{' '}
-                  {learner.joined}
+                  {learner.age === null ? 'Age unknown' : `Age ${learner.age}`} · {learner.gender} ·
+                  Learner #{learner.id} · Joined {learner.joined}
                 </Text>
               </Stack>
             </Group>

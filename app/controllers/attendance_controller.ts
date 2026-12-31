@@ -7,15 +7,6 @@ import LessonAttendance from '#models/lesson_attendance'
 import { saveAttendanceValidator } from '#validators/attendance'
 import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
 
-function ageFromDateOfBirth(dateOfBirth: DateTime): number {
-  const today = DateTime.now()
-  let age = today.year - dateOfBirth.year
-  if (today.ordinal < dateOfBirth.ordinal) {
-    age -= 1
-  }
-  return age
-}
-
 export default class AttendanceController {
   /** Roster + marks for a lesson, as JSON for the attendance drawer. */
   async show({ auth, response, params }: HttpContext) {
@@ -46,7 +37,7 @@ export default class AttendanceController {
         name: `${enrollment.learner.firstName} ${enrollment.learner.lastName}`,
         initials:
           `${enrollment.learner.firstName[0] ?? ''}${enrollment.learner.lastName[0] ?? ''}`.toUpperCase(),
-        age: ageFromDateOfBirth(enrollment.learner.dateOfBirth),
+        age: enrollment.learner.age,
         guardian: enrollment.learner.signup?.contactName ?? null,
         medicalInfo: enrollment.learner.medicalInfo?.trim() || null,
         status: marksByLearner.get(enrollment.learnerId) ?? null,

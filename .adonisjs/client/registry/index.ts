@@ -228,6 +228,18 @@ const routes = {
     tokens: [{"old":"/signups/:id","type":0,"val":"signups","end":""},{"old":"/signups/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['signups.update']['types'],
   },
+  'signups.update_contact': {
+    methods: ["PATCH"],
+    pattern: '/signups/:id/contact',
+    tokens: [{"old":"/signups/:id/contact","type":0,"val":"signups","end":""},{"old":"/signups/:id/contact","type":1,"val":"id","end":""},{"old":"/signups/:id/contact","type":0,"val":"contact","end":""}],
+    types: placeholder as Registry['signups.update_contact']['types'],
+  },
+  'learners.update': {
+    methods: ["PATCH"],
+    pattern: '/signups/learners/:id',
+    tokens: [{"old":"/signups/learners/:id","type":0,"val":"signups","end":""},{"old":"/signups/learners/:id","type":0,"val":"learners","end":""},{"old":"/signups/learners/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['learners.update']['types'],
+  },
   'enrolment.index': {
     methods: ["GET","HEAD"],
     pattern: '/enrolment',

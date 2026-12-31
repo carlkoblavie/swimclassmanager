@@ -1,5 +1,4 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
-import { DateTime } from 'luxon'
 import type Learner from '#models/learner'
 import type Purchase from '#models/purchase'
 import type PurchaseItem from '#models/purchase_item'
@@ -16,15 +15,6 @@ function formatCedis(minorUnits: number, currency = 'GHS'): string {
 
 function invoiceReference(purchase: Purchase): string {
   return `INV-${String(purchase.id).padStart(4, '0')}`
-}
-
-function ageFromDateOfBirth(dateOfBirth: DateTime): number {
-  const today = DateTime.now()
-  let age = today.year - dateOfBirth.year
-  if (today.ordinal < dateOfBirth.ordinal) {
-    age -= 1
-  }
-  return age
 }
 
 type TermPaymentForDisplay = {
@@ -217,7 +207,7 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
             'medicalInfo',
             'swimmingExperience',
           ]),
-          age: ageFromDateOfBirth(learner.dateOfBirth),
+          age: learner.age,
           dateOfBirth: {
             raw: learner.dateOfBirth.toISODate(),
             formatted: learner.dateOfBirth.toFormat('dd LLL yyyy'),

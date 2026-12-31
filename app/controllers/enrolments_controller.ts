@@ -23,15 +23,6 @@ import {
 } from '#validators/enrolment'
 import { RoleName } from '#values/role'
 
-function ageFromDateOfBirth(dateOfBirth: DateTime): number {
-  const today = DateTime.now()
-  let age = today.year - dateOfBirth.year
-  if (today.ordinal < dateOfBirth.ordinal) {
-    age -= 1
-  }
-  return age
-}
-
 function formatCedis(minorUnits: number, currency = 'GHS'): string {
   return `${currency} ${(minorUnits / 100).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -163,7 +154,7 @@ export default class EnrolmentsController {
         name: `${enrollment.learner.firstName} ${enrollment.learner.lastName}`,
         initials:
           `${enrollment.learner.firstName[0] ?? ''}${enrollment.learner.lastName[0] ?? ''}`.toUpperCase(),
-        age: ageFromDateOfBirth(enrollment.learner.dateOfBirth),
+        age: enrollment.learner.age,
         guardianName: enrollment.learner.signup?.contactName ?? 'Adult learner',
         // The level the learner signed up for.
         signupLevel: { id: enrollment.levelId, name: enrollment.level.name },

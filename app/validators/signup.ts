@@ -53,6 +53,39 @@ export const updateSignupValidator = vine.create({
   ]),
 })
 
+/** An admin correcting the parent's contact details on a sign-up. */
+export const updateSignupContactValidator = vine.create({
+  contactName: vine.string().trim().minLength(1).maxLength(120),
+  contactEmail: vine.string().trim().normalizeEmail().email().maxLength(254),
+  contactPhone: vine.string().trim().minLength(1).maxLength(40),
+  whatsapp: vine.string().trim().minLength(1).maxLength(40),
+})
+
+/** An admin correcting a learner's details. A blank date of birth keeps the current one. */
+export const updateLearnerValidator = vine.create({
+  firstName: vine.string().trim().minLength(1).maxLength(80),
+  lastName: vine.string().trim().minLength(1).maxLength(80),
+  dateOfBirth: vine
+    .date({ formats: ['YYYY-MM-DD'] })
+    .beforeOrEqual('today')
+    .optional(),
+  gender: vine.enum([Gender.MALE, Gender.FEMALE]),
+  relation: vine
+    .enum([
+      LearnerRelation.MOTHER,
+      LearnerRelation.FATHER,
+      LearnerRelation.GUARDIAN,
+      LearnerRelation.GRANDPARENT,
+      LearnerRelation.SIBLING,
+      LearnerRelation.SELF,
+    ])
+    .optional(),
+  nationality: vine.string().trim().minLength(1).maxLength(80),
+  residentialLocation: vine.string().trim().minLength(1).maxLength(200),
+  medicalInfo: vine.string().trim().minLength(1).maxLength(2000),
+  swimmingExperience: vine.string().trim().maxLength(2000).optional(),
+})
+
 export const recordPartPaymentValidator = vine.create({
   intent: vine.literal(SignupAdminIntent.RECORD_PART_PAYMENT),
   learnerId: vine.number().withoutDecimals().positive(),

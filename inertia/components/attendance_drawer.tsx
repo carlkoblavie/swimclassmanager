@@ -21,7 +21,7 @@ type RosterEntry = {
   learnerId: number
   name: string
   initials: string
-  age: number
+  age: number | null
   guardian: string | null
   medicalInfo: string | null
   status: Status | null
@@ -203,7 +203,7 @@ export default function AttendanceDrawer({
                         </Text>
                       ) : (
                         <Text size="sm" c="dimmed">
-                          Age {entry.age}
+                          {entry.age === null ? 'Age unknown' : `Age ${entry.age}`}
                           {entry.guardian ? ` · ${entry.guardian}` : ''}
                         </Text>
                       )}

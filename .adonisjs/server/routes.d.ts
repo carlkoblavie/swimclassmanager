@@ -41,6 +41,8 @@ export type ScannedRoutes = {
     'signup_imports.create': { paramsTuple?: []; params?: {} }
     'signup_imports.store': { paramsTuple?: []; params?: {} }
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'signups.update_contact': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learners.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
@@ -309,6 +311,8 @@ export type ScannedRoutes = {
     'account_passwords.update': { paramsTuple?: []; params?: {} }
     'active_schools.update': { paramsTuple?: []; params?: {} }
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'signups.update_contact': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learners.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrollment_plans.move_cycle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

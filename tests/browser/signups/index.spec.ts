@@ -10,7 +10,14 @@ import Purchase from '#models/purchase'
 import PurchaseItem from '#models/purchase_item'
 import Signup from '#models/signup'
 import TermPayment from '#models/term_payment'
-import { joinSchool, seedCurriculum, seedRoles, seedSwimYear } from '#tests/helpers'
+import {
+  joinSchool,
+  seedCurriculum,
+  seedRoles,
+  seedSwimYear,
+  sendPageRequest,
+} from '#tests/helpers'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { PaymentStatus } from '#values/payment_status'
 import { PurchaseStatus } from '#values/purchase_status'
@@ -300,5 +307,104 @@ test.group('Sign-ups index', (group) => {
     if (signup.closedAt) {
       throw new Error('Expected enquiry closed timestamp to be cleared')
     }
+  })
+
+  test('an admin corrects placeholder learner and contact details', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'TBC (Amuzu family)',
+      contactEmail: 'tbc.amuzu@example.com',
+      contactPhone: 'TBC',
+      whatsapp: 'TBC',
+    })
+    // Uploads without a real date of birth use 1 Jan 1900.
+    const learner = await signup.related('learners').create({
+      firstName: 'Dede',
+      lastName: 'Amuzu',
+      dateOfBirth: DateTime.fromISO('1900-01-01'),
+      gender: 'Male',
+      nationality: 'TBC',
+      residentialLocation: 'TBC',
+      medicalInfo: 'TBC',
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('signups.index'))
+    await page.getByText('Dede Amuzu').first().click()
+    await page.assertVisible(page.getByText('Age unknown · Male').last())
+
+    // A blank date of birth keeps the placeholder while other fields change.
+    await page.getByRole('button', { name: 'Edit Dede Amuzu' }).click()
+    await page.getByLabel('Gender').selectOption('Female')
+    await page.getByLabel('Medical information').fill('None')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.assertVisible(page.getByText("Saved Dede Amuzu's details."))
+    await learner.refresh()
+    assert.equal(learner.dateOfBirth.toISODate(), '1900-01-01')
+    assert.equal(learner.gender, 'Female')
+    assert.equal(learner.medicalInfo, 'None')
+
+    const birthDate = DateTime.now().minus({ years: 7, days: 10 }).toISODate()!
+    await page.getByRole('button', { name: 'Edit Dede Amuzu' }).click()
+    await page.getByLabel('Date of birth').fill(birthDate)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.assertVisible(page.getByText('Age 7 · Female').last())
+    await learner.refresh()
+    assert.equal(learner.dateOfBirth.toISODate(), birthDate)
+
+    await page.getByRole('button', { name: 'Edit contact details' }).click()
+    await page.locator('input[name=contactName]').fill('Akosua Amuzu')
+    await page.locator('input[name=contactEmail]').fill('akosua@example.com')
+    await page.locator('input[name=contactPhone]').fill('0244123456')
+    await page.locator('input[name=whatsapp]').fill('0244123456')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.assertVisible(page.getByText('Saved the contact details.'))
+    await signup.refresh()
+    assert.equal(signup.contactName, 'Akosua Amuzu')
+    assert.equal(signup.contactEmail, 'akosua@example.com')
+    assert.equal(signup.whatsapp, '0244123456')
+
+    // Another school's learner can't be edited from here.
+    const other = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    const otherSignup = await Signup.create({
+      schoolId: other.id,
+      contactName: 'Other',
+      contactEmail: 'other@example.com',
+      contactPhone: '1',
+      whatsapp: '1',
+    })
+    const otherLearner = await otherSignup.related('learners').create({
+      firstName: 'Kofi',
+      lastName: 'Other',
+      dateOfBirth: DateTime.fromISO('2016-01-01'),
+      gender: 'Male',
+      nationality: 'Ghanaian',
+      residentialLocation: 'Accra',
+      medicalInfo: 'None',
+    })
+    const status = await sendPageRequest(
+      page,
+      'PATCH',
+      urlFor('learners.update', { id: otherLearner.id }),
+      {
+        firstName: 'Changed',
+        lastName: 'Other',
+        gender: 'Male',
+        nationality: 'Ghanaian',
+        residentialLocation: 'Accra',
+        medicalInfo: 'None',
+      }
+    )
+    assert.equal(status, 404)
+    await otherLearner.refresh()
+    assert.equal(otherLearner.firstName, 'Kofi')
   })
 })

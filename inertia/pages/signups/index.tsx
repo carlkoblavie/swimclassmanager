@@ -156,7 +156,7 @@ function audienceFor(signup: Signup, role: string | null, parsed: ParsedMessage)
   if (signup.billing.isEnquiry && !singleLearner) {
     return 'compete'
   }
-  if (singleLearner && singleLearner.age >= 18) {
+  if (singleLearner && (singleLearner.age ?? 0) >= 18) {
     return 'adult'
   }
   return 'ward'
@@ -180,6 +180,11 @@ function registrantRoleLabel(role: string | null): string | null {
     return 'Adult learner'
   }
   return null
+}
+
+/** Uploads without a real date of birth have none yet. */
+function ageLabel(age: number | null) {
+  return age === null ? 'Age unknown' : `Age ${age}`
 }
 
 function relationLabel(relation: string | null | undefined): string | null {
@@ -348,6 +353,183 @@ function DetailField({ label, value }: { label: string; value: string | null }) 
   )
 }
 
+const RELATION_OPTIONS = [
+  { value: '', label: 'Not set' },
+  { value: 'mother', label: 'Mother' },
+  { value: 'father', label: 'Father' },
+  { value: 'guardian', label: 'Guardian' },
+  { value: 'grandparent', label: 'Grandparent' },
+  { value: 'sibling', label: 'Sibling' },
+  { value: 'self', label: 'Self' },
+]
+
+/** A save that the server refused comes back with an error flash: keep the form open. */
+function closeUnlessRefused(onDone: () => void) {
+  return (page: { props: Record<string, unknown> }) => {
+    const flash = page.props.flash as { error?: string } | undefined
+    if (!flash?.error) {
+      onDone()
+    }
+  }
+}
+
+function EditFormActions({ processing, onCancel }: { processing: boolean; onCancel: () => void }) {
+  return (
+    <Group justify="flex-end" gap="sm">
+      <Button type="button" variant="default" size="xs" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button type="submit" size="xs" loading={processing}>
+        Save
+      </Button>
+    </Group>
+  )
+}
+
+/** Corrects one learner's details in place of their card. */
+function LearnerEditForm({ learner, onDone }: { learner: Learner; onDone: () => void }) {
+  const unknownBirthDate = learner.age === null
+  return (
+    <Form
+      route="learners.update"
+      routeParams={{ id: learner.id }}
+      options={{ preserveScroll: true, preserveState: true }}
+      onSuccess={closeUnlessRefused(onDone)}
+    >
+      {({ errors, processing }) => (
+        <Stack gap="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+            <TextInput
+              name="firstName"
+              label="First name"
+              defaultValue={learner.firstName}
+              error={errors.firstName}
+              required
+            />
+            <TextInput
+              name="lastName"
+              label="Last name"
+              defaultValue={learner.lastName}
+              error={errors.lastName}
+              required
+            />
+            <TextInput
+              type="date"
+              name="dateOfBirth"
+              label="Date of birth"
+              // A placeholder date shows as blank; leaving it blank keeps it unknown.
+              defaultValue={unknownBirthDate ? '' : (learner.dateOfBirth.raw ?? '')}
+              description={unknownBirthDate ? 'Not known yet. Leave blank to keep it.' : undefined}
+              inputWrapperOrder={['label', 'input', 'description', 'error']}
+              error={errors.dateOfBirth}
+            />
+            <NativeSelect
+              name="gender"
+              label="Gender"
+              defaultValue={learner.gender}
+              data={['Male', 'Female']}
+              error={errors.gender}
+            />
+            <NativeSelect
+              name="relation"
+              label="Relationship"
+              defaultValue={learner.relation ?? ''}
+              data={RELATION_OPTIONS}
+              error={errors.relation}
+            />
+            <TextInput
+              name="nationality"
+              label="Nationality"
+              defaultValue={learner.nationality}
+              error={errors.nationality}
+              required
+            />
+            <TextInput
+              name="residentialLocation"
+              label="Residential location"
+              defaultValue={learner.residentialLocation}
+              error={errors.residentialLocation}
+              required
+            />
+            <TextInput
+              name="medicalInfo"
+              label="Medical information"
+              description="Write None if there is nothing to note."
+              inputWrapperOrder={['label', 'input', 'description', 'error']}
+              defaultValue={learner.medicalInfo}
+              error={errors.medicalInfo}
+              required
+            />
+          </SimpleGrid>
+          <TextInput
+            name="swimmingExperience"
+            label="Swimming experience"
+            defaultValue={learner.swimmingExperience ?? ''}
+            error={errors.swimmingExperience}
+          />
+          <EditFormActions processing={processing} onCancel={onDone} />
+        </Stack>
+      )}
+    </Form>
+  )
+}
+
+/** Corrects the parent's contact details, shared by every learner on the sign-up. */
+function ContactEditForm({ signup, onDone }: { signup: Signup; onDone: () => void }) {
+  return (
+    <Form
+      route="signups.update_contact"
+      routeParams={{ id: signup.id }}
+      options={{ preserveScroll: true, preserveState: true }}
+      onSuccess={closeUnlessRefused(onDone)}
+    >
+      {({ errors, processing }) => (
+        <Stack gap="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+            <TextInput
+              name="contactName"
+              label="Name"
+              defaultValue={signup.contactName}
+              error={errors.contactName}
+              required
+            />
+            <TextInput
+              type="email"
+              name="contactEmail"
+              label="Email"
+              defaultValue={signup.contactEmail}
+              error={errors.contactEmail}
+              required
+            />
+            <TextInput
+              type="tel"
+              name="contactPhone"
+              label="Phone"
+              defaultValue={signup.contactPhone}
+              error={errors.contactPhone}
+              required
+            />
+            <TextInput
+              type="tel"
+              name="whatsapp"
+              label="WhatsApp"
+              defaultValue={signup.whatsapp ?? ''}
+              error={errors.whatsapp}
+              required
+            />
+          </SimpleGrid>
+          {signup.learners.length > 1 && (
+            <Text size="xs" c="dimmed">
+              These details apply to all {signup.learners.length} learners on this sign-up.
+            </Text>
+          )}
+          <EditFormActions processing={processing} onCancel={onDone} />
+        </Stack>
+      )}
+    </Form>
+  )
+}
+
 function SignupDrawer({
   signup,
   opened,
@@ -366,6 +548,9 @@ function SignupDrawer({
   const [paymentLearnerId, setPaymentLearnerId] = useState<string | null>(null)
   const [paymentTermId, setPaymentTermId] = useState<string | null>(null)
   const [paymentAmount, setPaymentAmount] = useState<number | ''>('')
+  // Which card is being edited: the contact, or a learner by id.
+  const [editing, setEditing] = useState<'contact' | number | null>(null)
+  const stopEditing = () => setEditing(null)
 
   const paymentLearner = signup?.learners.find((learner) => String(learner.id) === paymentLearnerId)
   const paymentEligibleLearners =
@@ -403,7 +588,10 @@ function SignupDrawer({
     <>
       <Drawer
         opened={opened}
-        onClose={onClose}
+        onClose={() => {
+          setEditing(null)
+          onClose()
+        }}
         position="right"
         size={520}
         padding="lg"
@@ -536,42 +724,67 @@ function SignupDrawer({
                     padding="md"
                     data-testid="signup-learner-card"
                   >
-                    <Stack gap="sm">
-                      <Group justify="space-between" align="flex-start">
-                        <div>
-                          <Text fw={800}>
-                            {learner.firstName} {learner.lastName}
-                          </Text>
-                          <Text size="sm" c="dimmed">
-                            Age {learner.age} · {learner.gender}
-                          </Text>
-                        </div>
-                        {learner.purchaseItem && (
+                    {editing === learner.id ? (
+                      <LearnerEditForm learner={learner} onDone={stopEditing} />
+                    ) : (
+                      <Stack gap="sm">
+                        <Group justify="space-between" align="flex-start">
+                          <div>
+                            <Text fw={800}>
+                              {learner.firstName} {learner.lastName}
+                            </Text>
+                            <Text size="sm" c="dimmed">
+                              {ageLabel(learner.age)} · {learner.gender}
+                            </Text>
+                          </div>
                           <Stack gap={4} align="flex-end">
-                            <Badge variant="light" color="aqua">
-                              {learner.purchaseItem.levelName}
-                            </Badge>
-                            {learner.purchaseItem.plan && (
-                              <Text size="xs" c="dimmed">
-                                {learner.purchaseItem.plan.name} ·{' '}
-                                {learner.purchaseItem.plan.price.formatted}
-                              </Text>
+                            <Button
+                              variant="subtle"
+                              size="compact-sm"
+                              onClick={() => setEditing(learner.id)}
+                              aria-label={`Edit ${learner.firstName} ${learner.lastName}`}
+                            >
+                              Edit
+                            </Button>
+                            {learner.purchaseItem && (
+                              <Stack gap={4} align="flex-end">
+                                <Badge variant="light" color="aqua">
+                                  {learner.purchaseItem.levelName}
+                                </Badge>
+                                {learner.purchaseItem.plan && (
+                                  <Text size="xs" c="dimmed">
+                                    {learner.purchaseItem.plan.name} ·{' '}
+                                    {learner.purchaseItem.plan.price.formatted}
+                                  </Text>
+                                )}
+                              </Stack>
                             )}
                           </Stack>
-                        )}
-                      </Group>
-                      <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                        <DetailField label="Date of birth" value={learner.dateOfBirth.formatted} />
-                        <DetailField label="Relationship" value={relationLabel(learner.relation)} />
-                        <DetailField label="Nationality" value={learner.nationality} />
+                        </Group>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                          <DetailField
+                            label="Date of birth"
+                            value={
+                              learner.age === null ? 'Not known yet' : learner.dateOfBirth.formatted
+                            }
+                          />
+                          <DetailField
+                            label="Relationship"
+                            value={relationLabel(learner.relation)}
+                          />
+                          <DetailField label="Nationality" value={learner.nationality} />
+                          <DetailField
+                            label="Residential location"
+                            value={learner.residentialLocation}
+                          />
+                          <DetailField label="Medical information" value={learner.medicalInfo} />
+                        </SimpleGrid>
                         <DetailField
-                          label="Residential location"
-                          value={learner.residentialLocation}
+                          label="Swimming experience"
+                          value={learner.swimmingExperience}
                         />
-                        <DetailField label="Medical information" value={learner.medicalInfo} />
-                      </SimpleGrid>
-                      <DetailField label="Swimming experience" value={learner.swimmingExperience} />
-                    </Stack>
+                      </Stack>
+                    )}
                   </Card>
                 ))}
               </Stack>
@@ -587,24 +800,36 @@ function SignupDrawer({
                 </Badge>
               </Group>
               <Card withBorder radius="md" padding="md">
-                <Stack gap="sm">
-                  <Group gap="sm">
-                    <div>
-                      <Text fw={800}>{display.contactName}</Text>
-                      <Text size="sm" c="dimmed">
-                        {display.roleLabel}
-                      </Text>
-                    </div>
-                  </Group>
-                  <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                    <DetailField label="Email" value={signup.contactEmail} />
-                    <DetailField label="Phone" value={signup.contactPhone} />
-                    <DetailField label="WhatsApp" value={signup.whatsapp} />
-                    {messageNote(signup.message) && (
-                      <DetailField label="Note" value={messageNote(signup.message)} />
-                    )}
-                  </SimpleGrid>
-                </Stack>
+                {editing === 'contact' ? (
+                  <ContactEditForm signup={signup} onDone={stopEditing} />
+                ) : (
+                  <Stack gap="sm">
+                    <Group justify="space-between" align="flex-start">
+                      <div>
+                        <Text fw={800}>{display.contactName}</Text>
+                        <Text size="sm" c="dimmed">
+                          {display.roleLabel}
+                        </Text>
+                      </div>
+                      <Button
+                        variant="subtle"
+                        size="compact-sm"
+                        onClick={() => setEditing('contact')}
+                        aria-label="Edit contact details"
+                      >
+                        Edit
+                      </Button>
+                    </Group>
+                    <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                      <DetailField label="Email" value={signup.contactEmail} />
+                      <DetailField label="Phone" value={signup.contactPhone} />
+                      <DetailField label="WhatsApp" value={signup.whatsapp} />
+                      {messageNote(signup.message) && (
+                        <DetailField label="Note" value={messageNote(signup.message)} />
+                      )}
+                    </SimpleGrid>
+                  </Stack>
+                )}
               </Card>
             </Stack>
           </Stack>
@@ -935,7 +1160,9 @@ export default function SignupsIndex({ signups }: PageProps) {
                               : display.contactName}
                           </Text>
                           <Text size="xs" c="dimmed">
-                            {learner ? `Age ${learner.age} · ${learner.gender}` : 'General enquiry'}
+                            {learner
+                              ? `${ageLabel(learner.age)} · ${learner.gender}`
+                              : 'General enquiry'}
                           </Text>
                         </div>
                       </Group>

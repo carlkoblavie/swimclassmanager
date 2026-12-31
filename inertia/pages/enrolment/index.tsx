@@ -43,7 +43,8 @@ type Learner = {
   enrollmentId: number
   name: string
   initials: string
-  age: number
+  // Null when the date of birth isn't known yet.
+  age: number | null
   guardianName: string
   signupLevel: { id: number; name: string }
   plan: {
@@ -182,149 +183,149 @@ function AssignStagesDrawer({
             </Title>
             <Text c="dimmed" mt={2}>
               Signed up for {learner.signupLevel.name}
-              {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''} · age{' '}
-              {learner.age}
+              {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''} ·{' '}
+              {learner.age === null ? 'age unknown' : `age ${learner.age}`}
             </Text>
           </Box>
           <Divider />
 
           {step === 'select' ? (
-                <Stack gap="md" p="lg" style={{ flex: 1 }}>
-                  <Text size="sm" c="dimmed">
-                    Drill down to the level, then pick the stages to assign this learner to.
-                  </Text>
+            <Stack gap="md" p="lg" style={{ flex: 1 }}>
+              <Text size="sm" c="dimmed">
+                Drill down to the level, then pick the stages to assign this learner to.
+              </Text>
 
-                  <NativeSelect
-                    label="Program"
-                    value={programId}
-                    onChange={(event) => changeProgram(event.currentTarget.value)}
-                    data={catalog.map((p) => ({ value: String(p.id), label: p.name }))}
-                  />
-                  <NativeSelect
-                    label="Level"
-                    value={levelId}
-                    onChange={(event) => changeLevel(event.currentTarget.value)}
-                    data={(program?.levels ?? []).map((l) => ({
-                      value: String(l.id),
-                      label: l.name,
-                    }))}
-                  />
+              <NativeSelect
+                label="Program"
+                value={programId}
+                onChange={(event) => changeProgram(event.currentTarget.value)}
+                data={catalog.map((p) => ({ value: String(p.id), label: p.name }))}
+              />
+              <NativeSelect
+                label="Level"
+                value={levelId}
+                onChange={(event) => changeLevel(event.currentTarget.value)}
+                data={(program?.levels ?? []).map((l) => ({
+                  value: String(l.id),
+                  label: l.name,
+                }))}
+              />
 
-                  <Box>
-                    <Group justify="space-between" align="baseline" mb="xs">
-                      <Text size="sm" fw={600}>
-                        Stages
-                      </Text>
-                      {(level?.stages.length ?? 0) > 0 && (
-                        <Button variant="subtle" size="compact-xs" onClick={toggleAll}>
-                          {selected.length === level?.stages.length ? 'Clear all' : 'Select all'}
-                        </Button>
-                      )}
-                    </Group>
-                    <Stack gap="xs">
-                      {!level || level.stages.length === 0 ? (
-                        <Text size="sm" c="dimmed">
-                          This level has no stages yet.
-                        </Text>
-                      ) : (
-                        level.stages.map((stage, index) => {
-                          const orderedIds = level.stages.map((s) => s.id)
-                          const checked = selected.includes(stage.id)
-                          return (
-                            <Box
-                              key={stage.id}
-                              p="sm"
-                              style={{
-                                border: '1px solid var(--mantine-color-gray-3)',
-                                borderRadius: 10,
-                              }}
-                            >
-                              <Checkbox
-                                checked={checked}
-                                onChange={() =>
-                                  // Stages are progressive: selecting one selects
-                                  // every stage up to it; clearing one clears it
-                                  // and everything after. No gaps.
-                                  setSelected(
-                                    checked
-                                      ? orderedIds.slice(0, index)
-                                      : orderedIds.slice(0, index + 1)
-                                  )
-                                }
-                                label={<Text>{stage.name}</Text>}
-                              />
-                            </Box>
-                          )
-                        })
-                      )}
-                    </Stack>
-                  </Box>
-                </Stack>
-              ) : (
-                <Stack gap="sm" p="lg" style={{ flex: 1 }}>
-                  <Text size="sm" c="dimmed">
-                    Confirm this assignment for {learner.name}.
+              <Box>
+                <Group justify="space-between" align="baseline" mb="xs">
+                  <Text size="sm" fw={600}>
+                    Stages
                   </Text>
-                  <Box
-                    p="md"
-                    style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 12 }}
-                  >
-                    <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
-                      {program?.name}
-                    </Text>
-                    <Text fw={700} mt={2}>
-                      {level?.name}
-                    </Text>
-                    <Group gap={6} mt="sm" wrap="wrap">
-                      {(level?.stages ?? [])
-                        .filter((stage) => selected.includes(stage.id))
-                        .map((stage) => (
-                          <Badge key={stage.id} color="aqua" variant="light" radius="sm">
-                            {stage.name}
-                          </Badge>
-                        ))}
-                    </Group>
-                  </Box>
-                  <Text size="xs" c="dimmed">
-                    This replaces the learner’s current stage assignment.
-                  </Text>
-                </Stack>
-              )}
-
-              <Box p="lg" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
-                {step === 'select' ? (
-                  <Group justify="space-between">
-                    {learner.stages.length > 0 ? (
-                      <Button type="button" variant="subtle" color="red" onClick={unassign}>
-                        Unassign
-                      </Button>
-                    ) : (
-                      <span />
-                    )}
-                    <Group gap="sm">
-                      <Button type="button" variant="default" onClick={onClose}>
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => setStep('confirm')}
-                        disabled={selected.length === 0}
-                      >
-                        Review
-                      </Button>
-                    </Group>
-                  </Group>
-                ) : (
-                  <Group justify="space-between">
-                    <Button type="button" variant="default" onClick={() => setStep('select')}>
-                      Back
+                  {(level?.stages.length ?? 0) > 0 && (
+                    <Button variant="subtle" size="compact-xs" onClick={toggleAll}>
+                      {selected.length === level?.stages.length ? 'Clear all' : 'Select all'}
                     </Button>
-                    <Button type="button" onClick={submit} loading={saving}>
-                      Confirm &amp; save
-                    </Button>
-                  </Group>
-                )}
+                  )}
+                </Group>
+                <Stack gap="xs">
+                  {!level || level.stages.length === 0 ? (
+                    <Text size="sm" c="dimmed">
+                      This level has no stages yet.
+                    </Text>
+                  ) : (
+                    level.stages.map((stage, index) => {
+                      const orderedIds = level.stages.map((s) => s.id)
+                      const checked = selected.includes(stage.id)
+                      return (
+                        <Box
+                          key={stage.id}
+                          p="sm"
+                          style={{
+                            border: '1px solid var(--mantine-color-gray-3)',
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Checkbox
+                            checked={checked}
+                            onChange={() =>
+                              // Stages are progressive: selecting one selects
+                              // every stage up to it; clearing one clears it
+                              // and everything after. No gaps.
+                              setSelected(
+                                checked
+                                  ? orderedIds.slice(0, index)
+                                  : orderedIds.slice(0, index + 1)
+                              )
+                            }
+                            label={<Text>{stage.name}</Text>}
+                          />
+                        </Box>
+                      )
+                    })
+                  )}
+                </Stack>
               </Box>
+            </Stack>
+          ) : (
+            <Stack gap="sm" p="lg" style={{ flex: 1 }}>
+              <Text size="sm" c="dimmed">
+                Confirm this assignment for {learner.name}.
+              </Text>
+              <Box
+                p="md"
+                style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 12 }}
+              >
+                <Text size="xs" tt="uppercase" c="dimmed" fw={800} lts="0.1em">
+                  {program?.name}
+                </Text>
+                <Text fw={700} mt={2}>
+                  {level?.name}
+                </Text>
+                <Group gap={6} mt="sm" wrap="wrap">
+                  {(level?.stages ?? [])
+                    .filter((stage) => selected.includes(stage.id))
+                    .map((stage) => (
+                      <Badge key={stage.id} color="aqua" variant="light" radius="sm">
+                        {stage.name}
+                      </Badge>
+                    ))}
+                </Group>
+              </Box>
+              <Text size="xs" c="dimmed">
+                This replaces the learner’s current stage assignment.
+              </Text>
+            </Stack>
+          )}
+
+          <Box p="lg" style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}>
+            {step === 'select' ? (
+              <Group justify="space-between">
+                {learner.stages.length > 0 ? (
+                  <Button type="button" variant="subtle" color="red" onClick={unassign}>
+                    Unassign
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Group gap="sm">
+                  <Button type="button" variant="default" onClick={onClose}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setStep('confirm')}
+                    disabled={selected.length === 0}
+                  >
+                    Review
+                  </Button>
+                </Group>
+              </Group>
+            ) : (
+              <Group justify="space-between">
+                <Button type="button" variant="default" onClick={() => setStep('select')}>
+                  Back
+                </Button>
+                <Button type="button" onClick={submit} loading={saving}>
+                  Confirm &amp; save
+                </Button>
+              </Group>
+            )}
+          </Box>
         </Stack>
       )}
     </Drawer>
@@ -383,10 +384,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
         </Box>
 
         {learners.length === 0 ? (
-          <Box
-            p="lg"
-            style={{ border: '1px solid var(--mantine-color-gray-2)', borderRadius: 12 }}
-          >
+          <Box p="lg" style={{ border: '1px solid var(--mantine-color-gray-2)', borderRadius: 12 }}>
             <Text fw={700}>No signups yet.</Text>
             <Text c="dimmed" size="sm">
               Learners appear here once they’ve registered.
@@ -395,7 +393,11 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
         ) : (
           <>
             <Group justify="space-between" align="center" wrap="wrap" gap="md">
-              <Tabs value={tab} onChange={(value) => setTab((value as typeof tab) ?? 'all')} variant="pills">
+              <Tabs
+                value={tab}
+                onChange={(value) => setTab((value as typeof tab) ?? 'all')}
+                variant="pills"
+              >
                 <Tabs.List bg="gray.1" p={4} style={{ borderRadius: 14 }}>
                   <Tabs.Tab value="all">All ({counts.all})</Tabs.Tab>
                   <Tabs.Tab value="unassigned">Not assigned ({counts.unassigned})</Tabs.Tab>
@@ -466,8 +468,11 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                           </Anchor>
                           <Text size="sm" c="dimmed">
                             {learner.signupLevel.name}
-                            {learner.plan ? ` · ${learner.plan.name} · ${learner.plan.price}` : ''}{' '}
-                            · age {learner.age} · {learner.guardianName}
+                            {learner.plan
+                              ? ` · ${learner.plan.name} · ${learner.plan.price}`
+                              : ''}{' '}
+                            · {learner.age === null ? 'age unknown' : `age ${learner.age}`} ·{' '}
+                            {learner.guardianName}
                           </Text>
                           {learner.plan?.usage && (
                             <PlanUsage

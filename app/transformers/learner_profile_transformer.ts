@@ -10,7 +10,8 @@ export type LearnerProfile = {
     id: number
     name: string
     initials: string
-    age: number
+    // Null when the date of birth is a placeholder (unknown).
+    age: number | null
     gender: string
     dateOfBirth: string
     joined: string
@@ -72,15 +73,6 @@ export type LearnerProfile = {
     name: string
     passCriteria: string
   }>
-}
-
-function ageFromDateOfBirth(dateOfBirth: DateTime): number {
-  const today = DateTime.now()
-  let age = today.year - dateOfBirth.year
-  if (today.ordinal < dateOfBirth.ordinal) {
-    age -= 1
-  }
-  return age
 }
 
 function initials(firstName: string, lastName: string) {
@@ -214,7 +206,7 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
         id: this.resource.id,
         name: `${firstName} ${lastName}`,
         initials: initials(firstName, lastName),
-        age: ageFromDateOfBirth(this.resource.dateOfBirth),
+        age: this.resource.age,
         gender: this.resource.gender,
         dateOfBirth: this.resource.dateOfBirth.toFormat('d LLL yyyy'),
         joined: this.resource.createdAt.toFormat('LLL yyyy'),

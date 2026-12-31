@@ -60,6 +60,7 @@ export interface ApiDefinition {
     store: typeof routes['signups.store']
     index: typeof routes['signups.index']
     update: typeof routes['signups.update']
+    updateContact: typeof routes['signups.update_contact']
   }
   customerPlans: {
     index: typeof routes['customer_plans.index']
@@ -81,6 +82,10 @@ export interface ApiDefinition {
     create: typeof routes['signup_imports.create']
     store: typeof routes['signup_imports.store']
   }
+  learners: {
+    update: typeof routes['learners.update']
+    show: typeof routes['learners.show']
+  }
   enrolment: {
     index: typeof routes['enrolment.index']
     place: typeof routes['enrolment.place']
@@ -88,9 +93,6 @@ export interface ApiDefinition {
     assignStages: typeof routes['enrolment.assign_stages']
     removeStages: typeof routes['enrolment.remove_stages']
     advanceStage: typeof routes['enrolment.advance_stage']
-  }
-  learners: {
-    show: typeof routes['learners.show']
   }
   enrollmentPlans: {
     moveCycle: typeof routes['enrollment_plans.move_cycle']
