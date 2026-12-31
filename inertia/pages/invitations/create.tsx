@@ -35,7 +35,8 @@ export default function CreateInvitation({ roles, invitation }: PageProps) {
             <Stack gap="xs">
               <Text fw={600}>Invitation created</Text>
               <Text size="sm" c="dimmed">
-                Email delivery is disabled for now. Share this link with {invitation.name} instead.
+                We emailed {invitation.name} a link to set their password. You can also share it
+                yourself:
               </Text>
               <Group wrap="nowrap" align="center">
                 <Anchor

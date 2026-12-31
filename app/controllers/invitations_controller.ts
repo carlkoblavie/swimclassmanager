@@ -2,8 +2,11 @@ import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import router from '@adonisjs/core/services/router'
+import mail from '@adonisjs/mail/services/main'
 import Role from '#models/role'
 import Invitation from '#models/invitation'
+import School from '#models/school'
+import InvitationMail from '#mails/invitation'
 import { appUrl } from '#config/app'
 import { storeInvitationValidator } from '#validators/invitation'
 import { RoleName } from '#values/role'
@@ -55,7 +58,15 @@ export default class InvitationsController {
       { prefixUrl: appUrl }
     )
 
-    session.flash('success', `Invitation created for ${invitation.email}.`)
+    // The email's button signs them in and opens the page to choose their password.
+    const school = await School.findOrFail(schoolId)
+    const roleLabel =
+      INVITABLE_ROLES.find((option) => option.value === role.name)?.label ?? role.name
+    await mail.sendLater(
+      new InvitationMail(invitation.email, invitation.token, school.name, roleLabel)
+    )
+
+    session.flash('success', `Invitation emailed to ${invitation.email}.`)
     session.flash('invitation', {
       name: `${payload.firstName} ${payload.lastName}`,
       email: invitation.email,

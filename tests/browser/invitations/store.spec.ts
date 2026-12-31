@@ -6,6 +6,8 @@ import { InvitationFactory } from '#database/factories/invitation_factory'
 import { seedRoles, joinSchool } from '#tests/helpers'
 import { RoleName } from '#values/role'
 import Role from '#models/role'
+import mail from '@adonisjs/mail/services/main'
+import InvitationMail from '#mails/invitation'
 
 test.group('Invitations store', (group) => {
   group.each.setup(async () => {
@@ -14,9 +16,12 @@ test.group('Invitations store', (group) => {
     return truncate
   })
 
-  test('an inviter creates an invitation and gets a shareable link ({inviterRole})')
+  test(
+    'an inviter creates an invitation, which is emailed with a set-password link ({inviterRole})'
+  )
     .with([{ inviterRole: RoleName.ADMINISTRATOR }, { inviterRole: RoleName.HEAD_COACH }])
     .run(async ({ visit, route, browserContext, db }, row) => {
+      using fake = mail.fake()
       const inviter = await UserFactory.apply('completed').create()
       const school = await SchoolFactory.merge({ createdByUserId: inviter.id }).create()
       await joinSchool(inviter, school, row.inviterRole)
@@ -31,8 +36,8 @@ test.group('Invitations store', (group) => {
       await page.getByRole('button', { name: 'Send invitation' }).click()
 
       await page.assertPath(route('invitations.create'))
-      await page.assertVisible('text=Invitation created')
-      await page.assertVisible('text=Share this link with Invited Member instead.')
+      await page.assertVisible('text=Invitation emailed to invitee@example.com.')
+      await page.assertVisible('text=We emailed Invited Member a link to set their password.')
       await page.assertExists(page.getByRole('link', { name: /invitations\// }))
       await page.assertExists(page.getByRole('button', { name: 'Copy link' }))
       await db.assertHas('invitations', {
@@ -42,6 +47,12 @@ test.group('Invitations store', (group) => {
         invitee_last_name: 'Member',
         invitee_phone: '0555000222',
         accepted_at: null,
+      })
+      fake.mails.assertQueued(InvitationMail, (sent) => {
+        return (
+          sent.message.hasTo('invitee@example.com') &&
+          sent.message.hasSubject(`Set up your Swim Class Manager account for ${school.name}`)
+        )
       })
     })
 

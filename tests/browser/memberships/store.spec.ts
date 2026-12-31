@@ -112,7 +112,7 @@ test.group('Memberships store', (group) => {
     await page.assertNotExists(page.getByRole('button', { name: 'Logout' }))
   })
 
-  test('an already-accepted token re-opened signs in and creates no duplicate membership', async ({
+  test('an already-used invitation link no longer signs anyone in', async ({
     visit,
     route,
     db,
@@ -128,9 +128,32 @@ test.group('Memberships store', (group) => {
 
     const page = await visit(route('memberships.store', { token: invitation.token }))
 
-    await page.assertPath(route('home'))
+    // The invitee has chosen a password, so they sign in with it instead.
+    await page.assertPath(route('sign_in_links.create'))
+    await page.assertVisible(
+      page.getByText('This invitation has already been used.', { exact: false })
+    )
+    await page.assertNotExists(page.getByRole('button', { name: 'Logout' }))
     await db.assertCount('memberships', 1)
-    await page.assertExists(page.getByRole('button', { name: 'Logout' }))
+  })
+
+  test('an accepted link still works until the invitee has set their password', async ({
+    visit,
+    route,
+  }) => {
+    const founder = await UserFactory.create()
+    const school = await SchoolFactory.merge({ createdByUserId: founder.id }).create()
+    const teacher = await Role.findByOrFail('name', RoleName.TEACHER)
+    const invitation = await InvitationFactory.merge({
+      schoolId: school.id,
+      roleId: teacher.id,
+      email: 'new-invitee@example.com',
+    }).create()
+
+    await visit(route('memberships.store', { token: invitation.token }))
+    const again = await visit(route('memberships.store', { token: invitation.token }))
+
+    await again.assertPath(route('account_passwords.edit'))
   })
 
   test('a superseded (old) token after a re-send no longer accepts', async ({

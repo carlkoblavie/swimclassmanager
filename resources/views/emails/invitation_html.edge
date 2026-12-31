@@ -4,11 +4,18 @@
       <mj-section>
         <mj-column>
           <mj-text font-size="20px" color="#333333">
-            You've been invited to join
-            {{ schoolName }}
+            Set up your account for {{ schoolName }}
           </mj-text>
-          <mj-text>You've been invited to join {{ schoolName }} as {{ roleName }}.</mj-text>
-          <mj-button href="{{ acceptUrl }}">Accept invitation</mj-button>
+          <mj-text>
+            You've been invited to join {{ schoolName }} as {{ roleName }} on Swim Class Manager.
+            Tap the button to choose your password. It signs you in and works for 7 days.
+          </mj-text>
+          <mj-button href="{{ acceptUrl }}">Set your password</mj-button>
+          <mj-text>
+            After that, sign in at <a href="{{ loginUrl }}">{{ loginUrl }}</a> with your email
+            ({{ email }}) and your new password. If you forget it, choose "Send sign-in link"
+            there and we'll email you a link.
+          </mj-text>
         </mj-column>
       </mj-section>
     </mj-body>

@@ -19,18 +19,17 @@ export default class InvitationMail extends BaseMail {
       { prefixUrl: appUrl }
     )
 
+    const view = {
+      acceptUrl,
+      loginUrl: router.makeUrl('sign_in_links.create', {}, { prefixUrl: appUrl }),
+      email: this.email,
+      schoolName: this.schoolName,
+      roleName: this.roleName,
+    }
     this.message
       .to(this.email)
-      .subject(`You've been invited to join ${this.schoolName}`)
-      .htmlView('emails/invitation_html', {
-        acceptUrl,
-        schoolName: this.schoolName,
-        roleName: this.roleName,
-      })
-      .textView('emails/invitation_text', {
-        acceptUrl,
-        schoolName: this.schoolName,
-        roleName: this.roleName,
-      })
+      .subject(`Set up your Swim Class Manager account for ${this.schoolName}`)
+      .htmlView('emails/invitation_html', view)
+      .textView('emails/invitation_text', view)
   }
 }
