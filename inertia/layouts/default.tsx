@@ -47,7 +47,6 @@ import {
   IconPackage,
   IconRipple,
   IconRoute,
-  IconSchool,
   IconSettings,
   IconStack2,
   IconTag,
@@ -531,15 +530,6 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                     </Button>
                   </Form>
                 </Group>
-                <Guard for="settings.manage">
-                  <SidebarLink
-                    rail={rail}
-                    route="schools.create"
-                    label="Create a school"
-                    icon={<IconSchool size={18} stroke={1.6} />}
-                    active={url.startsWith('/schools')}
-                  />
-                </Guard>
               </Stack>
             </Stack>
           </AppShell.Navbar>

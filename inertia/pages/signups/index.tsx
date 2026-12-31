@@ -22,13 +22,15 @@ import {
   Title,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconChevronRight, IconSearch, IconUpload } from '@tabler/icons-react'
+import { IconChevronRight, IconSearch, IconUpload, IconUserPlus } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 
 type PageProps = InertiaProps<{
   signups: Data.Signup[]
+  planGroups: { group: string; items: { value: string; label: string }[] }[]
+  registrationOpen: boolean
 }>
 
 type Signup = Data.Signup
@@ -530,6 +532,235 @@ function ContactEditForm({ signup, onDone }: { signup: Signup; onDone: () => voi
   )
 }
 
+type PlanGroup = { group: string; items: { value: string; label: string }[] }
+
+/** One learner's fields in the sign-up form; `n` names them learners[n][field]. */
+function NewLearnerFields({
+  n,
+  position,
+  planGroups,
+  errors,
+  onRemove,
+}: {
+  n: number
+  position: number
+  planGroups: PlanGroup[]
+  errors: Record<string, string>
+  onRemove?: () => void
+}) {
+  const name = (field: string) => `learners[${n}][${field}]`
+  const error = (field: string) => errors[`learners.${n}.${field}`]
+  return (
+    <Card withBorder radius="md" p="md">
+      <Stack gap="sm">
+        <Group justify="space-between">
+          <Text fw={700}>Learner {position}</Text>
+          {onRemove && (
+            <Button type="button" variant="subtle" color="red" size="xs" onClick={onRemove}>
+              Remove
+            </Button>
+          )}
+        </Group>
+        <NativeSelect
+          name={name('planPublicId')}
+          label="Plan"
+          data={[{ value: '', label: 'Choose a plan' }, ...planGroups]}
+          error={error('planPublicId') ?? error('levelPublicId')}
+          required
+        />
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+          <TextInput
+            name={name('firstName')}
+            label="First name"
+            error={error('firstName')}
+            required
+          />
+          <TextInput name={name('lastName')} label="Last name" error={error('lastName')} required />
+          <TextInput
+            type="date"
+            name={name('dateOfBirth')}
+            label="Date of birth"
+            error={error('dateOfBirth')}
+            required
+          />
+          <NativeSelect
+            name={name('gender')}
+            label="Gender"
+            data={['Male', 'Female']}
+            error={error('gender')}
+          />
+          <NativeSelect
+            name={name('relation')}
+            label="Relationship"
+            data={RELATION_OPTIONS}
+            error={error('relation')}
+          />
+          <TextInput
+            name={name('nationality')}
+            label="Nationality"
+            defaultValue="Ghanaian"
+            error={error('nationality')}
+            required
+          />
+          <TextInput
+            name={name('residentialLocation')}
+            label="Residential location"
+            error={error('residentialLocation')}
+            required
+          />
+          <TextInput
+            name={name('medicalInfo')}
+            label="Medical information"
+            description="Write None if there is nothing to note."
+            inputWrapperOrder={['label', 'input', 'description', 'error']}
+            error={error('medicalInfo')}
+            required
+          />
+        </SimpleGrid>
+        <TextInput
+          name={name('swimmingExperience')}
+          label="Swimming experience"
+          error={error('swimmingExperience')}
+        />
+      </Stack>
+    </Card>
+  )
+}
+
+/** Staff sign a parent and their learners up, as the public website would. */
+function RegisterDrawer({
+  opened,
+  onClose,
+  planGroups,
+  registrationOpen,
+}: {
+  opened: boolean
+  onClose: () => void
+  planGroups: PlanGroup[]
+  registrationOpen: boolean
+}) {
+  // Stable keys for the learner cards, so removing one keeps the others' typing.
+  const [learnerKeys, setLearnerKeys] = useState([0])
+  const [formKey, setFormKey] = useState(0)
+
+  function close() {
+    onClose()
+    setLearnerKeys([0])
+    setFormKey((key) => key + 1)
+  }
+
+  return (
+    <Drawer
+      opened={opened}
+      onClose={close}
+      position="right"
+      size={560}
+      padding="lg"
+      title={
+        <Title order={2} fz="h3">
+          Sign up a learner
+        </Title>
+      }
+      scrollAreaComponent={ScrollArea.Autosize}
+    >
+      {!registrationOpen || planGroups.length === 0 ? (
+        <Text c="dimmed">
+          {registrationOpen
+            ? 'No plans are available for this school yet. Make plans available in Settings first.'
+            : 'No current or upcoming cycle is set up, so there is nothing to sign up for yet.'}
+        </Text>
+      ) : (
+        <Form
+          key={formKey}
+          route="signups.register"
+          options={{ preserveScroll: true, preserveState: true }}
+          onSuccess={closeUnlessRefused(close)}
+        >
+          {({ errors, processing }) => (
+            <Stack gap="lg">
+              <Text size="sm" c="dimmed">
+                This works like the website form: each learner gets a pending enrolment and is added
+                to the invoice for their plan.
+              </Text>
+              <Stack gap="sm">
+                <Text fw={700}>Parent or adult learner</Text>
+                <NativeSelect
+                  name="registrantRole"
+                  label="Who is signing up"
+                  data={[
+                    { value: 'guardian', label: 'A parent or guardian, for their child' },
+                    { value: 'adult_learner', label: 'An adult, for themselves' },
+                  ]}
+                  error={errors.registrantRole}
+                />
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                  <TextInput name="contactName" label="Name" error={errors.contactName} required />
+                  <TextInput
+                    type="email"
+                    name="contactEmail"
+                    label="Email"
+                    error={errors.contactEmail}
+                    required
+                  />
+                  <TextInput
+                    type="tel"
+                    name="contactPhone"
+                    label="Phone"
+                    error={errors.contactPhone}
+                    required
+                  />
+                  <TextInput
+                    type="tel"
+                    name="whatsapp"
+                    label="WhatsApp"
+                    error={errors.whatsapp}
+                    required
+                  />
+                </SimpleGrid>
+              </Stack>
+
+              {learnerKeys.map((key, index) => (
+                <NewLearnerFields
+                  key={key}
+                  n={index}
+                  position={index + 1}
+                  planGroups={planGroups}
+                  errors={errors}
+                  onRemove={
+                    learnerKeys.length > 1
+                      ? () => setLearnerKeys((keys) => keys.filter((other) => other !== key))
+                      : undefined
+                  }
+                />
+              ))}
+              {learnerKeys.length < 10 && (
+                <Button
+                  type="button"
+                  variant="default"
+                  onClick={() => setLearnerKeys((keys) => [...keys, Math.max(...keys) + 1])}
+                >
+                  Add another learner
+                </Button>
+              )}
+
+              <TextInput name="message" label="Note (optional)" error={errors.message} />
+
+              <Group justify="flex-end" gap="sm">
+                <Button type="button" variant="default" onClick={close}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={processing}>
+                  Sign up
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      )}
+    </Drawer>
+  )
+}
+
 function SignupDrawer({
   signup,
   opened,
@@ -939,7 +1170,8 @@ function SignupDrawer({
   )
 }
 
-export default function SignupsIndex({ signups }: PageProps) {
+export default function SignupsIndex({ signups, planGroups, registrationOpen }: PageProps) {
+  const [registering, setRegistering] = useState(false)
   const narrow = useMediaQuery('(max-width: 36em), (min-width: 48em) and (max-width: 54em)')
   const [audience, setAudience] = useState<Audience | typeof ALL>(ALL)
   const [statusFilter, setStatusFilter] = useState<BillingStatus | typeof ALL>(ALL)
@@ -1040,14 +1272,19 @@ export default function SignupsIndex({ signups }: PageProps) {
               who registered them and where the invoice stands.
             </Text>
           </div>
-          <Button
-            component={Link}
-            route="signup_imports.create"
-            variant="default"
-            leftSection={<IconUpload size={16} />}
-          >
-            Upload sign-ups
-          </Button>
+          <Group gap="sm">
+            <Button
+              component={Link}
+              route="signup_imports.create"
+              variant="default"
+              leftSection={<IconUpload size={16} />}
+            >
+              Upload sign-ups
+            </Button>
+            <Button leftSection={<IconUserPlus size={16} />} onClick={() => setRegistering(true)}>
+              Sign up learner
+            </Button>
+          </Group>
         </Group>
 
         <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
@@ -1229,6 +1466,13 @@ export default function SignupsIndex({ signups }: PageProps) {
           )}
         </Card>
       </Stack>
+
+      <RegisterDrawer
+        opened={registering}
+        onClose={() => setRegistering(false)}
+        planGroups={planGroups}
+        registrationOpen={registrationOpen}
+      />
 
       <SignupDrawer
         signup={selectedSignup}

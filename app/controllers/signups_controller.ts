@@ -3,9 +3,12 @@ import type { HttpContext } from '@adonisjs/core/http'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import School from '#models/school'
 import Signup from '#models/signup'
+import CustomerCatalogService from '#services/customer_catalog_service'
+import CustomerPurchaseService from '#services/customer_purchase_service'
 import SignupBillingService from '#services/signup_billing_service'
 import SignupCaptureService from '#services/signup_capture_service'
 import SignupTransformer from '#transformers/signup_transformer'
+import { initializeCustomerPurchaseValidator } from '#validators/customer_purchase'
 import {
   SignupAdminIntent,
   recordPartPaymentValidator,
@@ -44,7 +47,36 @@ export default class SignupsController {
     })
   }
 
-  async index({ auth, inertia }: HttpContext) {
+  /**
+   * Signs up a parent (or adult learner) and their learners from inside the
+   * app. It runs the website's registration, so the result is the same: a
+   * pending purchase with an enrolment and payment per learner.
+   */
+  @inject()
+  async register(
+    { auth, request, response, session }: HttpContext,
+    purchases: CustomerPurchaseService
+  ) {
+    const school = await School.findOrFail(auth.getUserOrFail().activeSchoolId!)
+    const payload = await request.validateUsing(initializeCustomerPurchaseValidator)
+
+    try {
+      const signup = await purchases.captureRegistration(school, payload)
+      const count = signup.learners.length
+      session.flash('success', `Signed up ${count} learner${count === 1 ? '' : 's'}.`)
+    } catch (error) {
+      if (error instanceof CustomerPurchaseException) {
+        session.flash('error', error.message)
+        return response.redirect().back()
+      }
+      throw error
+    }
+
+    return response.redirect().toRoute('signups.index')
+  }
+
+  @inject()
+  async index({ auth, inertia }: HttpContext, catalog: CustomerCatalogService) {
     const user = auth.getUserOrFail()
 
     const signups = await Signup.query()
@@ -67,8 +99,19 @@ export default class SignupsController {
       )
       .orderBy('created_at', 'desc')
 
+    // What staff can sign a learner up for: the plans the website sells.
+    const offer = await catalog.plansFor(await School.findOrFail(user.activeSchoolId!))
+
     return inertia.render('signups/index', {
       signups: SignupTransformer.transform(signups),
+      planGroups: offer.programs.map((program) => ({
+        group: program.name,
+        items: program.plans.map((plan) => ({
+          value: plan.publicId,
+          label: `${plan.name} · ${plan.fee.formatted}`,
+        })),
+      })),
+      registrationOpen: offer.swimYear !== null,
     })
   }
 

@@ -415,6 +415,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['index']>>>
     }
   }
+  'signups.register': {
+    methods: ["POST"]
+    pattern: '/signups'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/customer_purchase').initializeCustomerPurchaseValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/customer_purchase').initializeCustomerPurchaseValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['register']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['register']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'signup_imports.create': {
     methods: ["GET","HEAD"]
     pattern: '/signups/import'

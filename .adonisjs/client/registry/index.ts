@@ -210,6 +210,12 @@ const routes = {
     tokens: [{"old":"/signups","type":0,"val":"signups","end":""}],
     types: placeholder as Registry['signups.index']['types'],
   },
+  'signups.register': {
+    methods: ["POST"],
+    pattern: '/signups',
+    tokens: [{"old":"/signups","type":0,"val":"signups","end":""}],
+    types: placeholder as Registry['signups.register']['types'],
+  },
   'signup_imports.create': {
     methods: ["GET","HEAD"],
     pattern: '/signups/import',

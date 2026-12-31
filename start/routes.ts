@@ -160,6 +160,8 @@ router
 router
   .group(() => {
     router.get('signups', [controllers.Signups, 'index'])
+    // Staff sign a learner up the same way the public website registers one.
+    router.post('signups', [controllers.Signups, 'register']).as('signups.register')
     router.get('signups/import', [controllers.SignupImports, 'create']).as('signup_imports.create')
     router.post('signups/import', [controllers.SignupImports, 'store']).as('signup_imports.store')
     router

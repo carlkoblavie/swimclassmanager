@@ -12,6 +12,7 @@ import Signup from '#models/signup'
 import TermPayment from '#models/term_payment'
 import {
   joinSchool,
+  putLevelsOnSale,
   seedCurriculum,
   seedRoles,
   seedSwimYear,
@@ -406,5 +407,77 @@ test.group('Sign-ups index', (group) => {
     assert.equal(status, 404)
     await otherLearner.refresh()
     assert.equal(otherLearner.firstName, 'Kofi')
+  })
+
+  test('an admin signs up a family the way the website does', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('signups.index'))
+    await page.getByRole('button', { name: 'Sign up learner' }).click()
+    await page.locator('input[name=contactName]').fill('Efua Owusu')
+    await page.locator('input[name=contactEmail]').fill('efua@example.com')
+    await page.locator('input[name=contactPhone]').fill('0244000111')
+    await page.locator('input[name=whatsapp]').fill('0244000111')
+
+    // The second learner's card is added, then the first is removed: what's
+    // left must still submit as the only learner, with what was typed into it.
+    await page.getByRole('button', { name: 'Add another learner' }).click()
+    const fill = async (n: number, first: string, born: string) => {
+      await page.locator(`select[name="learners[${n}][planPublicId]"]`).selectOption(plan.publicId)
+      await page.locator(`input[name="learners[${n}][firstName]"]`).fill(first)
+      await page.locator(`input[name="learners[${n}][lastName]"]`).fill('Owusu')
+      await page.locator(`input[name="learners[${n}][dateOfBirth]"]`).fill(born)
+      await page.locator(`input[name="learners[${n}][residentialLocation]"]`).fill('Tema')
+      await page.locator(`input[name="learners[${n}][medicalInfo]"]`).fill('None')
+    }
+    await fill(0, 'Kwesi', '2017-03-04')
+    await fill(1, 'Abena', '2019-05-06')
+    await page.getByRole('button', { name: 'Add another learner' }).click()
+    await fill(2, 'Yaw', '2020-07-08')
+    await page.getByRole('button', { name: 'Remove' }).first().click()
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click()
+    await page.assertVisible(page.getByText('Signed up 2 learners.'))
+
+    const signup = await Signup.query()
+      .where('schoolId', school.id)
+      .preload('learners')
+      .firstOrFail()
+    assert.equal(signup.contactName, 'Efua Owusu')
+    assert.deepEqual(signup.learners.map((learner) => learner.firstName).sort(), ['Abena', 'Yaw'])
+    assert.equal(
+      signup.learners.find((l) => l.firstName === 'Abena')!.dateOfBirth.toISODate(),
+      '2019-05-06'
+    )
+
+    // Same records as a website registration: a pending manual-invoice
+    // purchase with a pending enrolment on the plan's level per learner.
+    const purchase = await Purchase.query()
+      .where('signupId', signup.id)
+      .preload('items')
+      .firstOrFail()
+    assert.equal(purchase.status, PurchaseStatus.PENDING)
+    assert.lengthOf(purchase.items, 2)
+    assert.equal(purchase.totalAmount, purchase.items[0].amount * 2)
+    const enrollments = await Enrollment.query().whereIn(
+      'learnerId',
+      signup.learners.map((learner) => learner.id)
+    )
+    assert.lengthOf(enrollments, 2)
+    assert.isTrue(
+      enrollments.every((e) => e.status === EnrollmentStatus.PENDING && e.levelId === level.id)
+    )
+    await page.assertVisible(page.getByText('Yaw Owusu').first())
   })
 })
