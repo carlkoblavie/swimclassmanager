@@ -1725,3 +1725,15 @@ a.members-lessons:hover {
     display: none;
   }
 }
+
+/* iOS zooms the page in when a field's text is under 16px and leaves it zoomed,
+   so the page looks shifted and cut off. Phones get 16px fields. */
+@media (max-width: 48em) {
+  .mantine-Input-input,
+  .mantine-PillsInput-input,
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
