@@ -72,7 +72,7 @@ async function seedFinance() {
   await seedSwimYear(other)
   await register(other, plan.publicId, 'Akua Other', ['Esi'])
 
-  return { admin, school, owusu, mensah }
+  return { admin, school, owusu, mensah, level, plan }
 }
 
 test.group('Finance', (group) => {
@@ -89,7 +89,7 @@ test.group('Finance', (group) => {
     browserContext,
   }) => {
     using fake = mail.fake()
-    const { admin, school, owusu, mensah } = await seedFinance()
+    const { admin, school, owusu, mensah, level, plan } = await seedFinance()
     // Kofi has paid a third of his bill.
     const billing = await app.container.make(SignupBillingService)
     const yaw = mensah.signup.learners[0]
@@ -111,7 +111,11 @@ test.group('Finance', (group) => {
     await page.assertNotExists(page.getByText('Akua Other'))
 
     const efua = page.locator('.mantine-Card-root', { hasText: 'Efua Owusu' })
-    await page.assertVisible(efua.getByText('Kwesi Owusu, Abena Owusu'))
+    // Each learner in the family shows on their own line with their plan.
+    const lines = efua.getByTestId('family-learner-lines')
+    await page.assertVisible(lines.getByText('Kwesi Owusu'))
+    await page.assertVisible(lines.getByText('Abena Owusu'))
+    await page.assertVisible(lines.getByText(`${level.name} · ${plan.name}`).first())
     await page.assertVisible(efua.getByText('Not invoiced'))
     await page.assertVisible(efua.getByText('Overdue'))
     const kofi = page.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' })

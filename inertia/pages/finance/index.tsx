@@ -30,6 +30,7 @@ type Family = Totals & {
   invoiceReference: string | null
   invoiceSentOn: string | null
   learners: string[]
+  lines: { learnerId: number; name: string; plan: string; amount: number; balance: number }[]
   status: FamilyStatus
   overdue: boolean
 }
@@ -85,7 +86,7 @@ function FamilyRow({ family }: { family: Family }) {
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
             <Text fw={700}>{family.contactName}</Text>
             <Text size="sm" c="dimmed">
-              {family.learners.join(', ')}
+              {family.lines.length} {family.lines.length === 1 ? 'learner' : 'learners'}
             </Text>
           </div>
           <Group gap={6}>
@@ -99,6 +100,41 @@ function FamilyRow({ family }: { family: Family }) {
             </Badge>
           </Group>
         </Group>
+        <Stack gap={6} data-testid="family-learner-lines">
+          {family.lines.map((line) => (
+            <Group
+              key={line.learnerId}
+              justify="space-between"
+              align="flex-start"
+              gap="xs"
+              wrap="nowrap"
+            >
+              <div style={{ minWidth: 0 }}>
+                <Text size="sm" fw={600}>
+                  {line.name}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {line.plan}
+                </Text>
+              </div>
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <Text size="sm" fw={600}>
+                  {cedis(line.amount)}
+                </Text>
+                {line.balance > 0 && line.balance < line.amount && (
+                  <Text size="xs" c="orange.8">
+                    Owes {cedis(line.balance)}
+                  </Text>
+                )}
+                {line.balance === 0 && (
+                  <Text size="xs" c="green.8">
+                    Paid
+                  </Text>
+                )}
+              </div>
+            </Group>
+          ))}
+        </Stack>
         <Group justify="space-between" align="flex-end" gap="md">
           <div>
             <Text size="xs" c="dimmed">

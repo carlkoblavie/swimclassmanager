@@ -96,6 +96,14 @@ export default class FinanceService {
         invoiceReference: purchase ? invoiceReference(purchase) : null,
         invoiceSentOn: purchase?.invoiceSentAt?.toFormat('d LLL yyyy') ?? null,
         learners: familyLines.map((line) => line.learnerName),
+        // Each learner's own line, so the family card shows who is on which plan.
+        lines: familyLines.map((line) => ({
+          learnerId: line.learnerId,
+          name: line.learnerName,
+          plan: [line.levelName, line.planName].filter(Boolean).join(' · '),
+          amount: line.amount,
+          balance: line.balance,
+        })),
         status,
         overdue: overdue && totals.balance > 0,
         ...totals,
