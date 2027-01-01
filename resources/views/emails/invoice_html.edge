@@ -1,0 +1,57 @@
+@mjml()
+  <mjml>
+    <mj-body>
+      <mj-section>
+        <mj-column>
+          <mj-text font-size="20px" color="#333333">
+            Invoice {{ reference }} from {{ schoolName }}
+          </mj-text>
+          <mj-text>
+            Hi {{ firstName }}, here is your invoice for swimming lessons.
+            <br />
+            {{ datesLine }}
+          </mj-text>
+          <mj-table>
+            <tr style="border-bottom:1px solid #dddddd;text-align:left;">
+              <th style="padding:6px 0;">Learner</th>
+              <th style="padding:6px 0;">Plan</th>
+              <th style="padding:6px 0;">Cycle</th>
+              <th style="padding:6px 0;text-align:right;">Amount</th>
+            </tr>
+            @each(line in lines)
+              <tr style="border-bottom:1px solid #eeeeee;">
+                <td style="padding:6px 0;">{{ line.learner }}</td>
+                <td style="padding:6px 0;">{{ line.item }}</td>
+                <td style="padding:6px 0;">{{ line.cycle }}</td>
+                <td style="padding:6px 0;text-align:right;">{{ line.amount }}</td>
+              </tr>
+            @end
+            <tr>
+              <td colspan="3" style="padding:6px 0;"><strong>Total</strong></td>
+              <td style="padding:6px 0;text-align:right;"><strong>{{ billed }}</strong></td>
+            </tr>
+            @if(hasPaid)
+              <tr>
+                <td colspan="3" style="padding:6px 0;">Paid so far</td>
+                <td style="padding:6px 0;text-align:right;">{{ paid }}</td>
+              </tr>
+            @end
+            <tr>
+              <td colspan="3" style="padding:6px 0;"><strong>Balance due</strong></td>
+              <td style="padding:6px 0;text-align:right;"><strong>{{ balance }}</strong></td>
+            </tr>
+          </mj-table>
+          @if(paymentInstructions)
+            <mj-text>
+              <strong>How to pay</strong>
+              <div style="white-space:pre-line;">{{ paymentInstructions }}</div>
+            </mj-text>
+          @end
+          <mj-text>
+            Please use {{ reference }} as the payment reference. If you have any questions, reply to this email.
+          </mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-body>
+  </mjml>
+@end

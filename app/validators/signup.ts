@@ -5,6 +5,7 @@ import { RegistrantRole } from '#values/registrant_role'
 
 export const SignupAdminIntent = {
   INVOICE_SENT: 'invoice_sent',
+  EMAIL_INVOICE: 'email_invoice',
   RECORD_PART_PAYMENT: 'record_part_payment',
   MARK_PAID: 'mark_paid',
   CLOSE_ENQUIRY: 'close_enquiry',
@@ -47,10 +48,12 @@ export const storeSignupValidator = vine.create({
 export const updateSignupValidator = vine.create({
   intent: vine.enum([
     SignupAdminIntent.INVOICE_SENT,
+    SignupAdminIntent.EMAIL_INVOICE,
     SignupAdminIntent.MARK_PAID,
     SignupAdminIntent.CLOSE_ENQUIRY,
     SignupAdminIntent.REOPEN_ENQUIRY,
   ]),
+  sendReceipt: vine.boolean().optional(),
 })
 
 /** An admin correcting the parent's contact details on a sign-up. */
@@ -91,6 +94,7 @@ export const recordPartPaymentValidator = vine.create({
   learnerId: vine.number().withoutDecimals().positive(),
   termId: vine.number().withoutDecimals().positive(),
   amount: vine.number().min(0.01).decimal([0, 2]),
+  sendReceipt: vine.boolean().optional(),
 })
 
 /** The uploaded sign-ups spreadsheet: a CSV, or an Excel / Google Sheets .xlsx. */

@@ -1,7 +1,9 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
+import mail from '@adonisjs/mail/services/main'
 import { UserFactory } from '#database/factories/user_factory'
+import { ReceiptMail } from '#mails/billing'
 import { SchoolFactory } from '#database/factories/school_factory'
 import Enrollment from '#models/enrollment'
 import EnrollmentPlan from '#models/enrollment_plan'
@@ -32,11 +34,13 @@ test.group('Sign-ups index', (group) => {
   })
 
   test('an admin tracks manual invoice and paid status', async ({
+    assert,
     visit,
     route,
     browserContext,
     db,
   }) => {
+    using fake = mail.fake()
     const user = await UserFactory.apply('completed').create()
     const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
     await joinSchool(user, school, RoleName.ADMINISTRATOR)
@@ -108,15 +112,21 @@ test.group('Sign-ups index', (group) => {
     await page.getByRole('button', { name: 'Record part payment' }).click()
     await page.getByLabel('Amount received').fill('1')
     await page.getByRole('button', { name: 'Record payment' }).click()
-    await page.assertVisible('text=Part payment recorded.')
+    await page.assertVisible(
+      page.getByText('Payment recorded. Receipt emailed to adjoa@example.com.')
+    )
+    assert.lengthOf(
+      fake.mails.sent().filter((sent) => sent instanceof ReceiptMail),
+      1
+    )
     await db.assertHas('term_payments', {
       enrollment_id: enrollment.id,
       amount_paid: 100,
       status: PaymentStatus.PARTIAL,
     })
 
-    await page.getByText('Ama Mensah').first().click()
-    await page.getByRole('button', { name: 'Invoice sent', exact: true }).click()
+    // The drawer stays open after a payment, so the next action is right there.
+    await page.getByRole('button', { name: 'Mark invoice sent', exact: true }).click()
     await page.assertVisible('text=Invoice marked as sent.')
     await db.assertHas('purchases', {
       id: purchase.id,

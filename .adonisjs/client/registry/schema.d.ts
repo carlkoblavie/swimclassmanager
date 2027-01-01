@@ -487,6 +487,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'finance.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/finance'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/finance_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/finance_controller').default['index']>>>
+    }
+  }
+  'finance.defaulters': {
+    methods: ["GET","HEAD"]
+    pattern: '/finance/defaulters.csv'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/finance_controller').default['defaulters']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/finance_controller').default['defaulters']>>>
+    }
+  }
+  'finance.payment_instructions': {
+    methods: ["PATCH"]
+    pattern: '/finance/payment-instructions'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/finance_controller').default['updatePaymentInstructions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/finance_controller').default['updatePaymentInstructions']>>>
+    }
+  }
   'enrolment.index': {
     methods: ["GET","HEAD"]
     pattern: '/enrolment'

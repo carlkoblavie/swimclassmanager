@@ -1,0 +1,42 @@
+@mjml()
+  <mjml>
+    <mj-body>
+      <mj-section>
+        <mj-column>
+          <mj-text font-size="20px" color="#333333">
+            Payment received · {{ schoolName }}
+          </mj-text>
+          <mj-text>
+            Hi {{ firstName }}, thank you. {{ schoolName }} received <strong>{{ received }}</strong>
+            on {{ receivedOn }} for {{ forWhat }}.
+          </mj-text>
+          <mj-table>
+            <tr>
+              <td style="padding:6px 0;">Invoice</td>
+              <td style="padding:6px 0;text-align:right;">{{ reference }}</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 0;">Invoice total</td>
+              <td style="padding:6px 0;text-align:right;">{{ billed }}</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 0;">Paid so far</td>
+              <td style="padding:6px 0;text-align:right;">{{ paid }}</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 0;"><strong>Balance remaining</strong></td>
+              <td style="padding:6px 0;text-align:right;"><strong>{{ balance }}</strong></td>
+            </tr>
+          </mj-table>
+          <mj-text>
+            @if(settled)
+              Your invoice is now fully paid.
+            @else
+              If you have any questions about the balance, reply to this email.
+            @end
+          </mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-body>
+  </mjml>
+@end

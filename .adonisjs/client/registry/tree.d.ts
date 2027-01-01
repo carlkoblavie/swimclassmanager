@@ -87,6 +87,11 @@ export interface ApiDefinition {
     update: typeof routes['learners.update']
     show: typeof routes['learners.show']
   }
+  finance: {
+    index: typeof routes['finance.index']
+    defaulters: typeof routes['finance.defaulters']
+    paymentInstructions: typeof routes['finance.payment_instructions']
+  }
   enrolment: {
     index: typeof routes['enrolment.index']
     place: typeof routes['enrolment.place']

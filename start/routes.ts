@@ -184,6 +184,23 @@ router
   .use(middleware.activeSchool())
   .use(middleware.authorize('signup.view'))
 
+// Finance — who owes what per cycle, and how parents pay. Administrators only.
+router
+  .group(() => {
+    router.get('finance', [controllers.Finance, 'index']).as('finance.index')
+    router
+      .get('finance/defaulters.csv', [controllers.Finance, 'defaulters'])
+      .as('finance.defaulters')
+    router
+      .patch('finance/payment-instructions', [controllers.Finance, 'updatePaymentInstructions'])
+      .as('finance.payment_instructions')
+  })
+  .use(middleware.auth())
+  .use(middleware.forcePasswordChange())
+  .use(middleware.completeProfile())
+  .use(middleware.activeSchool())
+  .use(middleware.authorize('finance.view'))
+
 // Learner placement into active classes.
 router
   .group(() => {

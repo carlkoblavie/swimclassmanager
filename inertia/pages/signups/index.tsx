@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Container,
   Divider,
   Drawer,
@@ -31,6 +32,7 @@ type PageProps = InertiaProps<{
   signups: Data.Signup[]
   planGroups: { group: string; items: { value: string; label: string }[] }[]
   registrationOpen: boolean
+  openSignupId: number | null
 }>
 
 type Signup = Data.Signup
@@ -307,17 +309,20 @@ function SignupAction({
   intent,
   children,
   variant = 'filled',
+  sendReceipt = false,
 }: {
   signup: Signup
-  intent: 'invoice_sent' | 'mark_paid' | 'close_enquiry' | 'reopen_enquiry'
+  intent: 'invoice_sent' | 'email_invoice' | 'mark_paid' | 'close_enquiry' | 'reopen_enquiry'
   children: string
   variant?: 'filled' | 'default'
+  sendReceipt?: boolean
 }) {
   return (
-    <Form route="signups.update" routeParams={{ id: signup.id }}>
+    <Form route="signups.update" routeParams={{ id: signup.id }} options={{ preserveScroll: true }}>
       {({ processing }) => (
         <>
           <input type="hidden" name="intent" value={intent} />
+          {sendReceipt && <input type="hidden" name="sendReceipt" value="1" />}
           <Button type="submit" loading={processing} variant={variant} fullWidth>
             {children}
           </Button>
@@ -776,6 +781,8 @@ function SignupDrawer({
   const programme = signup ? programAndLevel(primaryLearner ?? null, display!.parsed) : null
   const totals = signup ? totalLine(signup, display!.parsed) : null
   const [partPaymentOpened, setPartPaymentOpened] = useState(false)
+  // Whether recording a payment also emails the parent a receipt.
+  const [sendReceipt, setSendReceipt] = useState(true)
   const [paymentLearnerId, setPaymentLearnerId] = useState<string | null>(null)
   const [paymentTermId, setPaymentTermId] = useState<string | null>(null)
   const [paymentAmount, setPaymentAmount] = useState<number | ''>('')
@@ -907,14 +914,31 @@ function SignupDrawer({
               signup.billing.canCloseEnquiry ||
               signup.billing.canReopenEnquiry) && (
               <Card withBorder radius="md" padding="md">
-                <Group grow>
+                {signup.billing.canEmailInvoice && (
+                  <Stack gap={6} mb="sm">
+                    <SignupAction
+                      signup={signup}
+                      intent="email_invoice"
+                      variant={signup.billing.invoiceSentAt ? 'default' : 'filled'}
+                    >
+                      {signup.billing.invoiceSentAt ? 'Email invoice again' : 'Email invoice'}
+                    </SignupAction>
+                    <Text size="xs" c="dimmed" ta="center">
+                      To {signup.contactEmail}
+                      {signup.billing.invoiceSentAt
+                        ? ` · Last sent ${signup.billing.invoiceSentAt.formatted}`
+                        : ''}
+                    </Text>
+                  </Stack>
+                )}
+                <Stack gap="xs">
                   {signup.billing.canMarkInvoiceSent && (
                     <SignupAction signup={signup} intent="invoice_sent" variant="default">
-                      Invoice sent
+                      Mark invoice sent
                     </SignupAction>
                   )}
                   {signup.billing.canMarkPaid && (
-                    <SignupAction signup={signup} intent="mark_paid">
+                    <SignupAction signup={signup} intent="mark_paid" sendReceipt={sendReceipt}>
                       Mark as paid
                     </SignupAction>
                   )}
@@ -933,7 +957,16 @@ function SignupDrawer({
                       Reopen enquiry
                     </SignupAction>
                   )}
-                </Group>
+                </Stack>
+                {(signup.billing.canMarkPaid || signup.billing.canRecordPartPayment) && (
+                  <Checkbox
+                    mt="sm"
+                    size="xs"
+                    label={`Email a receipt to ${signup.contactEmail} when I record a payment`}
+                    checked={sendReceipt}
+                    onChange={(event) => setSendReceipt(event.currentTarget.checked)}
+                  />
+                )}
               </Card>
             )}
 
@@ -1086,6 +1119,7 @@ function SignupDrawer({
                 <input type="hidden" name="learnerId" value={paymentLearnerId ?? ''} />
                 <input type="hidden" name="termId" value={paymentTermId ?? ''} />
                 <input type="hidden" name="amount" value={paymentAmount} />
+                {sendReceipt && <input type="hidden" name="sendReceipt" value="1" />}
                 <Select
                   label="Learner"
                   value={paymentLearnerId}
@@ -1117,6 +1151,12 @@ function SignupDrawer({
                   }))}
                   placeholder="Select a term"
                   required
+                />
+                <Checkbox
+                  size="xs"
+                  label={`Email a receipt to ${signup.contactEmail}`}
+                  checked={sendReceipt}
+                  onChange={(event) => setSendReceipt(event.currentTarget.checked)}
                 />
                 {selectedTermPayment && (
                   <Text size="sm" c="dimmed">
@@ -1170,14 +1210,19 @@ function SignupDrawer({
   )
 }
 
-export default function SignupsIndex({ signups, planGroups, registrationOpen }: PageProps) {
+export default function SignupsIndex({
+  signups,
+  planGroups,
+  registrationOpen,
+  openSignupId,
+}: PageProps) {
   const [registering, setRegistering] = useState(false)
   const narrow = useMediaQuery('(max-width: 36em), (min-width: 48em) and (max-width: 54em)')
   const [audience, setAudience] = useState<Audience | typeof ALL>(ALL)
   const [statusFilter, setStatusFilter] = useState<BillingStatus | typeof ALL>(ALL)
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState(ALL)
-  const [selectedSignupId, setSelectedSignupId] = useState<number | null>(null)
+  const [selectedSignupId, setSelectedSignupId] = useState<number | null>(openSignupId)
 
   const displayById = useMemo(
     () => new Map(signups.map((signup) => [signup.id, deriveDisplay(signup)])),

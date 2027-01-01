@@ -1,0 +1,12 @@
+Hi {{ firstName }}, thank you. {{ schoolName }} received {{ received }} on {{ receivedOn }} for {{ forWhat }}.
+
+Invoice: {{ reference }}
+Invoice total: {{ billed }}
+Paid so far: {{ paid }}
+Balance remaining: {{ balance }}
+
+@if(settled)
+Your invoice is now fully paid.
+@else
+If you have any questions about the balance, reply to this email.
+@end

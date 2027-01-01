@@ -1,12 +1,16 @@
+import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import mail from '@adonisjs/mail/services/main'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
+import { InvoiceMail, ReceiptMail } from '#mails/billing'
 import Enrollment from '#models/enrollment'
 import PaymentTransaction from '#models/payment_transaction'
 import Purchase from '#models/purchase'
 import Signup from '#models/signup'
 import TermPayment from '#models/term_payment'
+import FinanceService, { invoiceReference } from '#services/finance_service'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { PaymentStatus } from '#values/payment_status'
 import { PurchaseStatus } from '#values/purchase_status'
@@ -15,7 +19,66 @@ import type { recordPartPaymentValidator } from '#validators/signup'
 
 type RecordPartPaymentInput = Infer<typeof recordPartPaymentValidator>
 
+/** A payment just recorded, for its receipt: how much, and what it was for. */
+export type RecordedPayment = { amount: number; forWhat: string }
+
+@inject()
 export default class SignupBillingService {
+  constructor(protected finance: FinanceService) {}
+
+  /**
+   * Emails the family its invoice and marks it sent. Replies reach `replyTo`, the staff
+   * member sending it. Null when the sign-up has no purchase to invoice.
+   */
+  async emailInvoice(schoolId: number, signupId: number, replyTo: string) {
+    const invoice = await this.finance.invoice(schoolId, signupId)
+    if (!invoice || invoice.lines.length === 0) {
+      return null
+    }
+
+    await mail.send(
+      new InvoiceMail(this.statement(invoice), replyTo, {
+        issuedOn: invoice.issuedOn,
+        dueOn: invoice.dueOn,
+      })
+    )
+    if (!invoice.purchase.invoiceSentAt) {
+      invoice.purchase.invoiceSentAt = DateTime.now()
+      await invoice.purchase.save()
+    }
+    return invoice
+  }
+
+  /** Emails the family a receipt for a payment just recorded, with the balance after it. */
+  async emailReceipt(
+    schoolId: number,
+    signupId: number,
+    payment: RecordedPayment,
+    replyTo: string
+  ) {
+    const invoice = await this.finance.invoice(schoolId, signupId)
+    if (!invoice || payment.amount <= 0) {
+      return
+    }
+    await mail.send(
+      new ReceiptMail(this.statement(invoice), replyTo, { ...payment, receivedOn: DateTime.now() })
+    )
+  }
+
+  private statement(invoice: NonNullable<Awaited<ReturnType<FinanceService['invoice']>>>) {
+    return {
+      schoolName: invoice.school.name,
+      paymentInstructions: invoice.school.paymentInstructions,
+      contactName: invoice.signup.contactName,
+      contactEmail: invoice.signup.contactEmail,
+      reference: invoice.reference,
+      lines: invoice.lines,
+      billed: invoice.billed,
+      paid: invoice.paid,
+      balance: invoice.balance,
+    }
+  }
+
   async closeEnquiry(schoolId: number, signupId: number): Promise<Signup | null> {
     const signup = await this.enquirySignup(schoolId, signupId)
     if (!signup) {
@@ -54,7 +117,10 @@ export default class SignupBillingService {
     return purchase
   }
 
-  async markPaid(schoolId: number, signupId: number): Promise<Purchase | null> {
+  async markPaid(
+    schoolId: number,
+    signupId: number
+  ): Promise<{ purchase: Purchase; payment: RecordedPayment } | null> {
     return db.transaction(async (trx) => {
       const purchase = await Purchase.query({ client: trx })
         .where('schoolId', schoolId)
@@ -72,9 +138,17 @@ export default class SignupBillingService {
         ? purchase.items.map((item) => item.enrollmentId)
         : await this.enrollmentIdsForSignup(purchase.signupId, purchase.swimYearId, trx)
 
+      // What this marks as received: whatever was still owed on the purchase's learners.
+      const owed = await TermPayment.query({ client: trx }).whereIn('enrollmentId', enrollmentIds)
+      const settled = owed.reduce(
+        (total, payment) => total + Math.max(payment.amount - payment.amountPaid, 0),
+        0
+      )
+      const payment = { amount: settled, forWhat: `invoice ${invoiceReference(purchase)}` }
+
       if (purchase.status === PurchaseStatus.PAID) {
         await this.syncPaidEnrollments(enrollmentIds, null, trx)
-        return purchase
+        return { purchase, payment }
       }
 
       const paidAt = DateTime.now()
@@ -106,7 +180,7 @@ export default class SignupBillingService {
         await this.syncPaidEnrollments(enrollmentIds, transaction, trx, paidAt)
       }
 
-      return purchase
+      return { purchase, payment }
     })
   }
 
@@ -114,12 +188,13 @@ export default class SignupBillingService {
     schoolId: number,
     signupId: number,
     input: RecordPartPaymentInput
-  ): Promise<void> {
-    await db.transaction(async (trx) => {
+  ): Promise<RecordedPayment> {
+    return db.transaction(async (trx) => {
       const enrollment = await Enrollment.query({ client: trx })
         .where('schoolId', schoolId)
         .where('learnerId', input.learnerId)
         .whereHas('learner', (learnerQuery) => learnerQuery.where('signupId', signupId))
+        .preload('learner')
         .first()
 
       if (!enrollment) {
@@ -129,6 +204,7 @@ export default class SignupBillingService {
       const payment = await TermPayment.query({ client: trx })
         .where('enrollmentId', enrollment.id)
         .where('termId', input.termId)
+        .preload('term')
         .forUpdate()
         .first()
 
@@ -158,7 +234,38 @@ export default class SignupBillingService {
         enrollment.merge({ status: EnrollmentStatus.ACTIVE, reservedUntil: null })
         await enrollment.save()
       }
+
+      if (isPaid) {
+        await this.settlePurchaseIfPaid(enrollment.id, trx)
+      }
+
+      const learnerName = `${enrollment.learner.firstName} ${enrollment.learner.lastName}`
+      return { amount: amountMinor, forWhat: `${learnerName}, ${payment.term.name}` }
     })
+  }
+
+  /**
+   * Part payments that together cover everything on a purchase make it paid, just as
+   * "Mark as paid" does, so the sign-up and Finance show it as paid.
+   */
+  private async settlePurchaseIfPaid(enrollmentId: number, trx: TransactionClientContract) {
+    const purchase = await Purchase.query({ client: trx })
+      .whereHas('items', (items) => items.where('enrollmentId', enrollmentId))
+      .whereNot('status', PurchaseStatus.PAID)
+      .preload('items')
+      .first()
+    if (!purchase) {
+      return
+    }
+    const payments = await TermPayment.query({ client: trx }).whereIn(
+      'enrollmentId',
+      purchase.items.map((item) => item.enrollmentId)
+    )
+    if (payments.every((payment) => payment.amountPaid >= payment.amount)) {
+      purchase.useTransaction(trx)
+      purchase.merge({ status: PurchaseStatus.PAID, paidAt: DateTime.now(), failedAt: null })
+      await purchase.save()
+    }
   }
 
   private async syncPaidEnrollments(

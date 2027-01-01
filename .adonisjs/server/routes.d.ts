@@ -44,6 +44,9 @@ export type ScannedRoutes = {
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'signups.update_contact': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learners.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'finance.index': { paramsTuple?: []; params?: {} }
+    'finance.defaulters': { paramsTuple?: []; params?: {} }
+    'finance.payment_instructions': { paramsTuple?: []; params?: {} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
@@ -175,6 +178,8 @@ export type ScannedRoutes = {
     'customer_plans.show': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue,'programId': ParamValue} }
     'signups.index': { paramsTuple?: []; params?: {} }
     'signup_imports.create': { paramsTuple?: []; params?: {} }
+    'finance.index': { paramsTuple?: []; params?: {} }
+    'finance.defaulters': { paramsTuple?: []; params?: {} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.index': { paramsTuple?: []; params?: {} }
@@ -222,6 +227,8 @@ export type ScannedRoutes = {
     'customer_plans.show': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'organisationSlug': ParamValue,'schoolSlug': ParamValue,'programId': ParamValue} }
     'signups.index': { paramsTuple?: []; params?: {} }
     'signup_imports.create': { paramsTuple?: []; params?: {} }
+    'finance.index': { paramsTuple?: []; params?: {} }
+    'finance.defaulters': { paramsTuple?: []; params?: {} }
     'enrolment.index': { paramsTuple?: []; params?: {} }
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.index': { paramsTuple?: []; params?: {} }
@@ -315,6 +322,7 @@ export type ScannedRoutes = {
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'signups.update_contact': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learners.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'finance.payment_instructions': { paramsTuple?: []; params?: {} }
     'enrollment_plans.move_cycle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'level_settings.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

@@ -1,11 +1,12 @@
 import { inject } from '@adonisjs/core'
+import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import School from '#models/school'
 import Signup from '#models/signup'
 import CustomerCatalogService from '#services/customer_catalog_service'
 import CustomerPurchaseService from '#services/customer_purchase_service'
-import SignupBillingService from '#services/signup_billing_service'
+import SignupBillingService, { type RecordedPayment } from '#services/signup_billing_service'
 import SignupCaptureService from '#services/signup_capture_service'
 import SignupTransformer from '#transformers/signup_transformer'
 import { initializeCustomerPurchaseValidator } from '#validators/customer_purchase'
@@ -76,7 +77,7 @@ export default class SignupsController {
   }
 
   @inject()
-  async index({ auth, inertia }: HttpContext, catalog: CustomerCatalogService) {
+  async index({ auth, inertia, request }: HttpContext, catalog: CustomerCatalogService) {
     const user = auth.getUserOrFail()
 
     const signups = await Signup.query()
@@ -112,6 +113,8 @@ export default class SignupsController {
         })),
       })),
       registrationOpen: offer.swimYear !== null,
+      // Finance links to a family's sign-up with ?signup=<id> to open its drawer.
+      openSignupId: Number(request.qs().signup) || null,
     })
   }
 
@@ -133,7 +136,8 @@ export default class SignupsController {
     { auth, params, request, response, session }: HttpContext,
     billing: SignupBillingService
   ) {
-    const schoolId = auth.getUserOrFail().activeSchoolId!
+    const user = auth.getUserOrFail()
+    const schoolId = user.activeSchoolId!
 
     const signup = await Signup.query()
       .where('id', params.id)
@@ -143,8 +147,9 @@ export default class SignupsController {
     if (request.input('intent') === SignupAdminIntent.RECORD_PART_PAYMENT) {
       const payload = await request.validateUsing(recordPartPaymentValidator)
 
+      let payment
       try {
-        await billing.recordPartPayment(schoolId, signup.id, payload)
+        payment = await billing.recordPartPayment(schoolId, signup.id, payload)
       } catch (error) {
         if (error instanceof CustomerPurchaseException) {
           session.flash('error', error.message)
@@ -153,8 +158,11 @@ export default class SignupsController {
         throw error
       }
 
-      session.flash('success', 'Part payment recorded.')
-      return response.redirect().toRoute('signups.index')
+      const receipt = payload.sendReceipt
+        ? await this.receipt(billing, schoolId, signup, payment, user.email)
+        : ''
+      session.flash('success', `Payment recorded.${receipt}`)
+      return response.redirect().back()
     }
 
     const payload = await request.validateUsing(updateSignupValidator)
@@ -181,23 +189,63 @@ export default class SignupsController {
       return response.redirect().toRoute('signups.index')
     }
 
-    const purchase =
-      payload.intent === SignupAdminIntent.INVOICE_SENT
-        ? await billing.markInvoiceSent(schoolId, signup.id)
-        : await billing.markPaid(schoolId, signup.id)
-
-    if (!purchase) {
-      session.flash('error', 'This sign-up has no purchase to update.')
-      return response.redirect().toRoute('signups.index')
+    if (payload.intent === SignupAdminIntent.EMAIL_INVOICE) {
+      let invoice
+      try {
+        invoice = await billing.emailInvoice(schoolId, signup.id, user.email)
+      } catch (error) {
+        logger.error({ err: error, signupId: signup.id }, 'Emailing an invoice failed')
+        session.flash('error', "The invoice couldn't be emailed. Please try again.")
+        return response.redirect().back()
+      }
+      if (!invoice) {
+        session.flash('error', 'This sign-up has nothing to invoice.')
+        return response.redirect().back()
+      }
+      session.flash('success', `Invoice ${invoice.reference} emailed to ${signup.contactEmail}.`)
+      return response.redirect().back()
     }
 
-    session.flash(
-      'success',
-      payload.intent === SignupAdminIntent.INVOICE_SENT
-        ? 'Invoice marked as sent.'
-        : 'Sign-up marked as paid.'
-    )
-    return response.redirect().toRoute('signups.index')
+    if (payload.intent === SignupAdminIntent.INVOICE_SENT) {
+      const purchase = await billing.markInvoiceSent(schoolId, signup.id)
+      session.flash(
+        purchase ? 'success' : 'error',
+        purchase ? 'Invoice marked as sent.' : 'This sign-up has no purchase to update.'
+      )
+      return response.redirect().back()
+    }
+
+    const paid = await billing.markPaid(schoolId, signup.id)
+    if (!paid) {
+      session.flash('error', 'This sign-up has no purchase to update.')
+      return response.redirect().back()
+    }
+    const receipt =
+      payload.sendReceipt && paid.payment.amount > 0
+        ? await this.receipt(billing, schoolId, signup, paid.payment, user.email)
+        : ''
+    session.flash('success', `Sign-up marked as paid.${receipt}`)
+    return response.redirect().back()
+  }
+
+  /**
+   * Emails a receipt and says how that went, for the flash message. A failed email never
+   * undoes the payment it is for.
+   */
+  private async receipt(
+    billing: SignupBillingService,
+    schoolId: number,
+    signup: Signup,
+    payment: RecordedPayment,
+    replyTo: string
+  ): Promise<string> {
+    try {
+      await billing.emailReceipt(schoolId, signup.id, payment, replyTo)
+      return ` Receipt emailed to ${signup.contactEmail}.`
+    } catch (error) {
+      logger.error({ err: error, signupId: signup.id }, 'Emailing a receipt failed')
+      return " The receipt couldn't be emailed."
+    }
   }
 
   private async resolveSchool(organisationSlug: string, schoolSlug: string): Promise<School> {

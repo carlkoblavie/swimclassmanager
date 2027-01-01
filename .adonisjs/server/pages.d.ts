@@ -30,6 +30,7 @@ declare module '@adonisjs/inertia/types' {
     'enrolment/index': ExtractProps<(typeof import('../../inertia/pages/enrolment/index.tsx'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.tsx'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.tsx'))['default']>
+    'finance/index': ExtractProps<(typeof import('../../inertia/pages/finance/index.tsx'))['default']>
     'home': ExtractProps<(typeof import('../../inertia/pages/home.tsx'))['default']>
     'invitations/create': ExtractProps<(typeof import('../../inertia/pages/invitations/create.tsx'))['default']>
     'landing': ExtractProps<(typeof import('../../inertia/pages/landing.tsx'))['default']>

@@ -1,0 +1,20 @@
+Hi {{ firstName }}, here is your invoice {{ reference }} from {{ schoolName }} for swimming lessons.
+
+{{ datesLine }}
+
+@each(line in lines)
+- {{ line.learner }}: {{ line.item }}, {{ line.cycle }} — {{ line.amount }}
+@end
+
+Total: {{ billed }}
+@if(hasPaid)
+Paid so far: {{ paid }}
+@end
+Balance due: {{ balance }}
+@if(paymentInstructions)
+
+How to pay:
+{{ paymentInstructions }}
+@end
+
+Please use {{ reference }} as the payment reference. If you have any questions, reply to this email.

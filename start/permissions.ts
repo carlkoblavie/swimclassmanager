@@ -8,6 +8,9 @@ export const permissions = definePermissions({
   signup: {
     view: 'View learn-to-swim sign-ups',
   },
+  finance: {
+    view: 'See what families owe and email invoices',
+  },
   enrolment: {
     view: 'View learner enrolments',
     place: 'Place learners into classes',
@@ -66,6 +69,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
   [RoleName.ADMINISTRATOR]: [
     permissions.getKey('invitation.create'),
     permissions.getKey('signup.view'),
+    permissions.getKey('finance.view'),
     permissions.getKey('enrolment.view'),
     permissions.getKey('enrolment.place'),
     permissions.getKey('lesson.generate'),

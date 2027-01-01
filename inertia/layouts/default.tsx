@@ -34,6 +34,7 @@ import {
 } from '@mantine/core'
 import {
   IconBook,
+  IconCash,
   IconClipboardList,
   IconCreditCard,
   IconCalendarEvent,
@@ -404,6 +405,15 @@ export default function Layout({ children }: { children: ReactElement<Data.Share
                     label="Sign-ups"
                     icon={<IconClipboardList size={18} stroke={1.6} />}
                     active={url.startsWith('/signups')}
+                  />
+                </Guard>
+                <Guard for="finance.view">
+                  <SidebarLink
+                    rail={rail}
+                    route="finance.index"
+                    label="Finance"
+                    icon={<IconCash size={18} stroke={1.6} />}
+                    active={url.startsWith('/finance')}
                   />
                 </Guard>
 

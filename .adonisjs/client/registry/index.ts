@@ -246,6 +246,24 @@ const routes = {
     tokens: [{"old":"/signups/learners/:id","type":0,"val":"signups","end":""},{"old":"/signups/learners/:id","type":0,"val":"learners","end":""},{"old":"/signups/learners/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['learners.update']['types'],
   },
+  'finance.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/finance',
+    tokens: [{"old":"/finance","type":0,"val":"finance","end":""}],
+    types: placeholder as Registry['finance.index']['types'],
+  },
+  'finance.defaulters': {
+    methods: ["GET","HEAD"],
+    pattern: '/finance/defaulters.csv',
+    tokens: [{"old":"/finance/defaulters.csv","type":0,"val":"finance","end":""},{"old":"/finance/defaulters.csv","type":0,"val":"defaulters.csv","end":""}],
+    types: placeholder as Registry['finance.defaulters']['types'],
+  },
+  'finance.payment_instructions': {
+    methods: ["PATCH"],
+    pattern: '/finance/payment-instructions',
+    tokens: [{"old":"/finance/payment-instructions","type":0,"val":"finance","end":""},{"old":"/finance/payment-instructions","type":0,"val":"payment-instructions","end":""}],
+    types: placeholder as Registry['finance.payment_instructions']['types'],
+  },
   'enrolment.index': {
     methods: ["GET","HEAD"],
     pattern: '/enrolment',

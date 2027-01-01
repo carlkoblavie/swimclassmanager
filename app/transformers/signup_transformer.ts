@@ -161,6 +161,7 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
           Boolean(purchase) && !purchase?.invoiceSentAt && purchase?.status !== 'paid',
         canRecordPartPayment: Boolean(purchase) && status !== 'paid' && hasOutstandingTermPayment,
         canMarkPaid: Boolean(purchase) && status !== 'paid',
+        canEmailInvoice: Boolean(purchase) && status !== 'paid',
         canCloseEnquiry: !purchase && status === 'open',
         canReopenEnquiry: !purchase && status === 'closed',
         items: items.map((item) => ({

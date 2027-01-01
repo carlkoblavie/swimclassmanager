@@ -1504,6 +1504,7 @@ export class SchoolSchema extends BaseModel {
     'location',
     'name',
     'organisationId',
+    'paymentInstructions',
     'slug',
     'updatedAt',
   ] as const
@@ -1520,6 +1521,8 @@ export class SchoolSchema extends BaseModel {
   declare name: string
   @column()
   declare organisationId: number
+  @column()
+  declare paymentInstructions: string | null
   @column()
   declare slug: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
