@@ -27,7 +27,11 @@ export default class SwimYearsController {
       { includeInactive: true }
     )
 
+    const school = await School.findOrFail(schoolId)
+
     return inertia.render('settings/swim_years', {
+      // Shown only to those who can see Finance, who save it through finance.payment_instructions.
+      paymentInstructions: school.paymentInstructions ?? '',
       lessonPhases: lessonPhases.map(lessonPhaseOption),
       swimYears: SwimYearTransformer.transform(swimYears),
       ageGroups: (await ageGroups.allForOrganisation(user.activeOrganisationId!)).map((group) => ({

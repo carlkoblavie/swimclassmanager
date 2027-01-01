@@ -13,7 +13,6 @@ export default class FinanceController {
   @inject()
   async index({ auth, inertia, request }: HttpContext, finance: FinanceService) {
     const schoolId = auth.getUserOrFail().activeSchoolId!
-    const school = await School.findOrFail(schoolId)
     const { terms, current } = await finance.cycles(schoolId)
     const term = terms.find((t) => t.id === Number(request.qs().cycle)) ?? current
 
@@ -31,7 +30,6 @@ export default class FinanceController {
       families: summary?.families ?? [],
       // Learners who withdrew but still owe, shown only under the Withdrawn filter.
       withdrawn: summary?.withdrawn ?? { totals: { billed: 0, paid: 0, balance: 0 }, families: [] },
-      paymentInstructions: school.paymentInstructions ?? '',
     })
   }
 

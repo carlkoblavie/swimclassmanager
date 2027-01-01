@@ -110,19 +110,19 @@ test.group('Finance', (group) => {
     await page.assertVisible(page.getByText(cedis(billed - third), { exact: true }).first())
     await page.assertNotExists(page.getByText('Akua Other'))
 
-    const efua = page.locator('.mantine-Card-root', { hasText: 'Efua Owusu' })
+    // Each family lists its learners under it, each with their plan.
+    const efua = page.getByTestId('finance-family').filter({ hasText: 'Efua Owusu' })
     await page.assertVisible(efua.getByText('Not invoiced'))
-    // Opening the family shows each learner on their own line with their plan.
-    await efua.getByRole('button').click()
-    const efuaPanel = page.getByRole('dialog', { name: 'Efua Owusu' })
-    const lines = efuaPanel.getByTestId('family-learner-lines')
-    await page.assertVisible(lines.getByText('Kwesi Owusu'))
-    await page.assertVisible(lines.getByText('Abena Owusu'))
-    await page.assertVisible(lines.getByText(`${level.name} · ${plan.name}`).first())
-    await page.keyboard.press('Escape')
-    await page.assertNotExists(efuaPanel)
-    const kofi = page.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' })
+    await page.assertVisible(efua.getByText('Kwesi Owusu'))
+    await page.assertVisible(efua.getByText('Abena Owusu'))
+    await page.assertVisible(efua.getByText(`${level.name} · ${plan.name}`).first())
+    const kofi = page.getByTestId('finance-family').filter({ hasText: 'Kofi Mensah' })
     await page.assertVisible(kofi.getByText('Part paid'))
+    // Searching by a learner's name finds their family.
+    await page.getByLabel('Search families').fill('abena')
+    await page.assertVisible(efua)
+    await page.assertNotExists(kofi)
+    await page.getByLabel('Search families').fill('')
 
     // The defaulters list: everyone who still owes, biggest balance first, with contacts.
     const download = page.waitForEvent('download')
@@ -154,8 +154,7 @@ test.group('Finance', (group) => {
       `,${(third / 100).toFixed(2)},${((mensah.purchase.totalAmount - third) / 100).toFixed(2)},Yes`
     )
 
-    await efua.getByRole('button').click()
-    await efuaPanel.getByRole('button', { name: 'Email invoice to Efua Owusu' }).click()
+    await efua.getByRole('button', { name: 'Email invoice to Efua Owusu' }).click()
     await page.assertVisible(page.getByText(/Invoice INV-\d+ emailed to efua@example.com/))
     await page.assertVisible(efua.getByText('Invoice sent', { exact: true }))
 
@@ -189,7 +188,6 @@ test.group('Finance', (group) => {
 
     // From Finance, the family's row opens its sign-up.
     const page = await visit(route('finance.index'))
-    await page.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' }).getByRole('button').click()
     await page.getByRole('link', { name: "Open Kofi Mensah's sign-up" }).click()
     const drawer = page.getByRole('dialog')
     await page.assertVisible(drawer.getByText('Kofi Mensah').first())
@@ -219,8 +217,26 @@ test.group('Finance', (group) => {
 
     const finance = await visit(route('finance.index'))
     await finance.getByRole('radiogroup').getByText('Paid (1)').click()
-    const row = finance.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' })
-    await finance.assertVisible(row.locator('.mantine-Badge-label', { hasText: 'Paid' }))
+    const row = finance.getByTestId('finance-family').filter({ hasText: 'Kofi Mensah' })
+    await finance.assertVisible(row.getByText('Paid', { exact: true }))
+  })
+
+  test('administrators set how parents pay in Settings', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const { admin, school } = await seedFinance()
+    await browserContext.loginAs(admin)
+
+    const page = await visit(route('swim_years.index'))
+    const form = page.locator('form', { has: page.getByLabel('How parents pay') })
+    await form.getByLabel('How parents pay').fill('Vodafone Cash 020 111 2222')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await page.assertVisible(page.getByText('Saved how parents pay.'))
+    await school.refresh()
+    assert.equal(school.paymentInstructions, 'Vodafone Cash 020 111 2222')
   })
 
   test('only administrators see Finance', async ({ assert, visit, route, browserContext }) => {
@@ -234,5 +250,9 @@ test.group('Finance', (group) => {
     await page.assertNotExists(page.getByRole('link', { name: 'Finance', exact: true }))
     const response = await page.goto(route('finance.index'))
     assert.equal(response?.status(), 403)
+    // Head coaches manage Settings, but how parents pay belongs to Finance.
+    await page.goto(route('swim_years.index'))
+    await page.assertVisible(page.getByRole('heading', { name: 'School settings' }))
+    await page.assertNotExists(page.getByText('How parents pay'))
   })
 })

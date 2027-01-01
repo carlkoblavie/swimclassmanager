@@ -1,10 +1,9 @@
 import { Form, Link } from '@adonisjs/inertia/react'
 import { router } from '@inertiajs/react'
 import {
-  Badge,
+  ActionIcon,
   Button,
   Card,
-  Drawer,
   Container,
   Group,
   NativeSelect,
@@ -12,11 +11,11 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  Textarea,
+  TextInput,
   Title,
-  UnstyledButton,
+  Tooltip,
 } from '@mantine/core'
-import { IconChevronRight, IconDownload, IconMail } from '@tabler/icons-react'
+import { IconChevronRight, IconDownload, IconMail, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
@@ -45,14 +44,13 @@ type PageProps = InertiaProps<{
   totals: Totals
   families: Family[]
   withdrawn: { totals: Totals; families: Family[] }
-  paymentInstructions: string
 }>
 
-const STATUS: Record<FamilyStatus, { label: string; color: string }> = {
-  paid: { label: 'Paid', color: 'green' },
-  part_paid: { label: 'Part paid', color: 'yellow' },
-  invoice_sent: { label: 'Invoice sent', color: 'blue' },
-  not_invoiced: { label: 'Not invoiced', color: 'gray' },
+const STATUS: Record<FamilyStatus, string> = {
+  paid: 'Paid',
+  part_paid: 'Part paid',
+  invoice_sent: 'Invoice sent',
+  not_invoiced: 'Not invoiced',
 }
 
 function cedis(minor: number) {
@@ -60,6 +58,22 @@ function cedis(minor: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`
+}
+
+/** Whether a family matches a search by its name, learners, contacts or invoice number. */
+function matches(family: Family, query: string) {
+  const text = [
+    family.contactName,
+    family.contactEmail,
+    family.contactPhone,
+    family.whatsapp ?? '',
+    family.invoiceReference ?? '',
+    ...family.lines.map((line) => line.name),
+  ]
+    .join(' ')
+    .toLowerCase()
+  // Phone numbers match with or without their spaces.
+  return text.includes(query) || text.replaceAll(' ', '').includes(query.replaceAll(' ', ''))
 }
 
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
@@ -81,163 +95,128 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
   )
 }
 
-function StatusBadge({ family }: { family: Family }) {
-  const status = STATUS[family.status]
+/** A status as a coloured dot and a word, so the only strong colour per family is its balance. */
+function Status({ family }: { family: Family }) {
   return (
-    <Badge color={status.color} variant="light" radius="sm" size="sm">
-      {status.label}
-    </Badge>
+    <span className="finance-status">
+      <span className={`finance-dot finance-dot-${family.status}`} aria-hidden />
+      {STATUS[family.status]}
+    </span>
   )
+}
+
+/** Only part-paid families get a note per learner, in quiet text. */
+function lineState(family: Family, line: Family['lines'][number]) {
+  if (family.status !== 'part_paid') return ''
+  if (line.balance === 0) return 'Paid'
+  return line.balance < line.amount ? `${cedis(line.balance)} left` : 'Unpaid'
 }
 
 /**
- * One family on a single row (name, learners, what they owe, status), so a long list stays
- * scannable. Tapping it opens the details in a side panel.
+ * Families as a printed statement: each family's line (status, invoice, balance, actions) with
+ * its learners' plans and prices under it. Columns on wide screens, stacked on phones (app.css).
  */
-function FamilyRow({ family, onOpen }: { family: Family; onOpen: () => void }) {
-  return (
-    <Card withBorder radius="md" padding={0}>
-      <UnstyledButton
-        onClick={onOpen}
-        aria-haspopup="dialog"
-        px="md"
-        py="sm"
-        style={{ display: 'block', width: '100%' }}
-      >
-        <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
-          {/* What they owe sits beside the name, or under it on phones (see app.css). */}
-          <div className="family-row-body">
-            <div className="family-row-name">
-              <Text fw={700}>{family.contactName}</Text>
-              <Text size="xs" c="dimmed">
-                {family.lines.map((line) => line.name).join(', ')}
-              </Text>
-            </div>
-            <div className="family-row-amounts">
-              <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
-                {family.balance > 0 ? cedis(family.balance) : 'Paid up'}
-              </Text>
-              <StatusBadge family={family} />
-            </div>
-          </div>
-          <IconChevronRight
-            size={18}
-            aria-hidden
-            style={{ flexShrink: 0, color: 'var(--mantine-color-dimmed)' }}
-          />
-        </Group>
-      </UnstyledButton>
-    </Card>
-  )
-}
+function Statement({ families }: { families: Family[] }) {
+  const billed = families.reduce((sum, family) => sum + family.billed, 0)
+  const balance = families.reduce((sum, family) => sum + family.balance, 0)
+  const learners = families.reduce((sum, family) => sum + family.lines.length, 0)
 
-/** A family's learner lines, totals, invoice and actions, in a panel from the right. */
-function FamilyDrawer({ family, onClose }: { family: Family | null; onClose: () => void }) {
   return (
-    <Drawer
-      opened={family !== null}
-      onClose={onClose}
-      position="right"
-      size={480}
-      padding="lg"
-      title={family && <Text fw={800}>{family.contactName}</Text>}
-    >
-      {family && (
-        <Stack gap="md">
-          <Group justify="space-between" align="center" gap="xs">
-            <div>
-              <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
-                {family.balance > 0 ? cedis(family.balance) : 'Paid up'}
-              </Text>
-            </div>
-            <StatusBadge family={family} />
-          </Group>
-          <Stack gap={8} data-testid="family-learner-lines">
-            {family.lines.map((line) => (
-              <Group
-                key={line.learnerId}
-                justify="space-between"
-                align="flex-start"
-                gap="xs"
-                wrap="nowrap"
-              >
-                <div style={{ minWidth: 0 }}>
-                  <Text size="sm" fw={600}>
-                    {line.name}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {line.plan}
-                  </Text>
-                </div>
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <Text size="sm" fw={600}>
-                    {cedis(line.amount)}
-                  </Text>
-                  {/* With one learner, the family's Owes above says the same. */}
-                  {family.lines.length > 1 && line.balance > 0 && line.balance < line.amount && (
-                    <Text size="xs" c="orange.8">
-                      Owes {cedis(line.balance)}
-                    </Text>
-                  )}
-                  {line.balance === 0 && (
-                    <Text size="xs" c="green.8">
-                      Paid
-                    </Text>
-                  )}
-                </div>
-              </Group>
-            ))}
-          </Stack>
-          <div style={{ borderTop: '1px solid var(--mantine-color-gray-2)', paddingTop: 12 }}>
-            <Text size="xs" c="dimmed">
-              Billed {cedis(family.billed)} · Paid {cedis(family.paid)}
+    <Card withBorder radius="md" padding={0} className="finance-statement">
+      <div className="finance-head" aria-hidden>
+        <span>Family · learner</span>
+        <span>Level · plan</span>
+        <span className="r">Price</span>
+        <span className="r">Balance</span>
+        <span />
+      </div>
+      {families.map((family) => (
+        <div key={family.signupId} className="finance-group" data-testid="finance-family">
+          <div className="finance-family">
+            <Text fw={700} fz={15} className="finance-name">
+              {family.contactName}
             </Text>
-            {(family.invoiceReference || family.invoiceSentOn) && (
-              <Text size="xs" c="dimmed">
-                {family.invoiceReference}
-                {family.invoiceSentOn ? ` · Invoice sent ${family.invoiceSentOn}` : ''}
-              </Text>
-            )}
-          </div>
-          <Group gap="xs">
-            {family.balance > 0 && family.canEmailInvoice && (
-              <Form
-                route="signups.update"
-                routeParams={{ id: family.signupId }}
-                // Keeps the panel open after the invoice goes out.
-                options={{ preserveScroll: true, preserveState: true }}
-              >
-                {({ processing }) => (
-                  <>
-                    <input type="hidden" name="intent" value="email_invoice" />
-                    <Button
-                      type="submit"
-                      size="xs"
-                      variant={family.invoiceSentOn ? 'default' : 'filled'}
-                      leftSection={<IconMail size={14} />}
-                      loading={processing}
-                      aria-label={`Email invoice to ${family.contactName}`}
-                    >
-                      {family.invoiceSentOn ? 'Email again' : 'Email invoice'}
-                    </Button>
-                  </>
-                )}
-              </Form>
-            )}
-            <Button
-              component={Link}
-              href={`${urlFor('signups.index')}?signup=${family.signupId}`}
-              size="xs"
-              variant="subtle"
-              rightSection={<IconChevronRight size={14} />}
-              aria-label={`Open ${family.contactName}'s sign-up`}
+            <div className="finance-meta">
+              <Status family={family} />
+              {(family.invoiceReference || family.invoiceSentOn) && (
+                <span>
+                  {family.invoiceReference}
+                  {family.invoiceSentOn ? ` · sent ${family.invoiceSentOn}` : ''}
+                </span>
+              )}
+            </div>
+            <Text
+              fz={15}
+              fw={700}
+              c={family.balance > 0 ? 'orange.8' : 'green.8'}
+              className="finance-balance r"
             >
-              Sign-up
-            </Button>
-          </Group>
-        </Stack>
-      )}
-    </Drawer>
+              {family.balance > 0 ? cedis(family.balance) : 'Paid up'}
+            </Text>
+            <div className="finance-actions">
+              {family.balance > 0 && family.canEmailInvoice && (
+                <Form
+                  route="signups.update"
+                  routeParams={{ id: family.signupId }}
+                  options={{ preserveScroll: true, preserveState: true }}
+                >
+                  {({ processing }) => (
+                    <>
+                      <input type="hidden" name="intent" value="email_invoice" />
+                      <Tooltip label={family.invoiceSentOn ? 'Email again' : 'Email invoice'}>
+                        <ActionIcon
+                          type="submit"
+                          variant="subtle"
+                          color={family.invoiceSentOn ? 'gray' : 'teal'}
+                          radius="xl"
+                          loading={processing}
+                          aria-label={`Email invoice to ${family.contactName}`}
+                        >
+                          <IconMail size={17} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </>
+                  )}
+                </Form>
+              )}
+              <Tooltip label="Open sign-up">
+                <ActionIcon
+                  component={Link}
+                  href={`${urlFor('signups.index')}?signup=${family.signupId}`}
+                  variant="subtle"
+                  color="gray"
+                  radius="xl"
+                  aria-label={`Open ${family.contactName}'s sign-up`}
+                >
+                  <IconChevronRight size={17} />
+                </ActionIcon>
+              </Tooltip>
+            </div>
+          </div>
+          {family.lines.map((line) => (
+            <div key={line.learnerId} className="finance-line">
+              <span className="finance-learner">{line.name}</span>
+              <span className="finance-plan">{line.plan}</span>
+              <span className="finance-amount r">{cedis(line.amount)}</span>
+              <span className="finance-state r">{lineState(family, line)}</span>
+              <span className="finance-pad" />
+            </div>
+          ))}
+        </div>
+      ))}
+      <div className="finance-foot">
+        <span>
+          {families.length} {families.length === 1 ? 'family' : 'families'} · {learners}{' '}
+          {learners === 1 ? 'learner' : 'learners'}
+        </span>
+        <span>
+          Billed {cedis(billed)} · Balance{' '}
+          <Text span size="xs" fw={700} c={balance > 0 ? 'orange.8' : 'green.8'}>
+            {cedis(balance)}
+          </Text>
+        </span>
+      </div>
+    </Card>
   )
 }
 
@@ -248,11 +227,9 @@ export default function FinanceIndex({
   totals,
   families,
   withdrawn,
-  paymentInstructions,
 }: PageProps) {
   const [view, setView] = useState<'owing' | 'all' | 'paid' | 'withdrawn'>('owing')
-  // The family open in the side panel, looked up each render so it shows fresh data.
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
   const owing = families.filter((family) => family.balance > 0)
   const overdue = owing.filter((family) => family.overdue)
   const withdrawnOverdue = withdrawn.families.filter((family) => family.overdue)
@@ -264,9 +241,9 @@ export default function FinanceIndex({
         : view === 'withdrawn'
           ? withdrawn.families
           : families
-  // A family can be in both lists (one learner stays, one withdrew), so use the shown one.
-  const openFamily = shown.find((family) => family.signupId === openId) ?? null
   // The Withdrawn filter counts only what learners who left still owe.
+  const query = search.trim().toLowerCase()
+  const found = query ? shown.filter((family) => matches(family, query)) : shown
   const shownTotals = view === 'withdrawn' ? withdrawn.totals : totals
   const views = [
     { value: 'owing', label: `Owes money (${owing.length})` },
@@ -356,6 +333,15 @@ export default function FinanceIndex({
                 </Button>
               )}
             </Group>
+            {shown.length > 0 && (
+              <TextInput
+                aria-label="Search families"
+                placeholder="Search name, phone or invoice"
+                leftSection={<IconSearch size={16} />}
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+              />
+            )}
             {shown.length === 0 ? (
               <Text c="dimmed" size="sm">
                 {view === 'owing'
@@ -364,52 +350,16 @@ export default function FinanceIndex({
                     ? 'Nobody who withdrew still owes for this cycle.'
                     : 'Nobody has paid yet.'}
               </Text>
+            ) : found.length > 0 ? (
+              <Statement families={found} />
             ) : (
-              shown.map((family) => (
-                <FamilyRow
-                  key={family.signupId}
-                  family={family}
-                  onOpen={() => setOpenId(family.signupId)}
-                />
-              ))
+              <Text c="dimmed" size="sm">
+                No families match “{search.trim()}”.
+              </Text>
             )}
           </Stack>
         )}
-
-        <Card withBorder radius="md" padding="md">
-          <Form route="finance.payment_instructions" options={{ preserveScroll: true }}>
-            {({ errors, processing }) => (
-              <Stack gap="sm">
-                <div>
-                  <Text fw={700}>How parents pay</Text>
-                  <Text size="sm" c="dimmed">
-                    Printed on every invoice. For example, your MoMo number and name, or bank
-                    details.
-                  </Text>
-                </div>
-                <Textarea
-                  name="paymentInstructions"
-                  aria-label="How parents pay"
-                  defaultValue={paymentInstructions}
-                  autosize
-                  minRows={3}
-                  maxLength={1000}
-                  error={errors.paymentInstructions}
-                  placeholder={
-                    'MTN MoMo: 024 000 0000 (Swim Africa Ghana)\nUse the invoice number as the reference.'
-                  }
-                />
-                <Group justify="flex-end">
-                  <Button type="submit" size="xs" loading={processing}>
-                    Save
-                  </Button>
-                </Group>
-              </Stack>
-            )}
-          </Form>
-        </Card>
       </Stack>
-      <FamilyDrawer family={openFamily} onClose={() => setOpenId(null)} />
     </Container>
   )
 }

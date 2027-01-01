@@ -12,6 +12,7 @@ import {
   Stack,
   Switch,
   Text,
+  Textarea,
   TextInput,
   ThemeIcon,
   Title,
@@ -24,12 +25,14 @@ import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
 import LessonPhasesSettings from '~/components/lesson_phases_settings'
+import { Guard } from '~/utils/permissions'
 import type { LessonPhaseOption } from '~/utils/lesson_phases'
 
 type PageProps = InertiaProps<{
   swimYears: Data.SwimYear[]
   ageGroups: AgeGroup[]
   lessonPhases: LessonPhaseOption[]
+  paymentInstructions: string
 }>
 
 type AgeGroup = {
@@ -316,7 +319,12 @@ function SwimYearForm({ swimYear, onClose }: { swimYear?: Data.SwimYear; onClose
   )
 }
 
-export default function SwimYearsSettings({ swimYears, ageGroups, lessonPhases }: PageProps) {
+export default function SwimYearsSettings({
+  swimYears,
+  ageGroups,
+  lessonPhases,
+  paymentInstructions,
+}: PageProps) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [creatingAgeGroup, setCreatingAgeGroup] = useState(false)
@@ -572,6 +580,44 @@ export default function SwimYearsSettings({ swimYears, ageGroups, lessonPhases }
         </Stack>
 
         <LessonPhasesSettings phases={lessonPhases} />
+
+        <Guard for="finance.view">
+          <Stack gap="sm">
+            <div>
+              <Title order={2} fz="h3">
+                How parents pay
+              </Title>
+              <Text c="dimmed" size="sm" maw="70ch">
+                Printed on every invoice. For example, your MoMo number and name, or bank details.
+              </Text>
+            </div>
+            <Card padding="lg">
+              <Form route="finance.payment_instructions" options={{ preserveScroll: true }}>
+                {({ errors, processing }) => (
+                  <Stack gap="sm">
+                    <Textarea
+                      name="paymentInstructions"
+                      aria-label="How parents pay"
+                      defaultValue={paymentInstructions}
+                      autosize
+                      minRows={3}
+                      maxLength={1000}
+                      error={errors.paymentInstructions}
+                      placeholder={
+                        'MTN MoMo: 024 000 0000 (Swim Africa Ghana)\nUse the invoice number as the reference.'
+                      }
+                    />
+                    <Group justify="flex-end">
+                      <Button type="submit" size="xs" loading={processing}>
+                        Save
+                      </Button>
+                    </Group>
+                  </Stack>
+                )}
+              </Form>
+            </Card>
+          </Stack>
+        </Guard>
       </Stack>
     </Container>
   )

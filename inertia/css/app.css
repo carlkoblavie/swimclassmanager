@@ -1353,34 +1353,224 @@
   font-weight: 700;
 }
 
-/* Finance: a family's row keeps what they owe beside the name, and under it on phones. */
-.family-row-body {
+/* Finance: families as a grouped statement, with columns that stack on phones. */
+.finance-statement {
+  container-type: inline-size;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-head,
+.finance-family,
+.finance-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 120px 112px 76px;
+  gap: 14px;
+  align-items: baseline;
+  padding: 0 16px;
+}
+
+.finance-head {
+  padding-block: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--mantine-color-gray-6);
+  background: var(--mantine-color-gray-0);
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+
+.finance-statement .r {
+  text-align: right;
+}
+
+.finance-balance,
+.finance-amount {
+  white-space: nowrap;
+}
+
+.finance-group {
+  border-bottom: 1px solid var(--mantine-color-gray-3);
+}
+
+.finance-family {
+  padding-block: 8px 2px;
+}
+
+.finance-name {
+  overflow-wrap: anywhere;
+}
+
+.finance-meta {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
+  grid-column: 2 / 4;
   align-items: center;
-  gap: 0.5rem 0.75rem;
-  min-width: 0;
+  gap: 4px 10px;
+  font-size: 12.5px;
+  color: var(--mantine-color-gray-6);
 }
 
-.family-row-name {
-  flex: 1 1 14rem;
-  min-width: 0;
+.finance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--mantine-color-gray-7);
 }
 
-.family-row-amounts {
+.finance-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.finance-dot-paid {
+  background: var(--mantine-color-green-6);
+}
+
+.finance-dot-part_paid {
+  background: var(--mantine-color-yellow-6);
+}
+
+.finance-dot-invoice_sent {
+  background: var(--mantine-color-blue-6);
+}
+
+.finance-dot-not_invoiced {
+  box-shadow: inset 0 0 0 1.5px var(--mantine-color-gray-5);
+}
+
+.finance-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
+  align-self: center;
+  justify-content: flex-end;
 }
 
-@media (max-width: 48em) {
-  .family-row-name {
-    flex-basis: 100%;
+.finance-line {
+  padding-block: 3px;
+  font-size: 13px;
+  color: var(--mantine-color-gray-7);
+}
+
+.finance-line:last-child {
+  padding-bottom: 10px;
+}
+
+.finance-learner {
+  position: relative;
+  padding-left: 14px;
+  overflow-wrap: anywhere;
+}
+
+.finance-learner::before {
+  position: absolute;
+  top: 0.7em;
+  left: 2px;
+  width: 6px;
+  height: 1px;
+  content: '';
+  background: var(--mantine-color-gray-4);
+}
+
+.finance-plan,
+.finance-state {
+  color: var(--mantine-color-gray-6);
+}
+
+.finance-state {
+  font-size: 12px;
+}
+
+.finance-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: 12.5px;
+  color: var(--mantine-color-gray-6);
+  background: var(--mantine-color-gray-0);
+}
+
+@container (width < 860px) {
+  .finance-head,
+  .finance-family,
+  .finance-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px 112px 72px;
+    gap: 10px;
+  }
+}
+
+@container (width < 560px) {
+  .finance-head {
+    display: none;
   }
 
-  .family-row-amounts {
-    align-items: flex-start;
+  .finance-family {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    align-items: start;
+    padding: 10px 10px 4px 14px;
+  }
+
+  .finance-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .finance-meta {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .finance-balance {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* Under the balance, so learner amounts line up with it, with thumb-sized buttons. */
+  .finance-actions {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .finance-actions .mantine-ActionIcon-root {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .finance-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 3px 10px 3px 14px;
+  }
+
+  .finance-plan {
+    grid-column: 1;
+    grid-row: 2;
+    padding-left: 14px;
+    font-size: 12px;
+  }
+
+  .finance-amount {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .finance-state {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .finance-line:last-child {
+    padding-bottom: 12px;
+  }
+
+  .finance-pad {
+    display: none;
   }
 }
