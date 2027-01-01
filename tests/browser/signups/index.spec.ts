@@ -361,7 +361,8 @@ test.group('Sign-ups index', (group) => {
     await page.assertVisible(page.getByText('Age unknown · Male').last())
 
     // A blank date of birth keeps the placeholder while other fields change.
-    await page.getByRole('button', { name: 'Edit Dede Amuzu' }).click()
+    await page.getByRole('button', { name: 'More actions for Dede Amuzu' }).click()
+    await page.getByRole('menuitem', { name: 'Edit Dede' }).click()
     await page.getByLabel('Gender').selectOption('Female')
     await page.getByLabel('Medical information').fill('None')
     await page.getByRole('button', { name: 'Save' }).click()
@@ -372,7 +373,8 @@ test.group('Sign-ups index', (group) => {
     assert.equal(learner.medicalInfo, 'None')
 
     const birthDate = DateTime.now().minus({ years: 7, days: 10 }).toISODate()!
-    await page.getByRole('button', { name: 'Edit Dede Amuzu' }).click()
+    await page.getByRole('button', { name: 'More actions for Dede Amuzu' }).click()
+    await page.getByRole('menuitem', { name: 'Edit Dede' }).click()
     await page.getByLabel('Date of birth').fill(birthDate)
     await page.getByRole('button', { name: 'Save' }).click()
     await page.assertVisible(page.getByText('Age 7 · Female').last())
@@ -741,7 +743,10 @@ test.group('Sign-ups index', (group) => {
     await page.assertVisible(page.getByText('Offboarded Esi Boateng.'))
     await signup.refresh()
     assert.isNotNull(signup.closedAt)
-    await page.assertNotExists(page.getByRole('button', { name: /^More actions for / }))
+    // Learners who left can still be edited, but not offboarded again.
+    await page.getByRole('button', { name: 'More actions for Esi Boateng' }).click()
+    await page.assertVisible(page.getByRole('menuitem', { name: 'Edit Esi' }))
+    await page.assertNotExists(page.getByRole('menuitem', { name: /^Offboard/ }))
   })
 
   test('an admin withdraws a sign-up, then undoes one learner; a head coach can do neither', async ({
@@ -838,7 +843,10 @@ test.group('Sign-ups index', (group) => {
     const coachPage = await visit(`${route('signups.index')}?signup=${signup.id}`)
     await coachPage.assertVisible(coachPage.getByText('Left', { exact: false }).first())
     await coachPage.assertNotExists(
-      coachPage.getByRole('button', { name: /Offboard|Undo offboarding|More actions/ })
+      coachPage.getByRole('button', { name: /Offboard|Undo offboarding/ })
+    )
+    await coachPage.assertNotExists(
+      coachPage.getByRole('button', { name: 'More actions', exact: true })
     )
     const status = await sendPageRequest(
       coachPage,

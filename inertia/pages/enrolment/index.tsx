@@ -23,12 +23,12 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconDots, IconSearch, IconUserMinus } from '@tabler/icons-react'
+import { IconDots, IconSearch, IconStairs, IconUserMinus } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { InertiaProps, PlanUsageSummary, PlanWarning } from '~/types'
 import PlanUsage from '~/components/plans/plan_usage'
 import { urlFor } from '~/client'
-import { Guard, useCan } from '~/utils/permissions'
+import { useCan } from '~/utils/permissions'
 
 type CatalogStage = { id: number; name: string; position: number }
 type CatalogLevel = { id: number; name: string; stages: CatalogStage[] }
@@ -399,6 +399,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
   const [withdrawing, setWithdrawing] = useState<Learner | null>(null)
   // Withdrawing offboards the learner, so it's admin-only.
   const canWithdraw = useCan('learner.offboard')
+  const canPlace = useCan('enrolment.place')
 
   const levelOptions = useMemo(
     () => [...new Set(learners.map((learner) => learner.signupLevel.name))].sort(),
@@ -541,17 +542,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                         <StageBadges stages={learner.stages} />
                       </Box>
 
-                      <Guard for="enrolment.place">
-                        <Button
-                          variant="default"
-                          size="xs"
-                          onClick={() => setAssignLearner(learner)}
-                          style={{ flexShrink: 0 }}
-                        >
-                          {learner.stages.length > 0 ? 'Edit stages' : 'Assign stages'}
-                        </Button>
-                      </Guard>
-                      {canWithdraw && (
+                      {(canPlace || canWithdraw) && (
                         <Menu position="bottom-end" withinPortal>
                           <Menu.Target>
                             <ActionIcon
@@ -563,13 +554,24 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             </ActionIcon>
                           </Menu.Target>
                           <Menu.Dropdown>
-                            <Menu.Item
-                              color="red"
-                              leftSection={<IconUserMinus size={16} />}
-                              onClick={() => setWithdrawing(learner)}
-                            >
-                              Withdraw learner
-                            </Menu.Item>
+                            {canPlace && (
+                              <Menu.Item
+                                leftSection={<IconStairs size={16} />}
+                                onClick={() => setAssignLearner(learner)}
+                              >
+                                {learner.stages.length > 0 ? 'Edit stages' : 'Assign stages'}
+                              </Menu.Item>
+                            )}
+                            {canPlace && canWithdraw && <Menu.Divider />}
+                            {canWithdraw && (
+                              <Menu.Item
+                                color="red"
+                                leftSection={<IconUserMinus size={16} />}
+                                onClick={() => setWithdrawing(learner)}
+                              >
+                                Withdraw learner
+                              </Menu.Item>
+                            )}
                           </Menu.Dropdown>
                         </Menu>
                       )}

@@ -31,6 +31,7 @@ import {
   IconDots,
   IconSearch,
   IconUpload,
+  IconPencil,
   IconUserMinus,
   IconUserPlus,
 } from '@tabler/icons-react'
@@ -1239,14 +1240,6 @@ function SignupDrawer({
                           </div>
                           <Stack gap={4} align="flex-end">
                             <Group gap={4} wrap="nowrap">
-                              <Button
-                                variant="subtle"
-                                size="compact-sm"
-                                onClick={() => setEditing(learner.id)}
-                                aria-label={`Edit ${learner.firstName} ${learner.lastName}`}
-                              >
-                                Edit
-                              </Button>
                               {canOffboard && learner.offboarded && (
                                 <Button
                                   variant="subtle"
@@ -1257,29 +1250,38 @@ function SignupDrawer({
                                   Undo offboarding
                                 </Button>
                               )}
-                              {/* Offboarding is destructive, so it sits behind a menu. */}
-                              {canOffboard && !learner.offboarded && (
-                                <Menu position="bottom-end" withinPortal zIndex={1000}>
-                                  <Menu.Target>
-                                    <ActionIcon
-                                      variant="subtle"
-                                      color="gray"
-                                      aria-label={`More actions for ${learner.firstName} ${learner.lastName}`}
-                                    >
-                                      <IconDots size={18} />
-                                    </ActionIcon>
-                                  </Menu.Target>
-                                  <Menu.Dropdown>
-                                    <Menu.Item
-                                      color="red"
-                                      leftSection={<IconUserMinus size={16} />}
-                                      onClick={() => setOffboardingId(learner.id)}
-                                    >
-                                      Offboard {learner.firstName}
-                                    </Menu.Item>
-                                  </Menu.Dropdown>
-                                </Menu>
-                              )}
+                              {/* Edit first, then destructive Offboard below a divider. */}
+                              <Menu position="bottom-end" withinPortal zIndex={1000}>
+                                <Menu.Target>
+                                  <ActionIcon
+                                    variant="subtle"
+                                    color="gray"
+                                    aria-label={`More actions for ${learner.firstName} ${learner.lastName}`}
+                                  >
+                                    <IconDots size={18} />
+                                  </ActionIcon>
+                                </Menu.Target>
+                                <Menu.Dropdown>
+                                  <Menu.Item
+                                    leftSection={<IconPencil size={16} />}
+                                    onClick={() => setEditing(learner.id)}
+                                  >
+                                    Edit {learner.firstName}
+                                  </Menu.Item>
+                                  {canOffboard && !learner.offboarded && (
+                                    <>
+                                      <Menu.Divider />
+                                      <Menu.Item
+                                        color="red"
+                                        leftSection={<IconUserMinus size={16} />}
+                                        onClick={() => setOffboardingId(learner.id)}
+                                      >
+                                        Offboard {learner.firstName}
+                                      </Menu.Item>
+                                    </>
+                                  )}
+                                </Menu.Dropdown>
+                              </Menu>
                             </Group>
                             {learner.purchaseItem && !learner.offboarded && (
                               <Stack gap={4} align="flex-end">
