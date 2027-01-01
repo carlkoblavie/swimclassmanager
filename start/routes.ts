@@ -168,6 +168,11 @@ router
       .patch('signups/:id', [controllers.Signups, 'update'])
       .where('id', router.matchers.number())
       .as('signups.update')
+    // Putting learners already on a sign-up (such as imported ones) on a plan.
+    router
+      .post('signups/:id/plans', [controllers.Signups, 'addPlans'])
+      .where('id', router.matchers.number())
+      .as('signups.add_plans')
     // Correcting details after sign-up: the parent's contact, and each learner.
     router
       .patch('signups/:id/contact', [controllers.Signups, 'updateContact'])

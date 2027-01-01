@@ -61,6 +61,7 @@ export interface ApiDefinition {
     index: typeof routes['signups.index']
     register: typeof routes['signups.register']
     update: typeof routes['signups.update']
+    addPlans: typeof routes['signups.add_plans']
     updateContact: typeof routes['signups.update_contact']
   }
   customerPlans: {

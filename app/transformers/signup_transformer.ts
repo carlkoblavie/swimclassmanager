@@ -36,6 +36,7 @@ type EnrollmentPlanForDisplay = {
 
 type EnrollmentForDisplay = {
   status?: string
+  swimYearId?: number
   termId?: number | null
   $preloaded?: { termPayments?: TermPaymentForDisplay[]; plans?: EnrollmentPlanForDisplay[] }
 }
@@ -209,6 +210,10 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
             'swimmingExperience',
           ]),
           age: learner.age,
+          // Swim years the learner is enrolled in; "Add plan" offers only learners without one.
+          enrolledSwimYearIds: [
+            ...new Set(learnerEnrollmentRecords.map((enrollment) => enrollment.swimYearId)),
+          ],
           dateOfBirth: {
             raw: learner.dateOfBirth.toISODate(),
             formatted: learner.dateOfBirth.toFormat('dd LLL yyyy'),

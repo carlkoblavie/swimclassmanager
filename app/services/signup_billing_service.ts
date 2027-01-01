@@ -194,6 +194,8 @@ export default class SignupBillingService {
         .where('schoolId', schoolId)
         .where('learnerId', input.learnerId)
         .whereHas('learner', (learnerQuery) => learnerQuery.where('signupId', signupId))
+        // A learner can have an enrolment per swim year: take the one billed for this term.
+        .whereHas('termPayments', (payments) => payments.where('termId', input.termId))
         .preload('learner')
         .first()
 

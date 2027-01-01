@@ -56,6 +56,18 @@ export const updateSignupValidator = vine.create({
   sendReceipt: vine.boolean().optional(),
 })
 
+/** An admin putting learners already on a sign-up on a plan; a blank plan skips that learner. */
+export const addSignupPlansValidator = vine.create({
+  learners: vine
+    .array(
+      vine.object({
+        learnerId: vine.number().positive(),
+        planPublicId: vine.string().trim().optional(),
+      })
+    )
+    .minLength(1),
+})
+
 /** An admin correcting the parent's contact details on a sign-up. */
 export const updateSignupContactValidator = vine.create({
   contactName: vine.string().trim().minLength(1).maxLength(120),

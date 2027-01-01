@@ -42,6 +42,7 @@ export type ScannedRoutes = {
     'signup_imports.create': { paramsTuple?: []; params?: {} }
     'signup_imports.store': { paramsTuple?: []; params?: {} }
     'signups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'signups.add_plans': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'signups.update_contact': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learners.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'finance.index': { paramsTuple?: []; params?: {} }
@@ -272,6 +273,7 @@ export type ScannedRoutes = {
     'paystack_webhooks.store': { paramsTuple?: []; params?: {} }
     'signups.register': { paramsTuple?: []; params?: {} }
     'signup_imports.store': { paramsTuple?: []; params?: {} }
+    'signups.add_plans': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
     'enrolment.withdraw': { paramsTuple?: []; params?: {} }
     'enrolment.assign_stages': { paramsTuple?: []; params?: {} }

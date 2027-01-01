@@ -12,6 +12,7 @@ import SignupTransformer from '#transformers/signup_transformer'
 import { initializeCustomerPurchaseValidator } from '#validators/customer_purchase'
 import {
   SignupAdminIntent,
+  addSignupPlansValidator,
   recordPartPaymentValidator,
   storeSignupValidator,
   updateSignupContactValidator,
@@ -76,9 +77,45 @@ export default class SignupsController {
     return response.redirect().toRoute('signups.index')
   }
 
+  /** Puts learners already on the sign-up (such as imported ones) on a plan, adding them to its invoice. */
   @inject()
-  async index({ auth, inertia, request }: HttpContext, catalog: CustomerCatalogService) {
+  async addPlans(
+    { auth, params, request, response, session }: HttpContext,
+    purchases: CustomerPurchaseService
+  ) {
+    const school = await School.findOrFail(auth.getUserOrFail().activeSchoolId!)
+    const { learners } = await request.validateUsing(addSignupPlansValidator)
+    const choices = learners.flatMap((learner) =>
+      learner.planPublicId
+        ? [{ learnerId: learner.learnerId, planPublicId: learner.planPublicId }]
+        : []
+    )
+
+    try {
+      const count = await purchases.addPlans(school, Number(params.id), choices)
+      session.flash(
+        'success',
+        `Added ${count} learner${count === 1 ? '' : 's'} to the invoice. Email it when you're ready.`
+      )
+    } catch (error) {
+      if (error instanceof CustomerPurchaseException) {
+        session.flash('error', error.message)
+        return response.redirect().back()
+      }
+      throw error
+    }
+
+    return response.redirect().back()
+  }
+
+  @inject()
+  async index(
+    { auth, inertia, request }: HttpContext,
+    catalog: CustomerCatalogService,
+    purchases: CustomerPurchaseService
+  ) {
     const user = auth.getUserOrFail()
+    const school = await School.findOrFail(user.activeSchoolId!)
 
     const signups = await Signup.query()
       .where('schoolId', user.activeSchoolId!)
@@ -101,7 +138,14 @@ export default class SignupsController {
       .orderBy('created_at', 'desc')
 
     // What staff can sign a learner up for: the plans the website sells.
-    const offer = await catalog.plansFor(await School.findOrFail(user.activeSchoolId!))
+    const offer = await catalog.plansFor(school)
+    // The cycle "Add plan" bills learners already on a sign-up for, if one is left.
+    const planCycle = await purchases.planCycle(school).catch((error) => {
+      if (error instanceof CustomerPurchaseException) {
+        return null
+      }
+      throw error
+    })
 
     return inertia.render('signups/index', {
       signups: SignupTransformer.transform(signups),
@@ -113,6 +157,9 @@ export default class SignupsController {
         })),
       })),
       registrationOpen: offer.swimYear !== null,
+      planCycle: planCycle
+        ? { swimYearId: planCycle.swimYear.id, name: planCycle.term.name }
+        : null,
       // Finance links to a family's sign-up with ?signup=<id> to open its drawer.
       openSignupId: Number(request.qs().signup) || null,
     })

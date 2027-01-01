@@ -490,4 +490,75 @@ test.group('Sign-ups index', (group) => {
     )
     await page.assertVisible(page.getByText('Yaw Owusu').first())
   })
+
+  test('an admin puts imported learners on a plan, which bills them on one invoice', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    const { term } = await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    // Like an imported family: learners on the sign-up, but no plan or invoice.
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Akua Boateng',
+      contactEmail: 'akua@example.com',
+      contactPhone: '0244000222',
+      whatsapp: '0244000222',
+    })
+    const learner = (firstName: string) =>
+      signup.related('learners').create({
+        firstName,
+        lastName: 'Boateng',
+        dateOfBirth: DateTime.fromISO('2018-02-03'),
+        gender: 'Female',
+        nationality: 'Ghanaian',
+        residentialLocation: 'Accra',
+        medicalInfo: 'None',
+      })
+    const efua = await learner('Efua')
+    const esi = await learner('Esi')
+    await browserContext.loginAs(user)
+
+    const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
+    const card = page.getByTestId('add-plan-card')
+    // Only Efua gets a plan; Esi is left on "No plan" and stays unbilled.
+    await card.getByLabel('Efua Boateng').selectOption(plan.publicId)
+    await card.getByRole('button', { name: 'Add to invoice' }).click()
+    await page.assertVisible(page.getByText('Added 1 learner to the invoice.'))
+
+    const purchase = await Purchase.query()
+      .where('signupId', signup.id)
+      .preload('items')
+      .firstOrFail()
+    assert.equal(purchase.status, PurchaseStatus.PENDING)
+    assert.deepEqual(
+      purchase.items.map((item) => item.learnerId),
+      [efua.id]
+    )
+    const payment = await TermPayment.query()
+      .whereHas('enrollment', (enrollments) => enrollments.where('learnerId', efua.id))
+      .firstOrFail()
+    assert.equal(payment.termId, term.id)
+    assert.equal(payment.amount, purchase.totalAmount)
+    assert.isNull(await Enrollment.findBy('learnerId', esi.id))
+
+    // Efua now has a plan, so only Esi is offered; her plan joins the same unsent invoice.
+    await page.assertNotExists(card.getByLabel('Efua Boateng'))
+    await card.getByLabel('Esi Boateng').selectOption(plan.publicId)
+    await card.getByRole('button', { name: 'Add to invoice' }).click()
+    await page.assertVisible(page.getByText('Added 1 learner to the invoice.'))
+    await page.assertNotExists(page.getByTestId('add-plan-card'))
+
+    const purchases = await Purchase.query().where('signupId', signup.id).preload('items')
+    assert.lengthOf(purchases, 1)
+    assert.lengthOf(purchases[0].items, 2)
+    assert.equal(purchases[0].totalAmount, payment.amount * 2)
+  })
 })

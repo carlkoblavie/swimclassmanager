@@ -32,8 +32,11 @@ type PageProps = InertiaProps<{
   signups: Data.Signup[]
   planGroups: { group: string; items: { value: string; label: string }[] }[]
   registrationOpen: boolean
+  planCycle: PlanCycle | null
   openSignupId: number | null
 }>
+
+type PlanCycle = { swimYearId: number; name: string }
 
 type Signup = Data.Signup
 type Learner = Signup['learners'][number]
@@ -766,14 +769,76 @@ function RegisterDrawer({
   )
 }
 
+/**
+ * Puts learners who have no plan this swim year (such as imported ones) on a plan for the
+ * cycle, which bills them on the family's invoice like a website sign-up.
+ */
+function AddPlanCard({
+  signup,
+  learners,
+  planGroups,
+  planCycle,
+}: {
+  signup: Signup
+  learners: Learner[]
+  planGroups: PlanGroup[]
+  planCycle: PlanCycle
+}) {
+  return (
+    <Card withBorder radius="md" padding="md" data-testid="add-plan-card">
+      <Form
+        route="signups.add_plans"
+        routeParams={{ id: signup.id }}
+        options={{ preserveScroll: true, preserveState: true }}
+      >
+        {({ processing }) => (
+          <Stack gap="sm">
+            <div>
+              <Text fw={800}>Add plan</Text>
+              <Text size="sm" c="dimmed">
+                {learners.length === 1 ? 'This learner has' : 'These learners have'} no plan yet, so
+                nothing is billed. Choose a plan to bill {planCycle.name} on{' '}
+                {signup.billing.canMarkInvoiceSent
+                  ? `invoice ${signup.billing.invoiceReference}`
+                  : 'a new invoice'}
+                .
+              </Text>
+            </div>
+            {learners.map((learner, index) => (
+              <div key={learner.id}>
+                <input type="hidden" name={`learners[${index}][learnerId]`} value={learner.id} />
+                <NativeSelect
+                  name={`learners[${index}][planPublicId]`}
+                  label={`${learner.firstName} ${learner.lastName}`}
+                  data={[
+                    { value: '', label: learners.length === 1 ? 'Choose a plan' : 'No plan' },
+                    ...planGroups,
+                  ]}
+                />
+              </div>
+            ))}
+            <Button type="submit" loading={processing} fullWidth>
+              Add to invoice
+            </Button>
+          </Stack>
+        )}
+      </Form>
+    </Card>
+  )
+}
+
 function SignupDrawer({
   signup,
   opened,
   onClose,
+  planGroups,
+  planCycle,
 }: {
   signup: Signup | null
   opened: boolean
   onClose: () => void
+  planGroups: PlanGroup[]
+  planCycle: PlanCycle | null
 }) {
   const primaryLearner = signup?.learners[0]
   const isEnquiry = signup?.billing.isEnquiry ?? false
@@ -789,6 +854,12 @@ function SignupDrawer({
   // Which card is being edited: the contact, or a learner by id.
   const [editing, setEditing] = useState<'contact' | number | null>(null)
   const stopEditing = () => setEditing(null)
+  const planlessLearners =
+    planCycle && planGroups.length > 0
+      ? (signup?.learners.filter(
+          (learner) => !learner.enrolledSwimYearIds.includes(planCycle.swimYearId)
+        ) ?? [])
+      : []
 
   const paymentLearner = signup?.learners.find((learner) => String(learner.id) === paymentLearnerId)
   const paymentEligibleLearners =
@@ -908,6 +979,16 @@ function SignupDrawer({
                 </Group>
               </Stack>
             </Card>
+
+            {planCycle && planlessLearners.length > 0 && (
+              <AddPlanCard
+                key={signup.id}
+                signup={signup}
+                learners={planlessLearners}
+                planGroups={planGroups}
+                planCycle={planCycle}
+              />
+            )}
 
             {(signup.billing.canMarkInvoiceSent ||
               signup.billing.canMarkPaid ||
@@ -1214,6 +1295,7 @@ export default function SignupsIndex({
   signups,
   planGroups,
   registrationOpen,
+  planCycle,
   openSignupId,
 }: PageProps) {
   const [registering, setRegistering] = useState(false)
@@ -1523,6 +1605,8 @@ export default function SignupsIndex({
         signup={selectedSignup}
         opened={selectedSignup !== null}
         onClose={() => setSelectedSignupId(null)}
+        planGroups={planGroups}
+        planCycle={planCycle}
       />
     </Container>
   )

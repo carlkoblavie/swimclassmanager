@@ -234,6 +234,12 @@ const routes = {
     tokens: [{"old":"/signups/:id","type":0,"val":"signups","end":""},{"old":"/signups/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['signups.update']['types'],
   },
+  'signups.add_plans': {
+    methods: ["POST"],
+    pattern: '/signups/:id/plans',
+    tokens: [{"old":"/signups/:id/plans","type":0,"val":"signups","end":""},{"old":"/signups/:id/plans","type":1,"val":"id","end":""},{"old":"/signups/:id/plans","type":0,"val":"plans","end":""}],
+    types: placeholder as Registry['signups.add_plans']['types'],
+  },
   'signups.update_contact': {
     methods: ["PATCH"],
     pattern: '/signups/:id/contact',

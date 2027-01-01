@@ -463,6 +463,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'signups.add_plans': {
+    methods: ["POST"]
+    pattern: '/signups/:id/plans'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/signup').addSignupPlansValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/signup').addSignupPlansValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['addPlans']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['addPlans']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'signups.update_contact': {
     methods: ["PATCH"]
     pattern: '/signups/:id/contact'

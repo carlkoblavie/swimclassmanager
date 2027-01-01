@@ -16,6 +16,7 @@ import PlanCatalogLookup, { type CatalogEntry } from '#services/plan_catalog_loo
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { PaymentStatus } from '#values/payment_status'
 import { PurchaseStatus } from '#values/purchase_status'
+import type Learner from '#models/learner'
 import type Level from '#models/level'
 import type School from '#models/school'
 import type Term from '#models/term'
@@ -121,6 +122,115 @@ export default class CustomerPurchaseService {
 
     await signup.load('learners')
     return signup
+  }
+
+  /** The swim year and cycle a plan bought today is for; throws when none is left. */
+  async planCycle(school: School): Promise<{ swimYear: SwimYear; term: Term }> {
+    const swimYear = await this.loadSwimYear(school)
+    const [term] = this.billableTerms((swimYear.$preloaded as { terms?: Term[] }).terms ?? [])
+    return { swimYear, term }
+  }
+
+  /**
+   * Puts learners already on a sign-up (such as imported ones) on a plan for the cycle a
+   * purchase is for today, the same way a registration does. They join the family's open
+   * invoice when it hasn't been sent yet, else a new one. Learners already enrolled in the
+   * swim year are refused: renewing them is a different step.
+   */
+  async addPlans(
+    school: School,
+    signupId: number,
+    choices: { learnerId: number; planPublicId: string }[]
+  ): Promise<number> {
+    if (choices.length === 0) {
+      throw new CustomerPurchaseException('Choose a plan for at least one learner.')
+    }
+
+    const signup = await Signup.query()
+      .where('id', signupId)
+      .where('schoolId', school.id)
+      .preload('learners')
+      .firstOrFail()
+    const { swimYear, term } = await this.planCycle(school)
+    const billableTerms = [term]
+    const learners = choices.map((choice) => {
+      const learner = signup.learners.find((candidate) => candidate.id === choice.learnerId)
+      if (!learner) {
+        throw new CustomerPurchaseException('This learner is not part of the selected sign-up.')
+      }
+      return learner
+    })
+    const enrolled = await Enrollment.query()
+      .whereIn(
+        'learnerId',
+        learners.map((learner) => learner.id)
+      )
+      .where('swimYearId', swimYear.id)
+      .preload('learner')
+      .first()
+    if (enrolled) {
+      throw new CustomerPurchaseException(
+        `${enrolled.learner.firstName} ${enrolled.learner.lastName} already has a plan this swim year.`
+      )
+    }
+
+    const entries = await this.catalog.resolve(
+      school,
+      choices.map((choice) => choice.planPublicId)
+    )
+
+    await db.transaction(async (trx) => {
+      const latest = await Purchase.query({ client: trx })
+        .where('signupId', signup.id)
+        .orderBy('createdAt', 'desc')
+        .first()
+      const purchase =
+        latest &&
+        latest.status === PurchaseStatus.PENDING &&
+        !latest.invoiceSentAt &&
+        latest.swimYearId === swimYear.id
+          ? latest
+          : await Purchase.create(
+              {
+                schoolId: school.id,
+                signupId: signup.id,
+                swimYearId: swimYear.id,
+                status: PurchaseStatus.PENDING,
+                totalAmount: 0,
+                currency: 'GHS',
+              },
+              { client: trx }
+            )
+
+      let totalAmount = purchase.totalAmount
+      for (const [index, choice] of choices.entries()) {
+        const { itemAmount } = await this.purchaseLearner({
+          school,
+          signup,
+          purchase,
+          swimYear,
+          billableTerms,
+          learner: learners[index],
+          entry: entries.get(choice.planPublicId),
+          reservedUntil: null,
+          trx,
+        })
+        totalAmount += itemAmount
+      }
+
+      purchase.useTransaction(trx)
+      purchase.merge({ totalAmount })
+      await purchase.save()
+
+      // A family with a plan is no longer an enquiry, so it can't stay closed.
+      if (signup.closedAt) {
+        signup.useTransaction(trx)
+        signup.closedAt = null
+        await signup.save()
+      }
+    })
+
+    return choices.length
   }
 
   async initialize(
@@ -429,22 +539,27 @@ export default class CustomerPurchaseService {
   }
 
   /**
-   * One learner's share of a purchase: the learner, their pending enrolment
+   * One learner's share of a purchase: the learner (created from `learnerInput`, or an
+   * existing `learner` on the sign-up), their pending enrolment
    * on the bought level, a pending payment per billable term, the purchase
    * item, and one `enrollment_plans` row per billable term for the bought
    * plan. Capacity is always checked on the plan's level.
    */
-  private async purchaseLearner(input: {
-    school: School
-    signup: Signup
-    purchase: Purchase
-    swimYear: SwimYear
-    billableTerms: Term[]
-    learnerInput: LearnerInput
-    entry: CatalogEntry | undefined
-    reservedUntil: DateTime | null
-    trx: TransactionClientContract
-  }): Promise<{ level: Level; itemAmount: number }> {
+  private async purchaseLearner(
+    input: {
+      school: School
+      signup: Signup
+      purchase: Purchase
+      swimYear: SwimYear
+      billableTerms: Term[]
+      entry: CatalogEntry | undefined
+      reservedUntil: DateTime | null
+      trx: TransactionClientContract
+    } & ({ learnerInput: LearnerInput } | { learner: Learner })
+  ): Promise<{
+    level: Level
+    itemAmount: number
+  }> {
     const { school, signup, purchase, swimYear, billableTerms, entry, trx } = input
     if (!entry) {
       throw new CustomerPurchaseException('One or more selected levels are not available.')
@@ -456,9 +571,10 @@ export default class CustomerPurchaseService {
 
     await this.assertCapacityAvailable(level, swimYear.id, trx)
 
-    const learner = await signup
-      .related('learners')
-      .create(this.learnerAttributes(input.learnerInput))
+    const learner =
+      'learner' in input
+        ? input.learner
+        : await signup.related('learners').create(this.learnerAttributes(input.learnerInput))
     learner.useTransaction(trx)
 
     const enrollment = await Enrollment.create(
