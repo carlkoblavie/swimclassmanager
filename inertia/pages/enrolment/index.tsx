@@ -6,6 +6,7 @@ import {
   Avatar,
   Badge,
   Box,
+  Card,
   Button,
   Checkbox,
   Container,
@@ -93,9 +94,9 @@ function WithdrawModal({ learner, onClose }: { learner: Learner | null; onClose:
           {({ processing, errors }) => (
             <Stack gap="md">
               <Text size="sm">
-                They come off their class and every lesson from today. Anything they still owe
-                stays owed and shows under Finance’s Withdrawn filter. Past lessons, attendance
-                and details are kept, and you can undo it from their sign-up.
+                They come off their class and every lesson from today. Anything they still owe stays
+                owed and shows under Finance’s Withdrawn filter. Past lessons, attendance and
+                details are kept, and you can undo it from their sign-up.
               </Text>
               <Textarea
                 name="reason"
@@ -130,7 +131,7 @@ function learnerProgress(learner: Learner): Progress {
 function StageBadges({ stages }: { stages: AssignedStage[] }) {
   if (stages.length === 0) {
     return (
-      <Text size="sm" c="dimmed">
+      <Text size="xs" c="dimmed">
         No stages assigned
       </Text>
     )
@@ -139,12 +140,12 @@ function StageBadges({ stages }: { stages: AssignedStage[] }) {
   return (
     <Group gap={6} wrap="wrap" align="center">
       {levelName && (
-        <Text size="sm" fw={600} c="gray.7">
+        <Text size="xs" fw={600} c="gray.7">
           {levelName}:
         </Text>
       )}
       {stages.map((stage) => (
-        <Badge key={stage.levelStageId} color="aqua" variant="light" radius="sm">
+        <Badge key={stage.levelStageId} color="aqua" variant="light" radius="sm" size="sm">
           {stage.name}
         </Badge>
       ))}
@@ -487,13 +488,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
               </Group>
             </Group>
 
-            <Box
-              style={{
-                border: '1px solid var(--mantine-color-gray-2)',
-                borderRadius: 12,
-                overflow: 'hidden',
-              }}
-            >
+            <Card withBorder radius="md" padding={0}>
               <Stack gap={0}>
                 {visible.length === 0 ? (
                   <Text c="dimmed" size="sm" p="lg">
@@ -504,15 +499,12 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                     <Group
                       key={learner.enrollmentId}
                       justify="space-between"
-                      className="learner-row"
+                      className="learner-row list-row"
                       align="center"
-                      p="md"
-                      px="lg"
                       gap="md"
-                      style={{ borderTop: '1px solid var(--mantine-color-gray-2)' }}
                     >
                       <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
-                        <Avatar radius="xl" color="aqua">
+                        <Avatar radius="xl" color="aqua" size="md">
                           {learner.initials}
                         </Avatar>
                         <Box style={{ minWidth: 0 }}>
@@ -521,13 +513,14 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             route="learners.show"
                             routeParams={{ id: learner.id }}
                             fw={700}
+                            fz={15}
                             c="dark"
                             underline="hover"
                             style={{ display: 'block' }}
                           >
                             {learner.name}
                           </Anchor>
-                          <Text size="sm" c="dimmed">
+                          <Text size="xs" c="dimmed">
                             {learner.signupLevel.name}
                             {learner.plan
                               ? ` · ${learner.plan.name} · ${learner.plan.price}`
@@ -551,6 +544,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                       <Guard for="enrolment.place">
                         <Button
                           variant="default"
+                          size="xs"
                           onClick={() => setAssignLearner(learner)}
                           style={{ flexShrink: 0 }}
                         >
@@ -563,7 +557,6 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             <ActionIcon
                               variant="subtle"
                               color="gray"
-                              size="lg"
                               aria-label={`More actions for ${learner.name}`}
                             >
                               <IconDots size={18} />
@@ -584,7 +577,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                   ))
                 )}
               </Stack>
-            </Box>
+            </Card>
           </>
         )}
       </Stack>

@@ -1049,18 +1049,35 @@
   }
 }
 
+/* Lists shown as tables (Sign-ups, Learners), with the same header and row spacing as Finance. */
+.list-head {
+  padding: 10px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--mantine-color-gray-6);
+  background: var(--mantine-color-gray-0);
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+
+.list-row {
+  padding: 10px 16px;
+}
+
+.list-row + .list-row {
+  border-top: 1px solid var(--mantine-color-gray-2);
+}
+
 /* Sign-ups table rows */
 .signup-row {
+  border: 0;
   overflow-wrap: anywhere;
   transition: background 0.12s ease;
 }
 
 .signup-row:hover {
   background: var(--mantine-color-gray-0);
-}
-
-.signup-row:last-of-type {
-  border-bottom: 0 !important;
 }
 
 .signup-row .mantine-Badge-root,

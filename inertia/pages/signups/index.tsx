@@ -1627,7 +1627,7 @@ export default function SignupsIndex({
   }
 
   return (
-    <Container size="xl" py="xl">
+    <Container size="lg" py="xl">
       <Stack gap="lg">
         <Group justify="space-between" align="flex-start">
           <div>
@@ -1710,19 +1710,10 @@ export default function SignupsIndex({
             </Text>
           ) : (
             <Stack gap={0}>
-              <SimpleGrid
-                cols={5}
-                spacing={0}
-                px="md"
-                py="sm"
-                visibleFrom="md"
-                style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}
-              >
+              <SimpleGrid cols={5} spacing="sm" visibleFrom="md" className="list-head">
                 {['Learner', 'Registered by', 'Programme & level', 'Total', 'Status'].map(
                   (heading) => (
-                    <Text key={heading} size="xs" tt="uppercase" fw={800} c="dimmed">
-                      {heading}
-                    </Text>
+                    <span key={heading}>{heading}</span>
                   )
                 )}
               </SimpleGrid>
@@ -1739,15 +1730,11 @@ export default function SignupsIndex({
                     key={learner ? `${signup.id}-${learner.id}` : `inquiry-${signup.id}`}
                     component="button"
                     type="button"
-                    className="signup-row"
+                    className="signup-row list-row"
                     onClick={() => setSelectedSignupId(signup.id)}
-                    px="md"
-                    py="sm"
                     style={{
                       width: '100%',
                       textAlign: 'left',
-                      border: 0,
-                      borderBottom: '1px solid var(--mantine-color-gray-2)',
                       background: 'transparent',
                       cursor: 'pointer',
                     }}
@@ -1760,7 +1747,7 @@ export default function SignupsIndex({
                           </Indicator>
                         )}
                         <div>
-                          <Text fw={700}>
+                          <Text fw={700} fz={15}>
                             {learner
                               ? `${learner.firstName} ${learner.lastName}`
                               : display.contactName}
@@ -1774,7 +1761,9 @@ export default function SignupsIndex({
                       </Group>
 
                       <div>
-                        <Text fw={600}>{display.contactName}</Text>
+                        <Text size="sm" fw={600}>
+                          {display.contactName}
+                        </Text>
                         <Group gap={6} mt={4}>
                           <Badge
                             variant="light"
@@ -1793,7 +1782,9 @@ export default function SignupsIndex({
                       </div>
 
                       <div>
-                        <Text fw={600}>{program}</Text>
+                        <Text size="sm" fw={600}>
+                          {program}
+                        </Text>
                         <Group gap={6} mt={4}>
                           {level && (
                             <Badge variant="light" color="aqua" radius="sm" size="sm">
@@ -1809,7 +1800,9 @@ export default function SignupsIndex({
                       </div>
 
                       <div>
-                        <Text fw={800}>{totals.total}</Text>
+                        <Text size="sm" fw={700}>
+                          {totals.total}
+                        </Text>
                         <Text size="xs" c="dimmed">
                           {totals.sub}
                         </Text>

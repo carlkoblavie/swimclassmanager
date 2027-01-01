@@ -26,7 +26,7 @@ export default function PlanUsage({
 }) {
   return (
     <Group gap="xs" wrap="wrap">
-      {usage && <Text size="sm">{usageLine(usage)}</Text>}
+      {usage && <Text size="xs">{usageLine(usage)}</Text>}
       {warnings.map((warning) => (
         <Badge key={warning} variant="light" color={WARNING_PILLS[warning].color} size="sm">
           {WARNING_PILLS[warning].label(usage)}
