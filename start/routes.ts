@@ -182,10 +182,22 @@ router
       .patch('signups/learners/:id', [controllers.Learners, 'update'])
       .where('id', router.matchers.number())
       .as('learners.update')
+    // Offboarding writes off what a learner owes, so only administrators can do or undo it.
     router
       .post('signups/learners/:id/offboard', [controllers.Learners, 'offboard'])
       .where('id', router.matchers.number())
       .as('learners.offboard')
+      .use(middleware.authorize('learner.offboard'))
+    router
+      .post('signups/:id/withdraw', [controllers.Signups, 'withdraw'])
+      .where('id', router.matchers.number())
+      .as('signups.withdraw')
+      .use(middleware.authorize('learner.offboard'))
+    router
+      .delete('signups/learners/:id/offboard', [controllers.Learners, 'undoOffboarding'])
+      .where('id', router.matchers.number())
+      .as('learners.undo_offboard')
+      .use(middleware.authorize('learner.offboard'))
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

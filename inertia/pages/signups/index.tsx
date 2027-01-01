@@ -28,6 +28,7 @@ import { IconChevronRight, IconSearch, IconUpload, IconUserPlus } from '@tabler/
 import { useMemo, useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
+import { useCan } from '~/utils/permissions'
 
 type PageProps = InertiaProps<{
   signups: Data.Signup[]
@@ -832,38 +833,61 @@ function AddPlanCard({
  * Confirms offboarding a learner who is leaving: they come off classes, lessons from today
  * and Finance, and keep their history. What they still owe is written off, so it says so.
  */
-function OffboardModal({ learner, onClose }: { learner: Learner | null; onClose: () => void }) {
-  const owed = learner?.termPayments.reduce((total, payment) => total + payment.balance.raw, 0) ?? 0
+/**
+ * Confirms offboarding one learner, or withdrawing the whole sign-up (every learner still on
+ * it). They come off classes, lessons from today and Finance, and keep their history. What
+ * they still owe is written off, so it says so.
+ */
+function OffboardModal({
+  target,
+  onClose,
+}: {
+  target: { learner: Learner } | { signup: Signup; learners: Learner[] } | null
+  onClose: () => void
+}) {
+  const learners = target ? ('learner' in target ? [target.learner] : target.learners) : []
+  const owed = learners.flatMap((learner) =>
+    learner.termPayments
+      .filter((payment) => payment.balance.raw > 0)
+      .map(
+        (payment) => `${payment.balance.formatted} for ${learner.firstName}, ${payment.termName}`
+      )
+  )
+  const single = target && 'learner' in target ? target.learner : null
   return (
     <Modal
-      opened={learner !== null}
+      opened={target !== null}
       onClose={onClose}
-      title={learner ? `Offboard ${learner.firstName} ${learner.lastName}?` : ''}
+      title={
+        single
+          ? `Offboard ${single.firstName} ${single.lastName}?`
+          : target
+            ? 'Withdraw this sign-up?'
+            : ''
+      }
       centered
       withinPortal
       zIndex={2000}
     >
-      {learner && (
+      {target && (
         <Form
-          route="learners.offboard"
-          routeParams={{ id: learner.id }}
+          route={single ? 'learners.offboard' : 'signups.withdraw'}
+          routeParams={{ id: single ? single.id : 'signup' in target ? target.signup.id : 0 }}
           options={{ preserveScroll: true }}
           onSuccess={closeUnlessRefused(onClose)}
         >
           {({ processing, errors }) => (
             <Stack gap="md">
               <Text size="sm">
-                {learner.firstName} comes off their class and every lesson from today, and stops
-                being billed. Their past lessons, attendance, reflections and details are kept.
+                {single
+                  ? `${single.firstName} comes off their class and every lesson from today, and stops being billed.`
+                  : `${learners.map((learner) => learner.firstName).join(', ')} come off their classes and every lesson from today, stop being billed, and the sign-up closes.`}{' '}
+                Past lessons, attendance, reflections and details are kept, and you can undo it.
               </Text>
-              {owed > 0 && (
+              {owed.length > 0 && (
                 <Text size="sm" c="red.8" fw={600}>
-                  They still owe{' '}
-                  {learner.termPayments
-                    .filter((payment) => payment.balance.raw > 0)
-                    .map((payment) => `${payment.balance.formatted} for ${payment.termName}`)
-                    .join(', ')}
-                  . Offboarding writes this off, so record any payment first.
+                  Still owed: {owed.join('; ')}. Offboarding writes this off, so record any payment
+                  first.
                 </Text>
               )}
               <Textarea
@@ -879,7 +903,7 @@ function OffboardModal({ learner, onClose }: { learner: Learner | null; onClose:
                   Cancel
                 </Button>
                 <Button type="submit" color="red" loading={processing}>
-                  Offboard
+                  {single ? 'Offboard' : 'Withdraw sign-up'}
                 </Button>
               </Group>
             </Stack>
@@ -917,7 +941,11 @@ function SignupDrawer({
   // Which card is being edited: the contact, or a learner by id.
   const [editing, setEditing] = useState<'contact' | number | null>(null)
   const stopEditing = () => setEditing(null)
-  const [offboardingId, setOffboardingId] = useState<number | null>(null)
+  // Whom the offboard dialog is for: a learner by id, or the whole sign-up.
+  const [offboardingId, setOffboardingId] = useState<number | 'signup' | null>(null)
+  const stayingLearners = signup?.learners.filter((learner) => !learner.offboarded) ?? []
+  // Offboarding writes off what a learner owes, so only administrators can do or undo it.
+  const canOffboard = useCan('learner.offboard')
   const planlessLearners =
     planCycle && planGroups.length > 0
       ? (signup?.learners.filter(
@@ -1162,7 +1190,26 @@ function SignupDrawer({
                               >
                                 Edit
                               </Button>
-                              {!learner.offboarded && (
+                              {canOffboard && learner.offboarded && (
+                                <Form
+                                  route="learners.undo_offboard"
+                                  routeParams={{ id: learner.id }}
+                                  options={{ preserveScroll: true }}
+                                >
+                                  {({ processing }) => (
+                                    <Button
+                                      type="submit"
+                                      variant="subtle"
+                                      size="compact-sm"
+                                      loading={processing}
+                                      aria-label={`Undo offboarding ${learner.firstName} ${learner.lastName}`}
+                                    >
+                                      Undo offboarding
+                                    </Button>
+                                  )}
+                                </Form>
+                              )}
+                              {canOffboard && !learner.offboarded && (
                                 <Button
                                   variant="subtle"
                                   color="red"
@@ -1266,11 +1313,40 @@ function SignupDrawer({
                 )}
               </Card>
             </Stack>
+
+            {canOffboard && stayingLearners.length > 0 && (
+              <Stack gap={6}>
+                <Button
+                  variant="light"
+                  color="red"
+                  fullWidth
+                  onClick={() => setOffboardingId('signup')}
+                >
+                  Withdraw sign-up
+                </Button>
+                <Text size="xs" c="dimmed" ta="center">
+                  Offboards{' '}
+                  {stayingLearners.length === 1
+                    ? 'the learner'
+                    : `all ${stayingLearners.length} learners`}{' '}
+                  and closes the sign-up.
+                </Text>
+              </Stack>
+            )}
           </Stack>
         )}
       </Drawer>
       <OffboardModal
-        learner={signup?.learners.find((learner) => learner.id === offboardingId) ?? null}
+        target={(() => {
+          if (!signup || offboardingId === null) {
+            return null
+          }
+          if (offboardingId === 'signup') {
+            return { signup, learners: stayingLearners }
+          }
+          const learner = signup.learners.find((candidate) => candidate.id === offboardingId)
+          return learner ? { learner } : null
+        })()}
         onClose={() => setOffboardingId(null)}
       />
       {signup && (

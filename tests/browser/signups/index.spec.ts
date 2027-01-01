@@ -671,4 +671,106 @@ test.group('Sign-ups index', (group) => {
     assert.isNotNull(signup.closedAt)
     await page.assertNotExists(page.getByRole('button', { name: /^Offboard / }))
   })
+
+  test('an admin withdraws a sign-up, then undoes one learner; a head coach can do neither', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const headCoach = await UserFactory.apply('completed').create()
+    await joinSchool(headCoach, school, RoleName.HEAD_COACH)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    const { term } = await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Akua Boateng',
+      contactEmail: 'akua@example.com',
+      contactPhone: '0244000222',
+      whatsapp: '0244000222',
+    })
+    const learner = (firstName: string) =>
+      signup.related('learners').create({
+        firstName,
+        lastName: 'Boateng',
+        dateOfBirth: DateTime.fromISO('2018-02-03'),
+        gender: 'Female',
+        nationality: 'Ghanaian',
+        residentialLocation: 'Accra',
+        medicalInfo: 'None',
+      })
+    const efua = await learner('Efua')
+    const esi = await learner('Esi')
+    const purchases = await app.container.make(CustomerPurchaseService)
+    await purchases.addPlans(school, signup.id, [
+      { learnerId: efua.id, planPublicId: plan.publicId },
+      { learnerId: esi.id, planPublicId: plan.publicId },
+    ])
+    const efuaEnrollment = await Enrollment.findByOrFail('learnerId', efua.id)
+    const swimmingClass = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
+    }).create()
+    const tomorrow = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      termId: term.id,
+      date: DateTime.now().startOf('day').plus({ days: 1 }),
+    })
+    await efuaEnrollment.related('lessons').attach([tomorrow.id])
+    const before = await Purchase.findByOrFail('signupId', signup.id)
+    await browserContext.loginAs(admin)
+
+    const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
+    await page.getByRole('button', { name: 'Withdraw sign-up' }).click()
+    await page.getByLabel('Reason (optional)').fill('Family moved abroad')
+    await page.getByRole('button', { name: 'Withdraw sign-up' }).last().click()
+    await page.assertVisible(page.getByText('Withdrew the sign-up and offboarded 2 learners.'))
+    await signup.refresh()
+    assert.isNotNull(signup.closedAt)
+    const withdrawn = await Purchase.findByOrFail('signupId', signup.id)
+    assert.equal(withdrawn.status, PurchaseStatus.CANCELLED)
+
+    // Efua was withdrawn by mistake: undo brings back her enrolment, her lesson tomorrow,
+    // her invoice line, and reopens the sign-up. Esi stays offboarded.
+    await page.getByRole('button', { name: 'Undo offboarding Efua Boateng' }).click()
+    await page.assertVisible(page.getByText('Efua Boateng is back.'))
+    await efuaEnrollment.refresh()
+    assert.equal(efuaEnrollment.status, EnrollmentStatus.PENDING)
+    const rebooked = await efuaEnrollment.related('lessons').query()
+    assert.deepEqual(
+      rebooked.map((lesson) => lesson.id),
+      [tomorrow.id]
+    )
+    const restored = await Purchase.findByOrFail('signupId', signup.id)
+    assert.equal(restored.status, PurchaseStatus.PENDING)
+    assert.equal(restored.totalAmount, before.totalAmount / 2)
+    await signup.refresh()
+    assert.isNull(signup.closedAt)
+    await efua.refresh()
+    assert.isNull(efua.offboardedAt)
+    await esi.refresh()
+    assert.isNotNull(esi.offboardedAt)
+
+    // A head coach sees the sign-up but can't offboard, undo or withdraw.
+    await browserContext.clearCookies()
+    await browserContext.loginAs(headCoach)
+    const coachPage = await visit(`${route('signups.index')}?signup=${signup.id}`)
+    await coachPage.assertVisible(coachPage.getByText('Left', { exact: false }).first())
+    await coachPage.assertNotExists(
+      coachPage.getByRole('button', { name: /Offboard|Undo offboarding|Withdraw sign-up/ })
+    )
+    const status = await sendPageRequest(
+      coachPage,
+      'DELETE',
+      urlFor('learners.undo_offboard', { id: esi.id })
+    )
+    assert.notEqual(status, 200)
+    await esi.refresh()
+    assert.isNotNull(esi.offboardedAt)
+  })
 })

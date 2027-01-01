@@ -104,4 +104,19 @@ export default class LearnersController {
     session.flash('success', `Offboarded ${learner.firstName} ${learner.lastName}.`)
     return response.redirect().back()
   }
+
+  /** Brings back a learner who was offboarded by mistake. */
+  @inject()
+  async undoOffboarding(
+    { auth, params, response, session }: HttpContext,
+    enrolment: LearnerEnrolmentService
+  ) {
+    const learner = await enrolment.undoOffboarding(
+      auth.getUserOrFail().activeSchoolId!,
+      Number(params.id)
+    )
+
+    session.flash('success', `${learner.firstName} ${learner.lastName} is back.`)
+    return response.redirect().back()
+  }
 }

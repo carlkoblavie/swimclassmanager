@@ -6,6 +6,7 @@ import School from '#models/school'
 import Signup from '#models/signup'
 import CustomerCatalogService from '#services/customer_catalog_service'
 import CustomerPurchaseService from '#services/customer_purchase_service'
+import LearnerEnrolmentService from '#services/learner_enrolment_service'
 import SignupBillingService, { type RecordedPayment } from '#services/signup_billing_service'
 import SignupCaptureService from '#services/signup_capture_service'
 import SignupTransformer from '#transformers/signup_transformer'
@@ -13,6 +14,7 @@ import { initializeCustomerPurchaseValidator } from '#validators/customer_purcha
 import {
   SignupAdminIntent,
   addSignupPlansValidator,
+  offboardLearnerValidator,
   recordPartPaymentValidator,
   storeSignupValidator,
   updateSignupContactValidator,
@@ -105,6 +107,26 @@ export default class SignupsController {
       throw error
     }
 
+    return response.redirect().back()
+  }
+
+  /** Withdraws a whole family: every learner still on the sign-up is offboarded. */
+  @inject()
+  async withdraw(
+    { auth, params, request, response, session }: HttpContext,
+    enrolment: LearnerEnrolmentService
+  ) {
+    const { reason } = await request.validateUsing(offboardLearnerValidator)
+    const count = await enrolment.withdrawSignup(
+      auth.getUserOrFail().activeSchoolId!,
+      Number(params.id),
+      reason || null
+    )
+
+    session.flash(
+      'success',
+      `Withdrew the sign-up and offboarded ${count} learner${count === 1 ? '' : 's'}.`
+    )
     return response.redirect().back()
   }
 

@@ -511,6 +511,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['offboard']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'signups.withdraw': {
+    methods: ["POST"]
+    pattern: '/signups/:id/withdraw'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/signup').offboardLearnerValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/signup').offboardLearnerValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['withdraw']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/signups_controller').default['withdraw']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'learners.undo_offboard': {
+    methods: ["DELETE"]
+    pattern: '/signups/learners/:id/offboard'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['undoOffboarding']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['undoOffboarding']>>>
+    }
+  }
   'finance.index': {
     methods: ["GET","HEAD"]
     pattern: '/finance'

@@ -63,6 +63,7 @@ export interface ApiDefinition {
     update: typeof routes['signups.update']
     addPlans: typeof routes['signups.add_plans']
     updateContact: typeof routes['signups.update_contact']
+    withdraw: typeof routes['signups.withdraw']
   }
   customerPlans: {
     index: typeof routes['customer_plans.index']
@@ -87,6 +88,7 @@ export interface ApiDefinition {
   learners: {
     update: typeof routes['learners.update']
     offboard: typeof routes['learners.offboard']
+    undoOffboard: typeof routes['learners.undo_offboard']
     show: typeof routes['learners.show']
   }
   finance: {

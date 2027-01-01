@@ -33,6 +33,7 @@ export const permissions = definePermissions({
     comment: 'Write head coach comments on learners',
     assess: "Score learners' skills at the end of a cycle",
     place: "Confirm learners' stage for the next cycle",
+    offboard: 'Offboard learners who leave the school, and undo it',
   },
   parent: {
     follow_up: 'Email parents when a learner keeps missing lessons',
@@ -70,6 +71,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('invitation.create'),
     permissions.getKey('signup.view'),
     permissions.getKey('finance.view'),
+    permissions.getKey('learner.offboard'),
     permissions.getKey('enrolment.view'),
     permissions.getKey('enrolment.place'),
     permissions.getKey('lesson.generate'),

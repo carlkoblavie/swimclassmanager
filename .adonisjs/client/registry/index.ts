@@ -258,6 +258,18 @@ const routes = {
     tokens: [{"old":"/signups/learners/:id/offboard","type":0,"val":"signups","end":""},{"old":"/signups/learners/:id/offboard","type":0,"val":"learners","end":""},{"old":"/signups/learners/:id/offboard","type":1,"val":"id","end":""},{"old":"/signups/learners/:id/offboard","type":0,"val":"offboard","end":""}],
     types: placeholder as Registry['learners.offboard']['types'],
   },
+  'signups.withdraw': {
+    methods: ["POST"],
+    pattern: '/signups/:id/withdraw',
+    tokens: [{"old":"/signups/:id/withdraw","type":0,"val":"signups","end":""},{"old":"/signups/:id/withdraw","type":1,"val":"id","end":""},{"old":"/signups/:id/withdraw","type":0,"val":"withdraw","end":""}],
+    types: placeholder as Registry['signups.withdraw']['types'],
+  },
+  'learners.undo_offboard': {
+    methods: ["DELETE"],
+    pattern: '/signups/learners/:id/offboard',
+    tokens: [{"old":"/signups/learners/:id/offboard","type":0,"val":"signups","end":""},{"old":"/signups/learners/:id/offboard","type":0,"val":"learners","end":""},{"old":"/signups/learners/:id/offboard","type":1,"val":"id","end":""},{"old":"/signups/learners/:id/offboard","type":0,"val":"offboard","end":""}],
+    types: placeholder as Registry['learners.undo_offboard']['types'],
+  },
   'finance.index': {
     methods: ["GET","HEAD"],
     pattern: '/finance',
