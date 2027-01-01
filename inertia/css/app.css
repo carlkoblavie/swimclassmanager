@@ -1069,6 +1069,85 @@
   border-top: 1px solid var(--mantine-color-gray-2);
 }
 
+/* Members: every row and the header share one grid, so the cells line up in columns. */
+.members-table {
+  container-type: inline-size;
+}
+
+.members-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) 110px 100px 52px;
+  gap: 14px;
+  align-items: center;
+}
+
+.members-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-gray-7);
+  white-space: nowrap;
+}
+
+.members-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.members-dot-active {
+  background: var(--mantine-color-teal-6);
+}
+
+.members-dot-invited {
+  background: var(--mantine-color-orange-5);
+}
+
+.members-dot-disabled {
+  box-shadow: inset 0 0 0 1.5px var(--mantine-color-gray-5);
+}
+
+.members-lessons {
+  white-space: nowrap;
+}
+
+a.members-lessons:hover {
+  text-decoration: underline;
+}
+
+.members-toggle {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.members-meta {
+  display: contents;
+}
+
+/* Phones: name and switch on top; role, status and lessons on one line under the name. */
+@container (width < 560px) {
+  .members-head {
+    display: none;
+  }
+
+  .members-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .members-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-left: 50px;
+  }
+}
+
 /* Sign-ups table rows: five columns like the header, or three rows on phones. */
 .signup-grid {
   display: grid;
@@ -1162,7 +1241,6 @@
 
   @container (width < 58rem) {
     .lesson-row,
-    .member-row,
     .learner-row {
       gap: 0.625rem 1rem;
       justify-content: flex-start;
@@ -1183,20 +1261,18 @@
       width: 100% !important;
     }
 
-    .member-row > *,
     .learner-row > * {
       flex: none !important;
       max-width: 100%;
     }
 
-    .member-row > :first-child,
     .learner-row > :first-child {
       width: 100%;
       min-width: 0 !important;
       align-items: flex-start;
     }
 
-    :is(.member-row, .lesson-row) [data-truncate] {
+    .lesson-row [data-truncate] {
       white-space: normal;
     }
   }

@@ -10,7 +10,6 @@ import {
   Container,
   Group,
   Modal,
-  Paper,
   Stack,
   Switch,
   Tabs,
@@ -66,78 +65,79 @@ function MemberRow({
   const lessonsCount = member.lessonsCount ?? 0
 
   return (
-    <Group
-      className="member-row"
-      px="lg"
-      py="md"
-      gap="lg"
-      style={{ borderBottom: '1px solid var(--mantine-color-gray-2)' }}
-    >
-      <Group wrap="nowrap" gap="md" style={{ flex: '1 1 32%', minWidth: 220 }}>
-        <Avatar size="lg" radius="xl" color="blue">
+    <div className="list-row members-grid">
+      <Group wrap="nowrap" gap="sm" className="members-person">
+        <Avatar radius="xl" color="blue">
           {initials(member.user?.fullName ?? null, email)}
         </Avatar>
         <Box style={{ minWidth: 0 }}>
-          <Group gap="xs">
-            <Text fw={700} truncate>
+          <Group gap={6} wrap="nowrap">
+            <Text fw={700} fz={15} truncate>
               {name}
             </Text>
             {member.user?.id === currentUserId && (
-              <Badge variant="light" color="gray" radius="xl">
+              <Badge variant="light" color="gray" radius="xl" size="sm">
                 You
               </Badge>
             )}
           </Group>
-          <Text size="sm" c="dimmed" truncate>
+          <Text size="xs" c="dimmed" truncate>
             {email}
           </Text>
         </Box>
       </Group>
 
-      <Text style={{ flex: '1 1 24%' }} c="dimmed">
-        {role}
-      </Text>
+      <div className="members-meta">
+        <Text size="sm" c="gray.7" className="members-role">
+          {role}
+        </Text>
+        <MemberStatus tone={member.disabled ? 'disabled' : 'active'} />
+        <Text
+          component={Link}
+          route="lessons.index"
+          size="sm"
+          c="gray.7"
+          className="members-lessons"
+        >
+          {lessonLabel(lessonsCount)}
+        </Text>
+      </div>
 
-      <Group gap="xs" style={{ flex: '0 0 150px' }}>
-        {member.disabled ? (
-          <Text c="gray.7" fw={700} tt="uppercase" size="sm">
-            <Text span c="gray.5" mr={6}>
-              ●
-            </Text>
-            Disabled
-          </Text>
-        ) : (
-          <Text c="teal.8" fw={700} tt="uppercase" size="sm">
-            <Text span c="teal.6" mr={6}>
-              ●
-            </Text>
-            Active
-          </Text>
+      <div className="members-toggle">
+        {member.user?.id !== currentUserId && (
+          <Switch
+            checked={!member.disabled}
+            onChange={() => onToggle(member)}
+            aria-label={`${name} active`}
+            color="blue"
+          />
         )}
-      </Group>
+      </div>
+    </div>
+  )
+}
 
-      <Text
-        component={Link}
-        route="lessons.index"
-        c="dark"
-        fw={600}
-        td="underline"
-        style={{ flex: '0 0 110px' }}
-      >
-        {lessonLabel(lessonsCount)}
-      </Text>
+/** A status as a coloured dot and a word, as on Finance. */
+function MemberStatus({ tone }: { tone: 'active' | 'disabled' | 'invited' }) {
+  const label = { active: 'Active', disabled: 'Disabled', invited: 'Invited' }[tone]
+  return (
+    <span className="members-status">
+      <span className={`members-dot members-dot-${tone}`} aria-hidden />
+      {label}
+    </span>
+  )
+}
 
-      {member.user?.id === currentUserId ? (
-        <Box w={42} />
-      ) : (
-        <Switch
-          checked={!member.disabled}
-          onChange={() => onToggle(member)}
-          aria-label={`${name} active`}
-          color="blue"
-        />
-      )}
-    </Group>
+/** The column headings, on the same grid as the rows so every cell lines up. */
+function MembersHead() {
+  return (
+    <div className="list-head members-grid members-head" aria-hidden>
+      <span>Member</span>
+      <span>Role</span>
+      <span>Status</span>
+      <span>Lessons</span>
+      <span />
+    </div>
   )
 }
 
@@ -145,40 +145,31 @@ function InvitationRow({ invitation }: { invitation: Data.Invitation }) {
   const name = invitation.fullName || invitation.email
 
   return (
-    <Group
-      className="member-row"
-      px="lg"
-      py="md"
-      gap="lg"
-      style={{ borderBottom: '1px solid var(--mantine-color-gray-2)' }}
-    >
-      <Group wrap="nowrap" gap="md" style={{ flex: '1 1 32%', minWidth: 220 }}>
-        <Avatar size="lg" radius="xl" color="gray">
+    <div className="list-row members-grid">
+      <Group wrap="nowrap" gap="sm" className="members-person">
+        <Avatar radius="xl" color="gray">
           {initials(invitation.fullName, invitation.email)}
         </Avatar>
         <Box style={{ minWidth: 0 }}>
-          <Text fw={700} truncate>
+          <Text fw={700} fz={15} truncate>
             {name}
           </Text>
-          <Text size="sm" c="dimmed" truncate>
+          <Text size="xs" c="dimmed" truncate>
             {invitation.email}
           </Text>
         </Box>
       </Group>
-      <Text style={{ flex: '1 1 24%' }} c="dimmed">
-        {roleLabel(invitation.role)}
-      </Text>
-      <Text c="orange.8" fw={700} tt="uppercase" size="sm" style={{ flex: '0 0 150px' }}>
-        <Text span c="orange.6" mr={6}>
-          ●
+      <div className="members-meta">
+        <Text size="sm" c="gray.7" className="members-role">
+          {roleLabel(invitation.role)}
         </Text>
-        Invited
-      </Text>
-      <Text c="dimmed" style={{ flex: '0 0 110px' }}>
-        —
-      </Text>
-      <Box w={28} />
-    </Group>
+        <MemberStatus tone="invited" />
+        <Text size="sm" c="dimmed" className="members-lessons">
+          —
+        </Text>
+      </div>
+      <div className="members-toggle" />
+    </div>
   )
 }
 
@@ -223,7 +214,7 @@ export default function MembersIndex({
   }
 
   return (
-    <Container className="record-panel" size="xl" py="xl">
+    <Container size="lg" py="xl">
       <Stack gap="xl">
         <Group justify="space-between" align="flex-start">
           <Stack gap="xs">
@@ -256,53 +247,56 @@ export default function MembersIndex({
             </Button>
           </Group>
 
-          <Tabs.Panel value="active">
-            <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
-              {activeMembers.length > 0 ? (
-                activeMembers.map((member) => (
+          <Tabs.Panel value="active" pt="md">
+            {activeMembers.length > 0 ? (
+              <Card withBorder radius="md" padding={0} className="members-table">
+                <MembersHead />
+                {activeMembers.map((member) => (
                   <MemberRow
                     key={member.id}
                     member={member}
                     currentUserId={currentUserId}
                     onToggle={toggle}
                   />
-                ))
-              ) : (
-                <Card padding="xl">
-                  <Stack align="center" gap="xs">
-                    <IconUsers size={32} color="var(--mantine-color-gray-5)" />
-                    <Text fw={700}>No active members yet</Text>
-                    <Text c="dimmed" size="sm">
-                      Invite someone to start building your team.
-                    </Text>
-                  </Stack>
-                </Card>
-              )}
-            </Paper>
+                ))}
+              </Card>
+            ) : (
+              <Card withBorder radius="md" padding="xl">
+                <Stack align="center" gap="xs">
+                  <IconUsers size={32} color="var(--mantine-color-gray-5)" />
+                  <Text fw={700}>No active members yet</Text>
+                  <Text c="dimmed" size="sm">
+                    Invite someone to start building your team.
+                  </Text>
+                </Stack>
+              </Card>
+            )}
           </Tabs.Panel>
 
-          <Tabs.Panel value="invited">
-            <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
-              {invitations.length > 0 ? (
-                invitations.map((invitation) => (
+          <Tabs.Panel value="invited" pt="md">
+            {invitations.length > 0 ? (
+              <Card withBorder radius="md" padding={0} className="members-table">
+                <MembersHead />
+                {invitations.map((invitation) => (
                   <InvitationRow key={invitation.id} invitation={invitation} />
-                ))
-              ) : (
-                <Card padding="xl">
-                  <Stack align="center" gap="xs">
-                    <Text fw={700}>No pending invitations</Text>
-                    <Text c="dimmed" size="sm">
-                      Invitations that have not been accepted will appear here.
-                    </Text>
-                  </Stack>
-                </Card>
-              )}
-            </Paper>
+                ))}
+              </Card>
+            ) : (
+              <Card withBorder radius="md" padding="xl">
+                <Stack align="center" gap="xs">
+                  <Text fw={700}>No pending invitations</Text>
+                  <Text c="dimmed" size="sm">
+                    Invitations that have not been accepted will appear here.
+                  </Text>
+                </Stack>
+              </Card>
+            )}
           </Tabs.Panel>
 
-          <Tabs.Panel value="disabled">
+          <Tabs.Panel value="disabled" pt="md">
             {disabledMembers.length > 0 ? (
-              <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+              <Card withBorder radius="md" padding={0} className="members-table">
+                <MembersHead />
                 {disabledMembers.map((member) => (
                   <MemberRow
                     key={member.id}
@@ -311,16 +305,16 @@ export default function MembersIndex({
                     onToggle={toggle}
                   />
                 ))}
-              </Paper>
+              </Card>
             ) : (
-              <Paper withBorder radius="lg" p="xl">
+              <Card withBorder radius="md" padding="xl">
                 <Stack align="center" gap="xs">
                   <Text fw={700}>No disabled members</Text>
                   <Text c="dimmed" size="sm">
                     Disabled members will appear here while keeping their history.
                   </Text>
                 </Stack>
-              </Paper>
+              </Card>
             )}
           </Tabs.Panel>
         </Tabs>
