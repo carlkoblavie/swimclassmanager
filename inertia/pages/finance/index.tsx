@@ -325,7 +325,7 @@ export default function FinanceIndex({
                 value={view}
                 onChange={(event) => setView(event.currentTarget.value as typeof view)}
                 data={views}
-                style={{ flex: 1 }}
+                style={{ flex: 1, minWidth: 200 }}
               />
               {downloadable && (
                 <Button

@@ -473,8 +473,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                   placeholder="Search learner or guardian"
                   value={search}
                   onChange={(event) => setSearch(event.currentTarget.value)}
-                  w={260}
-                  maw="100%"
+                  w={{ base: '100%', sm: 260 }}
                 />
                 <NativeSelect
                   aria-label="Filter by level"
