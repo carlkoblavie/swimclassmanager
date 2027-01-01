@@ -182,6 +182,10 @@ router
       .patch('signups/learners/:id', [controllers.Learners, 'update'])
       .where('id', router.matchers.number())
       .as('learners.update')
+    router
+      .post('signups/learners/:id/offboard', [controllers.Learners, 'offboard'])
+      .where('id', router.matchers.number())
+      .as('learners.offboard')
   })
   .use(middleware.auth())
   .use(middleware.forcePasswordChange())

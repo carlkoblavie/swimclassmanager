@@ -76,6 +76,11 @@ export const updateSignupContactValidator = vine.create({
   whatsapp: vine.string().trim().minLength(1).maxLength(40),
 })
 
+/** Why a learner is leaving the school, if staff want to say. */
+export const offboardLearnerValidator = vine.create({
+  reason: vine.string().trim().maxLength(500).optional(),
+})
+
 /** An admin correcting a learner's details. A blank date of birth keeps the current one. */
 export const updateLearnerValidator = vine.create({
   firstName: vine.string().trim().minLength(1).maxLength(80),

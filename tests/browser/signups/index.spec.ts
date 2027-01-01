@@ -10,7 +10,12 @@ import EnrollmentPlan from '#models/enrollment_plan'
 import Plan from '#models/plan'
 import Purchase from '#models/purchase'
 import PurchaseItem from '#models/purchase_item'
+import ClassLesson from '#models/class_lesson'
 import Signup from '#models/signup'
+import app from '@adonisjs/core/services/app'
+import database from '@adonisjs/lucid/services/db'
+import CustomerPurchaseService from '#services/customer_purchase_service'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import TermPayment from '#models/term_payment'
 import {
   joinSchool,
@@ -560,5 +565,110 @@ test.group('Sign-ups index', (group) => {
     assert.lengthOf(purchases, 1)
     assert.lengthOf(purchases[0].items, 2)
     assert.equal(purchases[0].totalAmount, payment.amount * 2)
+  })
+
+  test('an admin offboards a learner who is leaving, keeping their history', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    using fake = mail.fake()
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    const { term } = await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Akua Boateng',
+      contactEmail: 'akua@example.com',
+      contactPhone: '0244000222',
+      whatsapp: '0244000222',
+    })
+    const learner = (firstName: string) =>
+      signup.related('learners').create({
+        firstName,
+        lastName: 'Boateng',
+        dateOfBirth: DateTime.fromISO('2018-02-03'),
+        gender: 'Female',
+        nationality: 'Ghanaian',
+        residentialLocation: 'Accra',
+        medicalInfo: 'None',
+      })
+    const efua = await learner('Efua')
+    const esi = await learner('Esi')
+    const purchases = await app.container.make(CustomerPurchaseService)
+    await purchases.addPlans(school, signup.id, [
+      { learnerId: efua.id, planPublicId: plan.publicId },
+      { learnerId: esi.id, planPublicId: plan.publicId },
+    ])
+    const efuaEnrollment = await Enrollment.findByOrFail('learnerId', efua.id)
+    const swimmingClass = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
+    }).create()
+    const today = DateTime.now().startOf('day')
+    const yesterday = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      termId: term.id,
+      date: today.minus({ days: 1 }),
+    })
+    const tomorrow = await ClassLesson.create({
+      swimmingClassId: swimmingClass.id,
+      termId: term.id,
+      date: today.plus({ days: 1 }),
+    })
+    await efuaEnrollment.related('lessons').attach([yesterday.id, tomorrow.id])
+    const efuaCharge = await TermPayment.findByOrFail('enrollmentId', efuaEnrollment.id)
+    const fee = efuaCharge.amount
+    await browserContext.loginAs(user)
+
+    const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
+    await page.getByRole('button', { name: 'Offboard Efua Boateng' }).click()
+    // Nothing is paid yet, so the dialog warns that what Efua owes will be written off.
+    await page.assertVisible(page.getByText('Offboarding writes this off'))
+    await page.getByLabel('Reason (optional)').fill('Moved to Kumasi')
+    await page.getByRole('button', { name: 'Offboard', exact: true }).click()
+    await page.assertVisible(page.getByText('Offboarded Efua Boateng.'))
+    await page.assertVisible(page.getByText('Moved to Kumasi'))
+
+    await efua.refresh()
+    assert.isNotNull(efua.offboardedAt)
+    await efuaEnrollment.refresh()
+    assert.equal(efuaEnrollment.status, EnrollmentStatus.CANCELLED)
+    // Yesterday's lesson stays in her history; tomorrow's booking is gone.
+    const booked: { class_lesson_id: number }[] = await database
+      .from('enrollment_lessons')
+      .where('enrollment_id', efuaEnrollment.id)
+      .select('class_lesson_id')
+    assert.deepEqual(
+      booked.map((row) => row.class_lesson_id),
+      [yesterday.id]
+    )
+    // Esi stays billed: the invoice keeps only her line, and Mark as paid settles just hers.
+    const purchase = await Purchase.findByOrFail('signupId', signup.id)
+    assert.equal(purchase.status, PurchaseStatus.PENDING)
+    assert.equal(purchase.totalAmount, fee)
+    await page.getByRole('button', { name: 'Mark as paid' }).click()
+    await page.assertVisible(page.getByText('Sign-up marked as paid.', { exact: false }))
+    await efuaEnrollment.refresh()
+    assert.equal(efuaEnrollment.status, EnrollmentStatus.CANCELLED)
+    const efuaPayment = await TermPayment.findByOrFail('enrollmentId', efuaEnrollment.id)
+    assert.equal(efuaPayment.amountPaid, 0)
+    assert.lengthOf(
+      fake.mails.sent().filter((sent) => sent instanceof ReceiptMail),
+      1
+    )
+
+    // Once Esi leaves too, nobody is staying and the sign-up is closed.
+    await page.getByRole('button', { name: 'Offboard Esi Boateng' }).click()
+    await page.getByRole('button', { name: 'Offboard', exact: true }).click()
+    await page.assertVisible(page.getByText('Offboarded Esi Boateng.'))
+    await signup.refresh()
+    assert.isNotNull(signup.closedAt)
+    await page.assertNotExists(page.getByRole('button', { name: /^Offboard / }))
   })
 })

@@ -1,3 +1,4 @@
+import { EnrollmentStatus } from '#values/enrollment_status'
 import db from '@adonisjs/lucid/services/db'
 import type { DateTime } from 'luxon'
 import Enrollment from '#models/enrollment'
@@ -77,15 +78,19 @@ export async function currentStageEnrollments(schoolId: number, stageIds: number
   if (stageIds.length === 0) {
     return []
   }
-  return Enrollment.query()
-    .where('schoolId', schoolId)
-    .preload('learner', (learnerQuery) => learnerQuery.preload('signup'))
-    .preload('enrollmentStages', (stageQuery) =>
-      stageQuery.where('status', EnrollmentStageStatus.CURRENT).preload('levelStage')
-    )
-    .whereHas('enrollmentStages', (stageQuery) =>
-      stageQuery.whereIn('levelStageId', stageIds).where('status', EnrollmentStageStatus.CURRENT)
-    )
+  return (
+    Enrollment.query()
+      .where('schoolId', schoolId)
+      // Offboarded learners' enrolments are cancelled: they leave every stage list.
+      .whereNot('status', EnrollmentStatus.CANCELLED)
+      .preload('learner', (learnerQuery) => learnerQuery.preload('signup'))
+      .preload('enrollmentStages', (stageQuery) =>
+        stageQuery.where('status', EnrollmentStageStatus.CURRENT).preload('levelStage')
+      )
+      .whereHas('enrollmentStages', (stageQuery) =>
+        stageQuery.whereIn('levelStageId', stageIds).where('status', EnrollmentStageStatus.CURRENT)
+      )
+  )
 }
 
 export type Credits = { plan: string | null; allowed: number; used: number; left: number }

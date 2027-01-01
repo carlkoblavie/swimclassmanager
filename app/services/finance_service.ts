@@ -1,3 +1,4 @@
+import { PurchaseStatus } from '#values/purchase_status'
 import { DateTime } from 'luxon'
 import type Purchase from '#models/purchase'
 import Signup from '#models/signup'
@@ -68,7 +69,9 @@ export default class FinanceService {
     const signups = bySignup.size
       ? await Signup.query()
           .whereIn('id', [...bySignup.keys()])
-          .preload('purchases', (purchases) => purchases.orderBy('createdAt', 'desc'))
+          .preload('purchases', (purchases) =>
+            purchases.whereNot('status', PurchaseStatus.CANCELLED).orderBy('createdAt', 'desc')
+          )
       : []
 
     const overdue = DateTime.now().startOf('day') >= term.startsOn.startOf('day')
@@ -112,7 +115,12 @@ export default class FinanceService {
       .where('id', signupId)
       .where('schoolId', schoolId)
       .preload('school')
-      .preload('purchases', (purchases) => purchases.orderBy('createdAt', 'desc').preload('items'))
+      .preload('purchases', (purchases) =>
+        purchases
+          .whereNot('status', PurchaseStatus.CANCELLED)
+          .orderBy('createdAt', 'desc')
+          .preload('items')
+      )
       .firstOrFail()
     const purchase = signup.purchases[0]
     if (!purchase) {

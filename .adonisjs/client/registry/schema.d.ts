@@ -499,6 +499,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'learners.offboard': {
+    methods: ["POST"]
+    pattern: '/signups/learners/:id/offboard'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/signup').offboardLearnerValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/signup').offboardLearnerValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['offboard']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/learners_controller').default['offboard']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'finance.index': {
     methods: ["GET","HEAD"]
     pattern: '/finance'

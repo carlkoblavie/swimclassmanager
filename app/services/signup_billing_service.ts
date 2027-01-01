@@ -125,6 +125,7 @@ export default class SignupBillingService {
       const purchase = await Purchase.query({ client: trx })
         .where('schoolId', schoolId)
         .where('signupId', signupId)
+        .whereNot('status', PurchaseStatus.CANCELLED)
         .preload('items')
         .orderBy('createdAt', 'desc')
         .forUpdate()
@@ -134,8 +135,18 @@ export default class SignupBillingService {
         return null
       }
 
-      const enrollmentIds = purchase.items.length
-        ? purchase.items.map((item) => item.enrollmentId)
+      // Offboarded learners' cancelled enrolments stay on the purchase but are no longer billed.
+      const liveItemEnrollments = purchase.items.length
+        ? await Enrollment.query({ client: trx })
+            .whereIn(
+              'id',
+              purchase.items.map((item) => item.enrollmentId)
+            )
+            .whereNot('status', EnrollmentStatus.CANCELLED)
+            .select('id')
+        : null
+      const enrollmentIds = liveItemEnrollments
+        ? liveItemEnrollments.map((enrollment) => enrollment.id)
         : await this.enrollmentIdsForSignup(purchase.signupId, purchase.swimYearId, trx)
 
       // What this marks as received: whatever was still owed on the purchase's learners.
@@ -196,6 +207,7 @@ export default class SignupBillingService {
         .whereHas('learner', (learnerQuery) => learnerQuery.where('signupId', signupId))
         // A learner can have an enrolment per swim year: take the one billed for this term.
         .whereHas('termPayments', (payments) => payments.where('termId', input.termId))
+        .whereNot('status', EnrollmentStatus.CANCELLED)
         .preload('learner')
         .first()
 
@@ -307,6 +319,7 @@ export default class SignupBillingService {
     const enrollments = await Enrollment.query({ client: trx })
       .whereHas('learner', (learnerQuery) => learnerQuery.where('signupId', signupId))
       .where('swimYearId', swimYearId)
+      .whereNot('status', EnrollmentStatus.CANCELLED)
       .select('id')
 
     return enrollments.map((enrollment) => enrollment.id)
@@ -316,6 +329,7 @@ export default class SignupBillingService {
     return Purchase.query()
       .where('schoolId', schoolId)
       .where('signupId', signupId)
+      .whereNot('status', PurchaseStatus.CANCELLED)
       .orderBy('createdAt', 'desc')
       .first()
   }

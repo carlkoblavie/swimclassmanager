@@ -568,6 +568,8 @@ export class LearnerSchema extends BaseModel {
     'lastName',
     'medicalInfo',
     'nationality',
+    'offboardReason',
+    'offboardedAt',
     'relation',
     'residentialLocation',
     'signupId',
@@ -591,6 +593,10 @@ export class LearnerSchema extends BaseModel {
   declare medicalInfo: string
   @column()
   declare nationality: string
+  @column()
+  declare offboardReason: string | null
+  @column.dateTime()
+  declare offboardedAt: DateTime | null
   @column()
   declare relation: string | null
   @column()

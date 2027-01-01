@@ -69,7 +69,9 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
       purchases?: Purchase[]
     }
     const learners = preloaded.learners ?? []
-    const purchase = (preloaded.purchases ?? [])[0] ?? null
+    // A cancelled purchase (everyone on it offboarded) bills nothing, so the family has no invoice.
+    const latestPurchase = (preloaded.purchases ?? [])[0] ?? null
+    const purchase = latestPurchase?.status === PurchaseStatus.CANCELLED ? null : latestPurchase
     const purchasePreloaded = purchase?.$preloaded as { items?: PurchaseItem[] } | undefined
     const items = purchasePreloaded?.items ?? []
     const itemsByLearnerId = new Map(items.map((item) => [item.learnerId, item]))
@@ -83,7 +85,9 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
       const itemPreloaded = item.$preloaded as { enrollment?: EnrollmentForDisplay } | undefined
       return itemPreloaded?.enrollment ? [itemPreloaded.enrollment] : []
     })
-    const paymentEnrollments = [...itemEnrollments, ...learnerEnrollments]
+    const paymentEnrollments = [...itemEnrollments, ...learnerEnrollments].filter(
+      (enrollment) => enrollment.status !== 'cancelled'
+    )
     const hasPartiallyPaidTerm = paymentEnrollments.some((enrollment) =>
       enrollment.$preloaded?.termPayments?.some(
         (payment) =>
@@ -185,8 +189,10 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
         const learnerEnrollmentRecords =
           (learner.$preloaded as { enrollments?: EnrollmentForDisplay[] } | undefined)
             ?.enrollments ?? []
+        // Cancelled enrolments (failed checkouts, offboarded learners) are no longer billed.
         const paymentCandidates = [itemEnrollment, ...learnerEnrollmentRecords].filter(
-          (candidate): candidate is EnrollmentForDisplay => Boolean(candidate)
+          (candidate): candidate is EnrollmentForDisplay =>
+            Boolean(candidate) && candidate?.status !== 'cancelled'
         )
         const termPayments = [
           ...new Map(
@@ -210,6 +216,12 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
             'swimmingExperience',
           ]),
           age: learner.age,
+          offboarded: learner.offboardedAt
+            ? {
+                on: learner.offboardedAt.toFormat('d LLL yyyy'),
+                reason: learner.offboardReason,
+              }
+            : null,
           // Swim years the learner is enrolled in; "Add plan" offers only learners without one.
           enrolledSwimYearIds: [
             ...new Set(learnerEnrollmentRecords.map((enrollment) => enrollment.swimYearId)),

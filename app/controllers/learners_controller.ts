@@ -1,10 +1,12 @@
+import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Learner from '#models/learner'
 import LearnerProfileTransformer from '#transformers/learner_profile_transformer'
 import StageInstructorService from '#services/stage_instructor_service'
 import { summarizePlans } from '#services/enrollment_plan_summary'
 import { ClassInstructorRole } from '#values/class_instructor_role'
-import { updateLearnerValidator } from '#validators/signup'
+import LearnerEnrolmentService from '#services/learner_enrolment_service'
+import { offboardLearnerValidator, updateLearnerValidator } from '#validators/signup'
 
 export default class LearnersController {
   async show({ auth, inertia, params }: HttpContext) {
@@ -83,6 +85,23 @@ export default class LearnersController {
     await learner.save()
 
     session.flash('success', `Saved ${learner.firstName} ${learner.lastName}'s details.`)
+    return response.redirect().back()
+  }
+
+  /** Offboards a learner who is leaving the school, from the sign-up drawer. */
+  @inject()
+  async offboard(
+    { auth, params, request, response, session }: HttpContext,
+    enrolment: LearnerEnrolmentService
+  ) {
+    const { reason } = await request.validateUsing(offboardLearnerValidator)
+    const learner = await enrolment.offboard(
+      auth.getUserOrFail().activeSchoolId!,
+      Number(params.id),
+      reason || null
+    )
+
+    session.flash('success', `Offboarded ${learner.firstName} ${learner.lastName}.`)
     return response.redirect().back()
   }
 }

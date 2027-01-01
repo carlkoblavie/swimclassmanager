@@ -19,6 +19,7 @@ import {
   Stack,
   ScrollArea,
   Text,
+  Textarea,
   TextInput,
   Title,
 } from '@mantine/core'
@@ -827,6 +828,68 @@ function AddPlanCard({
   )
 }
 
+/**
+ * Confirms offboarding a learner who is leaving: they come off classes, lessons from today
+ * and Finance, and keep their history. What they still owe is written off, so it says so.
+ */
+function OffboardModal({ learner, onClose }: { learner: Learner | null; onClose: () => void }) {
+  const owed = learner?.termPayments.reduce((total, payment) => total + payment.balance.raw, 0) ?? 0
+  return (
+    <Modal
+      opened={learner !== null}
+      onClose={onClose}
+      title={learner ? `Offboard ${learner.firstName} ${learner.lastName}?` : ''}
+      centered
+      withinPortal
+      zIndex={2000}
+    >
+      {learner && (
+        <Form
+          route="learners.offboard"
+          routeParams={{ id: learner.id }}
+          options={{ preserveScroll: true }}
+          onSuccess={closeUnlessRefused(onClose)}
+        >
+          {({ processing, errors }) => (
+            <Stack gap="md">
+              <Text size="sm">
+                {learner.firstName} comes off their class and every lesson from today, and stops
+                being billed. Their past lessons, attendance, reflections and details are kept.
+              </Text>
+              {owed > 0 && (
+                <Text size="sm" c="red.8" fw={600}>
+                  They still owe{' '}
+                  {learner.termPayments
+                    .filter((payment) => payment.balance.raw > 0)
+                    .map((payment) => `${payment.balance.formatted} for ${payment.termName}`)
+                    .join(', ')}
+                  . Offboarding writes this off, so record any payment first.
+                </Text>
+              )}
+              <Textarea
+                name="reason"
+                label="Reason (optional)"
+                placeholder="For example, moved to another school"
+                autosize
+                minRows={2}
+                error={errors.reason}
+              />
+              <Group justify="flex-end" gap="sm">
+                <Button type="button" variant="default" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button type="submit" color="red" loading={processing}>
+                  Offboard
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      )}
+    </Modal>
+  )
+}
+
 function SignupDrawer({
   signup,
   opened,
@@ -854,10 +917,12 @@ function SignupDrawer({
   // Which card is being edited: the contact, or a learner by id.
   const [editing, setEditing] = useState<'contact' | number | null>(null)
   const stopEditing = () => setEditing(null)
+  const [offboardingId, setOffboardingId] = useState<number | null>(null)
   const planlessLearners =
     planCycle && planGroups.length > 0
       ? (signup?.learners.filter(
-          (learner) => !learner.enrolledSwimYearIds.includes(planCycle.swimYearId)
+          (learner) =>
+            !learner.offboarded && !learner.enrolledSwimYearIds.includes(planCycle.swimYearId)
         ) ?? [])
       : []
 
@@ -1081,17 +1146,35 @@ function SignupDrawer({
                             <Text size="sm" c="dimmed">
                               {ageLabel(learner.age)} · {learner.gender}
                             </Text>
+                            {learner.offboarded && (
+                              <Badge variant="light" color="gray" radius="sm" mt={6}>
+                                Left {learner.offboarded.on}
+                              </Badge>
+                            )}
                           </div>
                           <Stack gap={4} align="flex-end">
-                            <Button
-                              variant="subtle"
-                              size="compact-sm"
-                              onClick={() => setEditing(learner.id)}
-                              aria-label={`Edit ${learner.firstName} ${learner.lastName}`}
-                            >
-                              Edit
-                            </Button>
-                            {learner.purchaseItem && (
+                            <Group gap={4} wrap="nowrap">
+                              <Button
+                                variant="subtle"
+                                size="compact-sm"
+                                onClick={() => setEditing(learner.id)}
+                                aria-label={`Edit ${learner.firstName} ${learner.lastName}`}
+                              >
+                                Edit
+                              </Button>
+                              {!learner.offboarded && (
+                                <Button
+                                  variant="subtle"
+                                  color="red"
+                                  size="compact-sm"
+                                  onClick={() => setOffboardingId(learner.id)}
+                                  aria-label={`Offboard ${learner.firstName} ${learner.lastName}`}
+                                >
+                                  Offboard
+                                </Button>
+                              )}
+                            </Group>
+                            {learner.purchaseItem && !learner.offboarded && (
                               <Stack gap={4} align="flex-end">
                                 <Badge variant="light" color="aqua">
                                   {learner.purchaseItem.levelName}
@@ -1123,6 +1206,12 @@ function SignupDrawer({
                             value={learner.residentialLocation}
                           />
                           <DetailField label="Medical information" value={learner.medicalInfo} />
+                          {learner.offboarded?.reason && (
+                            <DetailField
+                              label="Reason for leaving"
+                              value={learner.offboarded.reason}
+                            />
+                          )}
                         </SimpleGrid>
                         <DetailField
                           label="Swimming experience"
@@ -1180,6 +1269,10 @@ function SignupDrawer({
           </Stack>
         )}
       </Drawer>
+      <OffboardModal
+        learner={signup?.learners.find((learner) => learner.id === offboardingId) ?? null}
+        onClose={() => setOffboardingId(null)}
+      />
       {signup && (
         <Modal
           opened={partPaymentOpened}
@@ -1525,7 +1618,7 @@ export default function SignupsIndex({
                           </Text>
                           <Text size="xs" c="dimmed">
                             {learner
-                              ? `${ageLabel(learner.age)} · ${learner.gender}`
+                              ? `${ageLabel(learner.age)} · ${learner.gender}${learner.offboarded ? ' · Left' : ''}`
                               : 'General enquiry'}
                           </Text>
                         </div>

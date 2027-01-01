@@ -45,6 +45,7 @@ export type ScannedRoutes = {
     'signups.add_plans': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'signups.update_contact': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'learners.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learners.offboard': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'finance.index': { paramsTuple?: []; params?: {} }
     'finance.defaulters': { paramsTuple?: []; params?: {} }
     'finance.payment_instructions': { paramsTuple?: []; params?: {} }
@@ -274,6 +275,7 @@ export type ScannedRoutes = {
     'signups.register': { paramsTuple?: []; params?: {} }
     'signup_imports.store': { paramsTuple?: []; params?: {} }
     'signups.add_plans': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'learners.offboard': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
     'enrolment.withdraw': { paramsTuple?: []; params?: {} }
     'enrolment.assign_stages': { paramsTuple?: []; params?: {} }

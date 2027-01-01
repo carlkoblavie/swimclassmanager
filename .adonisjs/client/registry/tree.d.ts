@@ -86,6 +86,7 @@ export interface ApiDefinition {
   }
   learners: {
     update: typeof routes['learners.update']
+    offboard: typeof routes['learners.offboard']
     show: typeof routes['learners.show']
   }
   finance: {

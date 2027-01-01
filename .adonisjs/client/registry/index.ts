@@ -252,6 +252,12 @@ const routes = {
     tokens: [{"old":"/signups/learners/:id","type":0,"val":"signups","end":""},{"old":"/signups/learners/:id","type":0,"val":"learners","end":""},{"old":"/signups/learners/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['learners.update']['types'],
   },
+  'learners.offboard': {
+    methods: ["POST"],
+    pattern: '/signups/learners/:id/offboard',
+    tokens: [{"old":"/signups/learners/:id/offboard","type":0,"val":"signups","end":""},{"old":"/signups/learners/:id/offboard","type":0,"val":"learners","end":""},{"old":"/signups/learners/:id/offboard","type":1,"val":"id","end":""},{"old":"/signups/learners/:id/offboard","type":0,"val":"offboard","end":""}],
+    types: placeholder as Registry['learners.offboard']['types'],
+  },
   'finance.index': {
     methods: ["GET","HEAD"],
     pattern: '/finance',
