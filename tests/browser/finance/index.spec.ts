@@ -112,7 +112,6 @@ test.group('Finance', (group) => {
 
     const efua = page.locator('.mantine-Card-root', { hasText: 'Efua Owusu' })
     await page.assertVisible(efua.getByText('Not invoiced'))
-    await page.assertVisible(efua.getByText('Overdue'))
     // Opening the family shows each learner on their own line with their plan.
     await efua.getByRole('button').click()
     const efuaPanel = page.getByRole('dialog', { name: 'Efua Owusu' })

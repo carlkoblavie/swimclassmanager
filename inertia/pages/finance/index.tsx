@@ -81,19 +81,12 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
   )
 }
 
-function StatusBadges({ family }: { family: Family }) {
+function StatusBadge({ family }: { family: Family }) {
   const status = STATUS[family.status]
   return (
-    <Group gap={4} wrap="nowrap">
-      {family.overdue && (
-        <Badge color="red" variant="light" radius="sm" size="sm">
-          Overdue
-        </Badge>
-      )}
-      <Badge color={status.color} variant="light" radius="sm" size="sm">
-        {status.label}
-      </Badge>
-    </Group>
+    <Badge color={status.color} variant="light" radius="sm" size="sm">
+      {status.label}
+    </Badge>
   )
 }
 
@@ -112,21 +105,21 @@ function FamilyRow({ family, onOpen }: { family: Family; onOpen: () => void }) {
         style={{ display: 'block', width: '100%' }}
       >
         <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <Text fw={700} truncate>
-              {family.contactName}
-            </Text>
-            <Text size="xs" c="dimmed" truncate>
-              {family.lines.length} {family.lines.length === 1 ? 'learner' : 'learners'} ·{' '}
-              {family.lines.map((line) => line.name.split(' ')[0]).join(', ')}
-            </Text>
+          {/* What they owe sits beside the name, or under it on phones (see app.css). */}
+          <div className="family-row-body">
+            <div className="family-row-name">
+              <Text fw={700}>{family.contactName}</Text>
+              <Text size="xs" c="dimmed">
+                {family.lines.map((line) => line.name).join(', ')}
+              </Text>
+            </div>
+            <div className="family-row-amounts">
+              <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
+                {family.balance > 0 ? cedis(family.balance) : 'Paid up'}
+              </Text>
+              <StatusBadge family={family} />
+            </div>
           </div>
-          <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
-            <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
-              {family.balance > 0 ? `Owes ${cedis(family.balance)}` : 'Paid up'}
-            </Text>
-            <StatusBadges family={family} />
-          </Stack>
           <IconChevronRight
             size={18}
             aria-hidden
@@ -152,10 +145,12 @@ function FamilyDrawer({ family, onClose }: { family: Family | null; onClose: () 
       {family && (
         <Stack gap="md">
           <Group justify="space-between" align="center" gap="xs">
-            <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
-              {family.balance > 0 ? `Owes ${cedis(family.balance)}` : 'Paid up'}
-            </Text>
-            <StatusBadges family={family} />
+            <div>
+              <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
+                {family.balance > 0 ? cedis(family.balance) : 'Paid up'}
+              </Text>
+            </div>
+            <StatusBadge family={family} />
           </Group>
           <Stack gap={8} data-testid="family-learner-lines">
             {family.lines.map((line) => (

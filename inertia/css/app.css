@@ -1352,3 +1352,35 @@
 .lesson-plan-sheet-set {
   font-weight: 700;
 }
+
+/* Finance: a family's row keeps what they owe beside the name, and under it on phones. */
+.family-row-body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.family-row-name {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.family-row-amounts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+@media (max-width: 48em) {
+  .family-row-name {
+    flex-basis: 100%;
+  }
+
+  .family-row-amounts {
+    align-items: flex-start;
+  }
+}

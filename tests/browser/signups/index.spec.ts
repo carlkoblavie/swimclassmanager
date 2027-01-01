@@ -682,7 +682,8 @@ test.group('Sign-ups index', (group) => {
     await browserContext.loginAs(user)
 
     const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
-    await page.getByRole('button', { name: 'Offboard Efua Boateng' }).click()
+    await page.getByRole('button', { name: 'More actions for Efua Boateng' }).click()
+    await page.getByRole('menuitem', { name: 'Offboard Efua' }).click()
     // Nothing is paid yet, so the dialog says what Efua owes stays owed.
     await page.assertVisible(page.getByText('This stays owed', { exact: false }))
     await page.getByLabel('Reason (optional)').fill('Moved to Kumasi')
@@ -734,12 +735,13 @@ test.group('Sign-ups index', (group) => {
     )
 
     // Once Esi leaves too, nobody is staying and the sign-up is closed.
-    await page.getByRole('button', { name: 'Offboard Esi Boateng' }).click()
+    await page.getByRole('button', { name: 'More actions for Esi Boateng' }).click()
+    await page.getByRole('menuitem', { name: 'Offboard Esi' }).click()
     await page.getByRole('button', { name: 'Offboard', exact: true }).click()
     await page.assertVisible(page.getByText('Offboarded Esi Boateng.'))
     await signup.refresh()
     assert.isNotNull(signup.closedAt)
-    await page.assertNotExists(page.getByRole('button', { name: /^Offboard / }))
+    await page.assertNotExists(page.getByRole('button', { name: /^More actions for / }))
   })
 
   test('an admin withdraws a sign-up, then undoes one learner; a head coach can do neither', async ({
@@ -796,7 +798,7 @@ test.group('Sign-ups index', (group) => {
     await browserContext.loginAs(admin)
 
     const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
-    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('button', { name: 'More actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Withdraw sign-up' }).click()
     await page.getByLabel('Reason (optional)').fill('Family moved abroad')
     await page.getByRole('button', { name: 'Withdraw sign-up' }).click()

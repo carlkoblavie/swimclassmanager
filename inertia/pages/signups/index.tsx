@@ -1257,16 +1257,28 @@ function SignupDrawer({
                                   Undo offboarding
                                 </Button>
                               )}
+                              {/* Offboarding is destructive, so it sits behind a menu. */}
                               {canOffboard && !learner.offboarded && (
-                                <Button
-                                  variant="subtle"
-                                  color="red"
-                                  size="compact-sm"
-                                  onClick={() => setOffboardingId(learner.id)}
-                                  aria-label={`Offboard ${learner.firstName} ${learner.lastName}`}
-                                >
-                                  Offboard
-                                </Button>
+                                <Menu position="bottom-end" withinPortal zIndex={1000}>
+                                  <Menu.Target>
+                                    <ActionIcon
+                                      variant="subtle"
+                                      color="gray"
+                                      aria-label={`More actions for ${learner.firstName} ${learner.lastName}`}
+                                    >
+                                      <IconDots size={18} />
+                                    </ActionIcon>
+                                  </Menu.Target>
+                                  <Menu.Dropdown>
+                                    <Menu.Item
+                                      color="red"
+                                      leftSection={<IconUserMinus size={16} />}
+                                      onClick={() => setOffboardingId(learner.id)}
+                                    >
+                                      Offboard {learner.firstName}
+                                    </Menu.Item>
+                                  </Menu.Dropdown>
+                                </Menu>
                               )}
                             </Group>
                             {learner.purchaseItem && !learner.offboarded && (
