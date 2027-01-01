@@ -182,7 +182,7 @@ router
       .patch('signups/learners/:id', [controllers.Learners, 'update'])
       .where('id', router.matchers.number())
       .as('learners.update')
-    // Offboarding writes off what a learner owes, so only administrators can do or undo it.
+    // Offboarding takes a learner out of the school, so only administrators can do or undo it.
     router
       .post('signups/learners/:id/offboard', [controllers.Learners, 'offboard'])
       .where('id', router.matchers.number())

@@ -33,6 +33,8 @@ export type BillLine = {
   amount: number
   paid: number
   balance: number
+  // The learner has withdrawn; what they still owe is kept, but shown apart.
+  withdrawn: boolean
 }
 
 export type FamilyStatus = 'paid' | 'part_paid' | 'invoice_sent' | 'not_invoiced'
@@ -60,9 +62,24 @@ export default class FinanceService {
     return { terms, current }
   }
 
-  /** One cycle's totals and a row per family that was billed for it. */
+  /**
+   * One cycle's totals and a row per family that was billed for it, leaving out learners who
+   * withdrew. Those who withdrew and still owe come separately, under `withdrawn`.
+   */
   async cycleSummary(schoolId: number, term: Term) {
-    const lines = await this.lines(schoolId, (query) => query.where('termId', term.id))
+    const all = await this.lines(schoolId, (query) => query.where('termId', term.id))
+    const staying = await this.familySummary(
+      term,
+      all.filter((line) => !line.withdrawn)
+    )
+    const withdrawn = await this.familySummary(
+      term,
+      all.filter((line) => line.withdrawn && line.balance > 0)
+    )
+    return { ...staying, withdrawn }
+  }
+
+  private async familySummary(term: Term, lines: BillLine[]) {
     const bySignup = new Map<number, BillLine[]>()
     for (const line of lines) {
       bySignup.set(line.signupId, [...(bySignup.get(line.signupId) ?? []), line])
@@ -72,7 +89,10 @@ export default class FinanceService {
       ? await Signup.query()
           .whereIn('id', [...bySignup.keys()])
           .preload('purchases', (purchases) =>
-            purchases.whereNot('status', PurchaseStatus.CANCELLED).orderBy('createdAt', 'desc')
+            purchases
+              .whereNot('status', PurchaseStatus.CANCELLED)
+              .orderBy('createdAt', 'desc')
+              .orderBy('id', 'desc')
           )
       : []
 
@@ -141,6 +161,7 @@ export default class FinanceService {
         purchases
           .whereNot('status', PurchaseStatus.CANCELLED)
           .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
           .preload('items')
       )
       .firstOrFail()
@@ -208,6 +229,7 @@ export default class FinanceService {
           amount: payment.amount,
           paid: Math.min(payment.amountPaid, payment.amount),
           balance: Math.max(payment.amount - payment.amountPaid, 0),
+          withdrawn: enrollment.status === EnrollmentStatus.WITHDRAWN,
         }
       })
   }

@@ -683,8 +683,8 @@ test.group('Sign-ups index', (group) => {
 
     const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
     await page.getByRole('button', { name: 'Offboard Efua Boateng' }).click()
-    // Nothing is paid yet, so the dialog warns that what Efua owes will be written off.
-    await page.assertVisible(page.getByText('Offboarding writes this off'))
+    // Nothing is paid yet, so the dialog says what Efua owes stays owed.
+    await page.assertVisible(page.getByText('This stays owed', { exact: false }))
     await page.getByLabel('Reason (optional)').fill('Moved to Kumasi')
     await page.getByRole('button', { name: 'Offboard', exact: true }).click()
     await page.assertVisible(page.getByText('Offboarded Efua Boateng.'))
@@ -693,7 +693,7 @@ test.group('Sign-ups index', (group) => {
     await efua.refresh()
     assert.isNotNull(efua.offboardedAt)
     await efuaEnrollment.refresh()
-    assert.equal(efuaEnrollment.status, EnrollmentStatus.CANCELLED)
+    assert.equal(efuaEnrollment.status, EnrollmentStatus.WITHDRAWN)
     // Yesterday's lesson stays in her history; tomorrow's booking is gone.
     const booked: { class_lesson_id: number }[] = await database
       .from('enrollment_lessons')
@@ -703,16 +703,31 @@ test.group('Sign-ups index', (group) => {
       booked.map((row) => row.class_lesson_id),
       [yesterday.id]
     )
-    // Esi stays billed: the invoice keeps only her line, and Mark as paid settles just hers.
+    // Efua still owes: the invoice keeps both lines. Finance shows Esi as usual and Efua only
+    // under Withdrawn.
     const purchase = await Purchase.findByOrFail('signupId', signup.id)
     assert.equal(purchase.status, PurchaseStatus.PENDING)
-    assert.equal(purchase.totalAmount, fee)
+    assert.equal(purchase.totalAmount, fee * 2)
+    const finance = await app.container.make(FinanceService)
+    const summary = await finance.cycleSummary(school.id, term)
+    assert.deepEqual(
+      summary.families.flatMap((family) => family.learners),
+      ['Esi Boateng']
+    )
+    assert.deepEqual(
+      summary.withdrawn.families.flatMap((family) => family.learners),
+      ['Efua Boateng']
+    )
+    assert.equal(summary.withdrawn.totals.balance, fee)
+    // Paying the invoice settles what Efua owed too, and she stays withdrawn.
     await page.getByRole('button', { name: 'Mark as paid' }).click()
     await page.assertVisible(page.getByText('Sign-up marked as paid.', { exact: false }))
     await efuaEnrollment.refresh()
-    assert.equal(efuaEnrollment.status, EnrollmentStatus.CANCELLED)
+    assert.equal(efuaEnrollment.status, EnrollmentStatus.WITHDRAWN)
     const efuaPayment = await TermPayment.findByOrFail('enrollmentId', efuaEnrollment.id)
-    assert.equal(efuaPayment.amountPaid, 0)
+    assert.equal(efuaPayment.amountPaid, fee)
+    const settled = await finance.cycleSummary(school.id, term)
+    assert.lengthOf(settled.withdrawn.families, 0)
     assert.lengthOf(
       fake.mails.sent().filter((sent) => sent instanceof ReceiptMail),
       1
@@ -788,11 +803,13 @@ test.group('Sign-ups index', (group) => {
     await page.assertVisible(page.getByText('Withdrew the sign-up and offboarded 2 learners.'))
     await signup.refresh()
     assert.isNotNull(signup.closedAt)
+    // What they owe stays on the invoice.
     const withdrawn = await Purchase.findByOrFail('signupId', signup.id)
-    assert.equal(withdrawn.status, PurchaseStatus.CANCELLED)
+    assert.equal(withdrawn.status, PurchaseStatus.PENDING)
+    assert.equal(withdrawn.totalAmount, before.totalAmount)
 
     // Efua was withdrawn by mistake: undo brings back her enrolment, her lesson tomorrow,
-    // her invoice line, and reopens the sign-up. Esi stays offboarded.
+    // and reopens the sign-up. Esi stays offboarded and still owes.
     await page.getByRole('button', { name: 'Undo offboarding Efua Boateng' }).click()
     await page.getByRole('button', { name: 'Bring back' }).click()
     await page.assertVisible(page.getByText('Efua Boateng is back.'))
@@ -805,7 +822,7 @@ test.group('Sign-ups index', (group) => {
     )
     const restored = await Purchase.findByOrFail('signupId', signup.id)
     assert.equal(restored.status, PurchaseStatus.PENDING)
-    assert.equal(restored.totalAmount, before.totalAmount / 2)
+    assert.equal(restored.totalAmount, before.totalAmount)
     await signup.refresh()
     assert.isNull(signup.closedAt)
     await efua.refresh()

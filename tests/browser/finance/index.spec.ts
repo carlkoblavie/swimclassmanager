@@ -111,13 +111,17 @@ test.group('Finance', (group) => {
     await page.assertNotExists(page.getByText('Akua Other'))
 
     const efua = page.locator('.mantine-Card-root', { hasText: 'Efua Owusu' })
-    // Each learner in the family shows on their own line with their plan.
-    const lines = efua.getByTestId('family-learner-lines')
+    await page.assertVisible(efua.getByText('Not invoiced'))
+    await page.assertVisible(efua.getByText('Overdue'))
+    // Opening the family shows each learner on their own line with their plan.
+    await efua.getByRole('button').click()
+    const efuaPanel = page.getByRole('dialog', { name: 'Efua Owusu' })
+    const lines = efuaPanel.getByTestId('family-learner-lines')
     await page.assertVisible(lines.getByText('Kwesi Owusu'))
     await page.assertVisible(lines.getByText('Abena Owusu'))
     await page.assertVisible(lines.getByText(`${level.name} · ${plan.name}`).first())
-    await page.assertVisible(efua.getByText('Not invoiced'))
-    await page.assertVisible(efua.getByText('Overdue'))
+    await page.keyboard.press('Escape')
+    await page.assertNotExists(efuaPanel)
     const kofi = page.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' })
     await page.assertVisible(kofi.getByText('Part paid'))
 
@@ -151,7 +155,8 @@ test.group('Finance', (group) => {
       `,${(third / 100).toFixed(2)},${((mensah.purchase.totalAmount - third) / 100).toFixed(2)},Yes`
     )
 
-    await efua.getByRole('button', { name: 'Email invoice to Efua Owusu' }).click()
+    await efua.getByRole('button').click()
+    await efuaPanel.getByRole('button', { name: 'Email invoice to Efua Owusu' }).click()
     await page.assertVisible(page.getByText(/Invoice INV-\d+ emailed to efua@example.com/))
     await page.assertVisible(efua.getByText('Invoice sent', { exact: true }))
 
@@ -185,6 +190,7 @@ test.group('Finance', (group) => {
 
     // From Finance, the family's row opens its sign-up.
     const page = await visit(route('finance.index'))
+    await page.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' }).getByRole('button').click()
     await page.getByRole('link', { name: "Open Kofi Mensah's sign-up" }).click()
     const drawer = page.getByRole('dialog')
     await page.assertVisible(drawer.getByText('Kofi Mensah').first())
@@ -213,7 +219,7 @@ test.group('Finance', (group) => {
     assert.equal(mensah.purchase.status, PurchaseStatus.PAID)
 
     const finance = await visit(route('finance.index'))
-    await finance.getByText('Paid (1)').click()
+    await finance.getByRole('radiogroup').getByText('Paid (1)').click()
     const row = finance.locator('.mantine-Card-root', { hasText: 'Kofi Mensah' })
     await finance.assertVisible(row.locator('.mantine-Badge-label', { hasText: 'Paid' }))
   })

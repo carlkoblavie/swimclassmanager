@@ -87,7 +87,7 @@ export default class EnrolmentsController {
       .where('schoolId', school.id)
       .where('swimYearId', swimYear.id)
       // Withdrawn (offboarded) learners leave the list; Undo offboarding brings them back.
-      .whereNot('status', EnrollmentStatus.CANCELLED)
+      .whereNotIn('status', [EnrollmentStatus.CANCELLED, EnrollmentStatus.WITHDRAWN])
       .preload('learner', (learnerQuery) => learnerQuery.preload('signup'))
       .preload('level', (levelQuery) =>
         levelQuery.preload('stages', (stagesQuery) => stagesQuery.orderBy('position'))

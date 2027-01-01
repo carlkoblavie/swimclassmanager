@@ -858,13 +858,9 @@ function AddPlanCard({
 }
 
 /**
- * Confirms offboarding a learner who is leaving: they come off classes, lessons from today
- * and Finance, and keep their history. What they still owe is written off, so it says so.
- */
-/**
  * Confirms offboarding one learner, or withdrawing the whole sign-up (every learner still on
- * it). They come off classes, lessons from today and Finance, and keep their history. What
- * they still owe is written off, so it says so.
+ * it). They come off classes and lessons from today and keep their history. What they still
+ * owe stays owed, so it says so.
  */
 function OffboardModal({
   target,
@@ -908,14 +904,14 @@ function OffboardModal({
             <Stack gap="md">
               <Text size="sm">
                 {single
-                  ? `${single.firstName} comes off their class and every lesson from today, and stops being billed.`
-                  : `${learners.map((learner) => learner.firstName).join(', ')} come off their classes and every lesson from today, stop being billed, and the sign-up closes.`}{' '}
+                  ? `${single.firstName} comes off their class and every lesson from today.`
+                  : `${learners.map((learner) => learner.firstName).join(', ')} come off their classes and every lesson from today, and the sign-up closes.`}{' '}
                 Past lessons, attendance, reflections and details are kept, and you can undo it.
               </Text>
               {owed.length > 0 && (
                 <Text size="sm" c="red.8" fw={600}>
-                  Still owed: {owed.join('; ')}. Offboarding writes this off, so record any payment
-                  first.
+                  Still owed: {owed.join('; ')}. This stays owed and shows under Finance’s Withdrawn
+                  filter.
                 </Text>
               )}
               <Textarea
@@ -974,7 +970,7 @@ function SignupDrawer({
   const stayingLearners = signup?.learners.filter((learner) => !learner.offboarded) ?? []
   const [undoingId, setUndoingId] = useState<number | null>(null)
   const undoing = signup?.learners.find((learner) => learner.id === undoingId) ?? null
-  // Offboarding writes off what a learner owes, so only administrators can do or undo it.
+  // Offboarding takes a learner out of the school, so only administrators can do or undo it.
   const canOffboard = useCan('learner.offboard')
   const planlessLearners =
     planCycle && planGroups.length > 0
@@ -1100,12 +1096,10 @@ function SignupDrawer({
                   <Text fw={800}>{totals?.total}</Text>
                 </Group>
 
-                {/* One line per learner still billed, with their plan; offboarded learners drop off. */}
+                {/* One line per learner billed, with their plan. A learner who withdrew keeps
+                    their line: what they owe is still owed. */}
                 {signup.billing.items.flatMap((item) => {
                   const learner = signup.learners.find((other) => other.id === item.learnerId)
-                  if (learner?.offboarded) {
-                    return []
-                  }
                   const plan = learner?.purchaseItem?.plan?.name
                   return [
                     <Group key={item.id} justify="space-between" align="flex-start" wrap="nowrap">
@@ -1114,7 +1108,9 @@ function SignupDrawer({
                           {learner ? `${learner.firstName} ${learner.lastName}` : item.levelName}
                         </Text>
                         <Text size="xs" c="dimmed">
-                          {[item.levelName, plan].filter(Boolean).join(' · ')}
+                          {[item.levelName, plan, learner?.offboarded ? 'Withdrawn' : null]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Text>
                       </div>
                       <Text size="sm" fw={700} style={{ flexShrink: 0 }}>
@@ -1386,7 +1382,7 @@ function SignupDrawer({
             {({ processing }) => (
               <Stack gap="md">
                 <Text size="sm">
-                  {`This undoes offboarding${undoing.offboarded ? ` on ${undoing.offboarded.on}` : ''}: ${undoing.firstName}'s enrolment and the lessons they were taken off come back, they are billed again on the family's invoice, and the sign-up reopens.`}
+                  {`This undoes offboarding${undoing.offboarded ? ` on ${undoing.offboarded.on}` : ''}: ${undoing.firstName}'s enrolment and the lessons they were taken off come back, and the sign-up reopens.`}
                 </Text>
                 <Group justify="flex-end" gap="sm">
                   <Button type="button" variant="default" onClick={() => setUndoingId(null)}>

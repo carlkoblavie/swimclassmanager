@@ -129,6 +129,7 @@ export default class SignupBillingService {
         .whereNot('status', PurchaseStatus.CANCELLED)
         .preload('items')
         .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
         .forUpdate()
         .first()
 
@@ -303,6 +304,8 @@ export default class SignupBillingService {
 
     await Enrollment.query({ client: trx })
       .whereIn('id', [...new Set(payments.map((payment) => payment.enrollmentId))])
+      // A withdrawn learner paying off what they owe stays withdrawn.
+      .whereNot('status', EnrollmentStatus.WITHDRAWN)
       .update({
         status: EnrollmentStatus.ACTIVE,
         reservedUntil: null,
@@ -342,6 +345,7 @@ export default class SignupBillingService {
       .where('signupId', signupId)
       .whereNot('status', PurchaseStatus.CANCELLED)
       .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
       .first()
   }
 

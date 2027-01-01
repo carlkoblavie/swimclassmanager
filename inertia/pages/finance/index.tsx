@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  Drawer,
   Container,
   Group,
   NativeSelect,
@@ -13,6 +14,7 @@ import {
   Text,
   Textarea,
   Title,
+  UnstyledButton,
 } from '@mantine/core'
 import { IconChevronRight, IconDownload, IconMail } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -42,6 +44,7 @@ type PageProps = InertiaProps<{
   dueOn: string | null
   totals: Totals
   families: Family[]
+  withdrawn: { totals: Totals; families: Family[] }
   paymentInstructions: string
 }>
 
@@ -78,82 +81,136 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
   )
 }
 
-function FamilyRow({ family }: { family: Family }) {
+function StatusBadges({ family }: { family: Family }) {
   const status = STATUS[family.status]
   return (
-    <Card withBorder radius="md" padding="md">
-      <Stack gap="sm">
-        <Group justify="space-between" align="flex-start" gap="xs">
-          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <Text fw={700}>{family.contactName}</Text>
-            <Text size="sm" c="dimmed">
-              {family.lines.length} {family.lines.length === 1 ? 'learner' : 'learners'}
+    <Group gap={4} wrap="nowrap">
+      {family.overdue && (
+        <Badge color="red" variant="light" radius="sm" size="sm">
+          Overdue
+        </Badge>
+      )}
+      <Badge color={status.color} variant="light" radius="sm" size="sm">
+        {status.label}
+      </Badge>
+    </Group>
+  )
+}
+
+/**
+ * One family on a single row (name, learners, what they owe, status), so a long list stays
+ * scannable. Tapping it opens the details in a side panel.
+ */
+function FamilyRow({ family, onOpen }: { family: Family; onOpen: () => void }) {
+  return (
+    <Card withBorder radius="md" padding={0}>
+      <UnstyledButton
+        onClick={onOpen}
+        aria-haspopup="dialog"
+        px="md"
+        py="sm"
+        style={{ display: 'block', width: '100%' }}
+      >
+        <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Text fw={700} truncate>
+              {family.contactName}
+            </Text>
+            <Text size="xs" c="dimmed" truncate>
+              {family.lines.length} {family.lines.length === 1 ? 'learner' : 'learners'} ·{' '}
+              {family.lines.map((line) => line.name.split(' ')[0]).join(', ')}
             </Text>
           </div>
-          <Group gap={6}>
-            {family.overdue && (
-              <Badge color="red" variant="light" radius="sm">
-                Overdue
-              </Badge>
-            )}
-            <Badge color={status.color} variant="light" radius="sm">
-              {status.label}
-            </Badge>
-          </Group>
+          <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
+            <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
+              {family.balance > 0 ? `Owes ${cedis(family.balance)}` : 'Paid up'}
+            </Text>
+            <StatusBadges family={family} />
+          </Stack>
+          <IconChevronRight
+            size={18}
+            aria-hidden
+            style={{ flexShrink: 0, color: 'var(--mantine-color-dimmed)' }}
+          />
         </Group>
-        <Stack gap={6} data-testid="family-learner-lines">
-          {family.lines.map((line) => (
-            <Group
-              key={line.learnerId}
-              justify="space-between"
-              align="flex-start"
-              gap="xs"
-              wrap="nowrap"
-            >
-              <div style={{ minWidth: 0 }}>
-                <Text size="sm" fw={600}>
-                  {line.name}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {line.plan}
-                </Text>
-              </div>
-              <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <Text size="sm" fw={600}>
-                  {cedis(line.amount)}
-                </Text>
-                {line.balance > 0 && line.balance < line.amount && (
-                  <Text size="xs" c="orange.8">
-                    Owes {cedis(line.balance)}
-                  </Text>
-                )}
-                {line.balance === 0 && (
-                  <Text size="xs" c="green.8">
-                    Paid
-                  </Text>
-                )}
-              </div>
-            </Group>
-          ))}
-        </Stack>
-        <Group justify="space-between" align="flex-end" gap="md">
-          <div>
-            <Text size="xs" c="dimmed">
-              {family.balance > 0 ? 'Owes' : 'Owes nothing'}
+      </UnstyledButton>
+    </Card>
+  )
+}
+
+/** A family's learner lines, totals, invoice and actions, in a panel from the right. */
+function FamilyDrawer({ family, onClose }: { family: Family | null; onClose: () => void }) {
+  return (
+    <Drawer
+      opened={family !== null}
+      onClose={onClose}
+      position="right"
+      size={480}
+      padding="lg"
+      title={family && <Text fw={800}>{family.contactName}</Text>}
+    >
+      {family && (
+        <Stack gap="md">
+          <Group justify="space-between" align="center" gap="xs">
+            <Text size="sm" fw={700} c={family.balance > 0 ? 'orange.8' : 'green.8'}>
+              {family.balance > 0 ? `Owes ${cedis(family.balance)}` : 'Paid up'}
             </Text>
-            <Text fw={800} fz="lg" c={family.balance > 0 ? 'orange.8' : 'green.8'}>
-              {cedis(family.balance)}
-            </Text>
+            <StatusBadges family={family} />
+          </Group>
+          <Stack gap={8} data-testid="family-learner-lines">
+            {family.lines.map((line) => (
+              <Group
+                key={line.learnerId}
+                justify="space-between"
+                align="flex-start"
+                gap="xs"
+                wrap="nowrap"
+              >
+                <div style={{ minWidth: 0 }}>
+                  <Text size="sm" fw={600}>
+                    {line.name}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {line.plan}
+                  </Text>
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <Text size="sm" fw={600}>
+                    {cedis(line.amount)}
+                  </Text>
+                  {/* With one learner, the family's Owes above says the same. */}
+                  {family.lines.length > 1 && line.balance > 0 && line.balance < line.amount && (
+                    <Text size="xs" c="orange.8">
+                      Owes {cedis(line.balance)}
+                    </Text>
+                  )}
+                  {line.balance === 0 && (
+                    <Text size="xs" c="green.8">
+                      Paid
+                    </Text>
+                  )}
+                </div>
+              </Group>
+            ))}
+          </Stack>
+          <div style={{ borderTop: '1px solid var(--mantine-color-gray-2)', paddingTop: 12 }}>
             <Text size="xs" c="dimmed">
               Billed {cedis(family.billed)} · Paid {cedis(family.paid)}
             </Text>
+            {(family.invoiceReference || family.invoiceSentOn) && (
+              <Text size="xs" c="dimmed">
+                {family.invoiceReference}
+                {family.invoiceSentOn ? ` · Invoice sent ${family.invoiceSentOn}` : ''}
+              </Text>
+            )}
           </div>
           <Group gap="xs">
             {family.balance > 0 && family.canEmailInvoice && (
               <Form
                 route="signups.update"
                 routeParams={{ id: family.signupId }}
-                options={{ preserveScroll: true }}
+                // Keeps the panel open after the invoice goes out.
+                options={{ preserveScroll: true, preserveState: true }}
               >
                 {({ processing }) => (
                   <>
@@ -183,15 +240,9 @@ function FamilyRow({ family }: { family: Family }) {
               Sign-up
             </Button>
           </Group>
-        </Group>
-        {(family.invoiceReference || family.invoiceSentOn) && (
-          <Text size="xs" c="dimmed">
-            {family.invoiceReference}
-            {family.invoiceSentOn ? ` · Invoice sent ${family.invoiceSentOn}` : ''}
-          </Text>
-        )}
-      </Stack>
-    </Card>
+        </Stack>
+      )}
+    </Drawer>
   )
 }
 
@@ -201,13 +252,34 @@ export default function FinanceIndex({
   dueOn,
   totals,
   families,
+  withdrawn,
   paymentInstructions,
 }: PageProps) {
-  const [view, setView] = useState<'owing' | 'all' | 'paid'>('owing')
+  const [view, setView] = useState<'owing' | 'all' | 'paid' | 'withdrawn'>('owing')
+  // The family open in the side panel, looked up each render so it shows fresh data.
+  const [openId, setOpenId] = useState<number | null>(null)
   const owing = families.filter((family) => family.balance > 0)
   const overdue = owing.filter((family) => family.overdue)
+  const withdrawnOverdue = withdrawn.families.filter((family) => family.overdue)
   const shown =
-    view === 'owing' ? owing : view === 'paid' ? families.filter((f) => f.balance === 0) : families
+    view === 'owing'
+      ? owing
+      : view === 'paid'
+        ? families.filter((f) => f.balance === 0)
+        : view === 'withdrawn'
+          ? withdrawn.families
+          : families
+  // A family can be in both lists (one learner stays, one withdrew), so use the shown one.
+  const openFamily = shown.find((family) => family.signupId === openId) ?? null
+  // The Withdrawn filter counts only what learners who left still owe.
+  const shownTotals = view === 'withdrawn' ? withdrawn.totals : totals
+  const views = [
+    { value: 'owing', label: `Owes money (${owing.length})` },
+    { value: 'all', label: `All (${families.length})` },
+    { value: 'paid', label: `Paid (${families.length - owing.length})` },
+    { value: 'withdrawn', label: `Withdrawn (${withdrawn.families.length})` },
+  ]
+  const downloadable = view === 'withdrawn' ? withdrawn.families.length > 0 : owing.length > 0
 
   return (
     <Container size="lg" py="xl">
@@ -240,17 +312,17 @@ export default function FinanceIndex({
         </Group>
 
         <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-          <Stat label="Billed" value={cedis(totals.billed)} color="dark.5" />
-          <Stat label="Paid" value={cedis(totals.paid)} color="green.8" />
-          <Stat label="Outstanding" value={cedis(totals.balance)} color="orange.8" />
+          <Stat label="Billed" value={cedis(shownTotals.billed)} color="dark.5" />
+          <Stat label="Paid" value={cedis(shownTotals.paid)} color="green.8" />
+          <Stat label="Outstanding" value={cedis(shownTotals.balance)} color="orange.8" />
           <Stat
             label={overdue.length === 1 ? 'Family overdue' : 'Families overdue'}
-            value={String(overdue.length)}
+            value={String((view === 'withdrawn' ? withdrawnOverdue : overdue).length)}
             color="red.7"
           />
         </SimpleGrid>
 
-        {families.length === 0 ? (
+        {families.length === 0 && withdrawn.families.length === 0 ? (
           <Card withBorder radius="md" padding="xl">
             <Text c="dimmed" ta="center">
               {cycles.length === 0
@@ -262,18 +334,24 @@ export default function FinanceIndex({
           <Stack gap="sm">
             <Group justify="space-between" gap="sm">
               <SegmentedControl
+                visibleFrom="sm"
                 value={view}
                 onChange={(value) => setView(value as typeof view)}
-                data={[
-                  { value: 'owing', label: `Owes money (${owing.length})` },
-                  { value: 'all', label: `All (${families.length})` },
-                  { value: 'paid', label: `Paid (${families.length - owing.length})` },
-                ]}
+                data={views}
               />
-              {owing.length > 0 && (
+              {/* Four filters don't fit across a phone, so it gets a dropdown. */}
+              <NativeSelect
+                hiddenFrom="sm"
+                aria-label="Show"
+                value={view}
+                onChange={(event) => setView(event.currentTarget.value as typeof view)}
+                data={views}
+                style={{ flex: 1 }}
+              />
+              {downloadable && (
                 <Button
                   component="a"
-                  href={`${urlFor('finance.defaulters')}?cycle=${cycleId}`}
+                  href={`${urlFor('finance.defaulters')}?cycle=${cycleId}${view === 'withdrawn' ? '&withdrawn=1' : ''}`}
                   download
                   variant="default"
                   size="xs"
@@ -287,10 +365,18 @@ export default function FinanceIndex({
               <Text c="dimmed" size="sm">
                 {view === 'owing'
                   ? 'Every family has paid for this cycle.'
-                  : 'Nobody has paid yet.'}
+                  : view === 'withdrawn'
+                    ? 'Nobody who withdrew still owes for this cycle.'
+                    : 'Nobody has paid yet.'}
               </Text>
             ) : (
-              shown.map((family) => <FamilyRow key={family.signupId} family={family} />)
+              shown.map((family) => (
+                <FamilyRow
+                  key={family.signupId}
+                  family={family}
+                  onOpen={() => setOpenId(family.signupId)}
+                />
+              ))
             )}
           </Stack>
         )}
@@ -328,6 +414,7 @@ export default function FinanceIndex({
           </Form>
         </Card>
       </Stack>
+      <FamilyDrawer family={openFamily} onClose={() => setOpenId(null)} />
     </Container>
   )
 }

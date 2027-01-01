@@ -29,13 +29,16 @@ export default class FinanceController {
       dueOn: term?.startsOn.toFormat('d LLL yyyy') ?? null,
       totals: summary?.totals ?? { billed: 0, paid: 0, balance: 0 },
       families: summary?.families ?? [],
+      // Learners who withdrew but still owe, shown only under the Withdrawn filter.
+      withdrawn: summary?.withdrawn ?? { totals: { billed: 0, paid: 0, balance: 0 }, families: [] },
       paymentInstructions: school.paymentInstructions ?? '',
     })
   }
 
   /**
    * A spreadsheet of the families who still owe for one cycle, biggest balance first, with
-   * their contacts, so staff can follow up by phone or WhatsApp.
+   * their contacts, so staff can follow up by phone or WhatsApp. With ?withdrawn=1 it lists
+   * learners who withdrew but still owe instead.
    */
   @inject()
   async defaulters({ auth, request, response }: HttpContext, finance: FinanceService) {
@@ -43,7 +46,10 @@ export default class FinanceController {
     const { terms, current } = await finance.cycles(schoolId)
     const term = terms.find((t) => t.id === Number(request.qs().cycle)) ?? current
     const summary = term ? await finance.cycleSummary(schoolId, term) : null
-    const families = (summary?.families ?? []).filter((f) => f.balance > 0)
+    const withdrawn = request.qs().withdrawn === '1'
+    const families = ((withdrawn ? summary?.withdrawn.families : summary?.families) ?? []).filter(
+      (f) => f.balance > 0
+    )
 
     const cedis = (minor: number) => (minor / 100).toFixed(2)
     const rows = [
@@ -77,7 +83,7 @@ export default class FinanceController {
       ]),
     ]
     const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
-    const name = `defaulters-${(term?.name ?? 'cycle').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`
+    const name = `${withdrawn ? 'withdrawn-owing' : 'defaulters'}-${(term?.name ?? 'cycle').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`
 
     response.header('Content-Type', 'text/csv; charset=utf-8')
     response.header('Content-Disposition', `attachment; filename="${name}"`)

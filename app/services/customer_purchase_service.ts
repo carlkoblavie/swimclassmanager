@@ -161,6 +161,11 @@ export default class CustomerPurchaseService {
       if (!learner) {
         throw new CustomerPurchaseException('This learner is not part of the selected sign-up.')
       }
+      if (learner.offboardedAt) {
+        throw new CustomerPurchaseException(
+          `${learner.firstName} has withdrawn. Undo offboarding before adding a plan.`
+        )
+      }
       return learner
     })
     const enrollments = await Enrollment.query()
@@ -198,6 +203,7 @@ export default class CustomerPurchaseService {
       const latest = await Purchase.query({ client: trx })
         .where('signupId', signup.id)
         .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
         .preload('items')
         .first()
       // The open invoice takes these plans only when everything on it is for this cycle too.
@@ -470,10 +476,10 @@ export default class CustomerPurchaseService {
         ? purchase.items.map((item) => item.enrollmentId)
         : await this.enrollmentIdsForSignup(purchase.signupId, purchase.swimYearId, trx)
       const paidAtSql = paidAt.toSQL({ includeOffset: false })
-      await Enrollment.query({ client: trx }).whereIn('id', enrollmentIds).update({
-        status: EnrollmentStatus.ACTIVE,
-        reservedUntil: null,
-      })
+      await Enrollment.query({ client: trx })
+        .whereIn('id', enrollmentIds)
+        .whereNot('status', EnrollmentStatus.WITHDRAWN)
+        .update({ status: EnrollmentStatus.ACTIVE, reservedUntil: null })
       await TermPayment.query({ client: trx })
         .whereIn('enrollmentId', enrollmentIds)
         .update({

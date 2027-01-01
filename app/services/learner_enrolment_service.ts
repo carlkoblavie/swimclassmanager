@@ -183,10 +183,10 @@ export default class LearnerEnrolmentService {
   }
 
   /**
-   * Offboards a learner who is leaving the school. Their live enrolments are cancelled, so
-   * they drop off class lists, the Dashboard and Finance, and they come off every lesson from
-   * today on. Past lessons, attendance, reflections and their details stay. An unpaid invoice
-   * loses their lines, and is cancelled once nobody is left on it.
+   * Offboards a learner who is leaving the school. Their live enrolments are withdrawn, so
+   * they drop off class lists and the Dashboard, and they come off every lesson from today
+   * on. Past lessons, attendance, reflections and their details stay, and so do their invoice
+   * lines: anything unpaid is still owed and shows under Finance's Withdrawn filter.
    */
   async offboard(schoolId: number, learnerId: number, reason: string | null): Promise<Learner> {
     return db.transaction(async (trx) => {
@@ -270,27 +270,13 @@ export default class LearnerEnrolmentService {
         classLessonId: Number(row.class_lesson_id),
       }))
       await upcoming.delete()
+      // Withdrawn, not cancelled: they leave classes, but their invoice lines and anything
+      // they still owe stay on Finance.
       await Enrollment.query({ client: trx }).whereIn('id', enrollmentIds).update({
-        status: EnrollmentStatus.CANCELLED,
+        status: EnrollmentStatus.WITHDRAWN,
         swimmingClassId: null,
         reservedUntil: null,
       })
-
-      const purchases = await Purchase.query({ client: trx })
-        .whereNotIn('status', [PurchaseStatus.PAID, PurchaseStatus.CANCELLED])
-        .whereHas('items', (items) => items.whereIn('enrollmentId', enrollmentIds))
-        .preload('items', (items) => items.preload('enrollment'))
-      for (const purchase of purchases) {
-        const live = purchase.items.filter(
-          (item) => item.enrollment.status !== EnrollmentStatus.CANCELLED
-        )
-        purchase.useTransaction(trx)
-        purchase.merge({
-          totalAmount: live.reduce((total, item) => total + item.amount, 0),
-          ...(live.length === 0 ? { status: PurchaseStatus.CANCELLED } : {}),
-        })
-        await purchase.save()
-      }
     }
 
     // Once nobody else on the sign-up is staying, the family's sign-up is closed.
@@ -337,13 +323,14 @@ export default class LearnerEnrolmentService {
         ? JSON.parse(learner.offboardUndo)
         : { enrollments: [], bookings: [] }
 
-      // Only enrolments still cancelled come back; anything changed since is left alone.
+      // Only enrolments still withdrawn come back; anything changed since is left alone.
+      // (Learners offboarded before withdrawal existed have cancelled enrolments.)
       const cancelled = await Enrollment.query({ client: trx })
         .whereIn(
           'id',
           undo.enrollments.map((saved) => saved.id)
         )
-        .where('status', EnrollmentStatus.CANCELLED)
+        .whereIn('status', [EnrollmentStatus.WITHDRAWN, EnrollmentStatus.CANCELLED])
       const restoredIds = cancelled.map((enrollment) => enrollment.id)
       for (const enrollment of cancelled) {
         const saved = undo.enrollments.find((row) => row.id === enrollment.id)!

@@ -158,6 +158,7 @@ export default class SignupsController {
             )
           )
           .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
       )
       .orderBy('created_at', 'desc')
 

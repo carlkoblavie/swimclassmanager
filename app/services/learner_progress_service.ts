@@ -81,8 +81,8 @@ export async function currentStageEnrollments(schoolId: number, stageIds: number
   return (
     Enrollment.query()
       .where('schoolId', schoolId)
-      // Offboarded learners' enrolments are cancelled: they leave every stage list.
-      .whereNot('status', EnrollmentStatus.CANCELLED)
+      // Offboarded learners' enrolments are withdrawn: they leave every stage list.
+      .whereNotIn('status', [EnrollmentStatus.CANCELLED, EnrollmentStatus.WITHDRAWN])
       .preload('learner', (learnerQuery) => learnerQuery.preload('signup'))
       .preload('enrollmentStages', (stageQuery) =>
         stageQuery.where('status', EnrollmentStageStatus.CURRENT).preload('levelStage')

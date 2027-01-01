@@ -93,9 +93,9 @@ function WithdrawModal({ learner, onClose }: { learner: Learner | null; onClose:
           {({ processing, errors }) => (
             <Stack gap="md">
               <Text size="sm">
-                They come off their class and every lesson from today, and stop being billed.
-                Anything they still owe is written off, so record any payment first. Past lessons,
-                attendance and details are kept, and you can undo it from their sign-up.
+                They come off their class and every lesson from today. Anything they still owe
+                stays owed and shows under Finance’s Withdrawn filter. Past lessons, attendance
+                and details are kept, and you can undo it from their sign-up.
               </Text>
               <Textarea
                 name="reason"
@@ -396,7 +396,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
   const [tab, setTab] = useState<'all' | Progress>('all')
   const [assignLearner, setAssignLearner] = useState<Learner | null>(null)
   const [withdrawing, setWithdrawing] = useState<Learner | null>(null)
-  // Withdrawing offboards the learner and writes off what they owe, so it's admin-only.
+  // Withdrawing offboards the learner, so it's admin-only.
   const canWithdraw = useCan('learner.offboard')
 
   const levelOptions = useMemo(
