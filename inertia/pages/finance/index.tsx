@@ -12,10 +12,17 @@ import {
   Stack,
   Text,
   TextInput,
+  ThemeIcon,
   Title,
   Tooltip,
 } from '@mantine/core'
-import { IconChevronRight, IconDownload, IconMail, IconSearch } from '@tabler/icons-react'
+import {
+  IconCheck,
+  IconChevronRight,
+  IconDownload,
+  IconMail,
+  IconSearch,
+} from '@tabler/icons-react'
 import { useState } from 'react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
@@ -342,13 +349,28 @@ export default function FinanceIndex({
                 onChange={(event) => setSearch(event.currentTarget.value)}
               />
             )}
-            {shown.length === 0 ? (
+            {shown.length === 0 && view === 'owing' ? (
+              <Card withBorder radius="md" padding="xl">
+                <Stack align="center" gap={6} ta="center">
+                  <ThemeIcon color="green" variant="light" radius="xl" size={48}>
+                    <IconCheck size={24} />
+                  </ThemeIcon>
+                  <Text fw={800} mt={4}>
+                    Everyone has paid
+                  </Text>
+                  <Text size="sm" c="dimmed" maw={380}>
+                    Every family billed for this cycle has paid in full.
+                  </Text>
+                  <Button variant="default" size="xs" mt="xs" onClick={() => setView('all')}>
+                    Show all families
+                  </Button>
+                </Stack>
+              </Card>
+            ) : shown.length === 0 ? (
               <Text c="dimmed" size="sm">
-                {view === 'owing'
-                  ? 'Every family has paid for this cycle.'
-                  : view === 'withdrawn'
-                    ? 'Nobody who withdrew still owes for this cycle.'
-                    : 'Nobody has paid yet.'}
+                {view === 'withdrawn'
+                  ? 'Nobody who withdrew still owes for this cycle.'
+                  : 'Nobody has paid yet.'}
               </Text>
             ) : found.length > 0 ? (
               <Statement families={found} />
