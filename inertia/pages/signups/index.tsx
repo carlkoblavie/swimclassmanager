@@ -1739,8 +1739,9 @@ export default function SignupsIndex({
                       cursor: 'pointer',
                     }}
                   >
-                    <SimpleGrid cols={{ base: 1, md: 5 }} spacing="sm" verticalSpacing="xs">
-                      <Group gap="sm" wrap="nowrap">
+                    {/* Five columns on desktop; three compact rows on phones (app.css). */}
+                    <div className="signup-grid">
+                      <Group gap="sm" wrap="nowrap" className="signup-learner">
                         {flagged && (
                           <Indicator color="orange" size={10} offset={4} withBorder label="">
                             <Box w={8} h={8} />
@@ -1760,7 +1761,7 @@ export default function SignupsIndex({
                         </div>
                       </Group>
 
-                      <div>
+                      <div className="signup-who">
                         <Text size="sm" fw={600}>
                           {display.contactName}
                         </Text>
@@ -1781,11 +1782,11 @@ export default function SignupsIndex({
                         </Group>
                       </div>
 
-                      <div>
+                      <div className="signup-programme">
                         <Text size="sm" fw={600}>
                           {program}
                         </Text>
-                        <Group gap={6} mt={4}>
+                        <Group gap={6}>
                           {level && (
                             <Badge variant="light" color="aqua" radius="sm" size="sm">
                               {level}
@@ -1799,7 +1800,7 @@ export default function SignupsIndex({
                         </Group>
                       </div>
 
-                      <div>
+                      <div className="signup-total">
                         <Text size="sm" fw={700}>
                           {totals.total}
                         </Text>
@@ -1808,19 +1809,23 @@ export default function SignupsIndex({
                         </Text>
                       </div>
 
-                      <Group justify="space-between" wrap="nowrap">
+                      <Group justify="space-between" wrap="nowrap" className="signup-status">
                         <div>
                           <StatusPill status={signup.billing.status} />
-                          <Text size="xs" c="dimmed" mt={4}>
+                          <Text size="xs" c="dimmed" mt={4} className="signup-date">
                             {signup.billing.paidAt?.formatted ??
                               signup.billing.invoiceSentAt?.formatted ??
                               signup.billing.closedAt?.formatted ??
                               signup.createdAt.formatted}
                           </Text>
                         </div>
-                        <IconChevronRight size={18} color="var(--mantine-color-gray-5)" />
+                        <IconChevronRight
+                          size={18}
+                          color="var(--mantine-color-gray-5)"
+                          className="signup-chevron"
+                        />
                       </Group>
-                    </SimpleGrid>
+                    </div>
                   </Box>
                 )
               })}

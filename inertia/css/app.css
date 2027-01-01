@@ -1069,7 +1069,65 @@
   border-top: 1px solid var(--mantine-color-gray-2);
 }
 
-/* Sign-ups table rows */
+/* Sign-ups table rows: five columns like the header, or three rows on phones. */
+.signup-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--mantine-spacing-sm);
+  align-items: start;
+}
+
+.signup-programme {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (width < 62em) {
+  .signup-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'learner total'
+      'who status'
+      'programme programme';
+    gap: 6px 12px;
+  }
+
+  .signup-learner {
+    grid-area: learner;
+  }
+
+  .signup-total {
+    grid-area: total;
+    text-align: right;
+  }
+
+  .signup-who {
+    grid-area: who;
+  }
+
+  .signup-status {
+    grid-area: status;
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  /* The whole card opens the sign-up, and the drawer shows the date. */
+  .signup-date,
+  .signup-chevron {
+    display: none;
+  }
+
+  /* Programme and level on one line. */
+  .signup-programme {
+    grid-area: programme;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+}
+
 .signup-row {
   border: 0;
   overflow-wrap: anywhere;
