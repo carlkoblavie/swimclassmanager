@@ -6,6 +6,7 @@ import env from '#start/env'
 import { appUrl } from '#config/app'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import Enrollment from '#models/enrollment'
+import EnrollmentPlan from '#models/enrollment_plan'
 import PaymentTransaction from '#models/payment_transaction'
 import Purchase from '#models/purchase'
 import Signup from '#models/signup'
@@ -132,10 +133,12 @@ export default class CustomerPurchaseService {
   }
 
   /**
-   * Puts learners already on a sign-up (such as imported ones) on a plan for the cycle a
-   * purchase is for today, the same way a registration does. They join the family's open
-   * invoice when it hasn't been sent yet, else a new one. Learners already enrolled in the
-   * swim year are refused: renewing them is a different step.
+   * Puts learners already on a sign-up on a plan for the cycle a purchase is for today. A new
+   * learner (such as an imported one) is enrolled the way a registration does. A returning
+   * learner, enrolled this swim year for an earlier cycle, is renewed: their enrolment gets a
+   * plan and a charge for this cycle, on a plan of the same level. They join the family's
+   * open invoice for this cycle when it hasn't been sent yet, else a new one, so each cycle is
+   * billed on its own invoice.
    */
   async addPlans(
     school: School,
@@ -160,35 +163,57 @@ export default class CustomerPurchaseService {
       }
       return learner
     })
-    const enrolled = await Enrollment.query()
+    const enrollments = await Enrollment.query()
       .whereIn(
         'learnerId',
         learners.map((learner) => learner.id)
       )
       .where('swimYearId', swimYear.id)
-      .preload('learner')
-      .first()
-    if (enrolled) {
-      throw new CustomerPurchaseException(
-        `${enrolled.learner.firstName} ${enrolled.learner.lastName} already has a plan this swim year.`
-      )
-    }
-
+      .whereNot('status', EnrollmentStatus.CANCELLED)
+      .preload('level')
+      .preload('termPayments')
     const entries = await this.catalog.resolve(
       school,
       choices.map((choice) => choice.planPublicId)
     )
+    for (const [index, choice] of choices.entries()) {
+      const learner = learners[index]
+      const enrollment = enrollments.find((candidate) => candidate.learnerId === learner.id)
+      if (!enrollment) {
+        continue
+      }
+      const name = `${learner.firstName} ${learner.lastName}`
+      if (enrollment.termPayments.some((payment) => payment.termId === term.id)) {
+        throw new CustomerPurchaseException(`${name} already has a plan for ${term.name}.`)
+      }
+      const entry = entries.get(choice.planPublicId)
+      if (entry && entry.level.id !== enrollment.levelId) {
+        throw new CustomerPurchaseException(
+          `${name} is on ${enrollment.level.name}, so renew them on a ${enrollment.level.name} plan.`
+        )
+      }
+    }
 
     await db.transaction(async (trx) => {
       const latest = await Purchase.query({ client: trx })
         .where('signupId', signup.id)
         .orderBy('createdAt', 'desc')
+        .preload('items')
         .first()
+      // The open invoice takes these plans only when everything on it is for this cycle too.
+      const latestPlans = latest?.items.length
+        ? await EnrollmentPlan.query({ client: trx }).whereIn(
+            'purchaseItemId',
+            latest.items.map((item) => item.id)
+          )
+        : []
       const purchase =
         latest &&
         latest.status === PurchaseStatus.PENDING &&
         !latest.invoiceSentAt &&
-        latest.swimYearId === swimYear.id
+        latest.swimYearId === swimYear.id &&
+        latestPlans.length >= latest.items.length &&
+        latestPlans.every((row) => row.termId === term.id)
           ? latest
           : await Purchase.create(
               {
@@ -204,6 +229,19 @@ export default class CustomerPurchaseService {
 
       let totalAmount = purchase.totalAmount
       for (const [index, choice] of choices.entries()) {
+        const enrollment = enrollments.find(
+          (candidate) => candidate.learnerId === learners[index].id
+        )
+        if (enrollment) {
+          totalAmount += await this.renewLearner({
+            purchase,
+            enrollment,
+            term,
+            entry: entries.get(choice.planPublicId),
+            trx,
+          })
+          continue
+        }
         const { itemAmount } = await this.purchaseLearner({
           school,
           signup,
@@ -536,6 +574,56 @@ export default class CustomerPurchaseService {
     }
 
     return swimYear
+  }
+
+  /**
+   * A returning learner's plan for another cycle of the swim year: a charge and a plan row for
+   * that cycle on their existing enrolment, and a line on `purchase`. Their enrolment moves to
+   * the new cycle; no new capacity is taken, since the enrolment already holds its place.
+   */
+  private async renewLearner(input: {
+    purchase: Purchase
+    enrollment: Enrollment
+    term: Term
+    entry: CatalogEntry | undefined
+    trx: TransactionClientContract
+  }): Promise<number> {
+    const { purchase, enrollment, term, entry, trx } = input
+    if (!entry) {
+      throw new CustomerPurchaseException('One or more selected plans are not available.')
+    }
+    const { level, plan } = entry
+    const price = entry.fee
+
+    enrollment.useTransaction(trx)
+    await enrollment.related('termPayments').create({
+      termId: term.id,
+      amount: price,
+      currency: 'GHS',
+      status: PaymentStatus.PENDING,
+    })
+    const item = await purchase.related('items').create({
+      enrollmentId: enrollment.id,
+      learnerId: enrollment.learnerId,
+      levelId: level.id,
+      levelPublicId: level.publicId!,
+      levelName: level.name,
+      planId: plan.id,
+      planName: plan.name,
+      amount: price,
+      currency: 'GHS',
+    })
+    await enrollment.related('plans').create({
+      termId: term.id,
+      planId: plan.id,
+      price,
+      currency: 'GHS',
+      lessonsAllowed: plan.lessonsPerCycle,
+      purchaseItemId: item.id,
+    })
+    enrollment.merge({ termId: term.id, price })
+    await enrollment.save()
+    return price
   }
 
   /**

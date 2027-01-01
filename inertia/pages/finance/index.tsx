@@ -29,6 +29,7 @@ type Family = Totals & {
   whatsapp: string | null
   invoiceReference: string | null
   invoiceSentOn: string | null
+  canEmailInvoice: boolean
   learners: string[]
   lines: { learnerId: number; name: string; plan: string; amount: number; balance: number }[]
   status: FamilyStatus
@@ -148,7 +149,7 @@ function FamilyRow({ family }: { family: Family }) {
             </Text>
           </div>
           <Group gap="xs">
-            {family.balance > 0 && family.invoiceReference && (
+            {family.balance > 0 && family.canEmailInvoice && (
               <Form
                 route="signups.update"
                 routeParams={{ id: family.signupId }}

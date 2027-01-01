@@ -17,6 +17,9 @@ import database from '@adonisjs/lucid/services/db'
 import CustomerPurchaseService from '#services/customer_purchase_service'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import TermPayment from '#models/term_payment'
+import SwimYear from '#models/swim_year'
+import FinanceService from '#services/finance_service'
+import SignupBillingService from '#services/signup_billing_service'
 import {
   joinSchool,
   putLevelsOnSale,
@@ -774,5 +777,169 @@ test.group('Sign-ups index', (group) => {
     assert.notEqual(status, 200)
     await esi.refresh()
     assert.isNotNull(esi.offboardedAt)
+  })
+
+  test('a returning learner renews for the next cycle on its own invoice, beside a new learner', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    using fake = mail.fake()
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    // Cycle One has ended; Cycle Two is running, so it's the cycle plans are bought for.
+    const today = DateTime.now().startOf('day')
+    const swimYear = await SwimYear.create({
+      schoolId: school.id,
+      name: 'Renewal year',
+      startsOn: today.minus({ months: 3 }),
+      endsOn: today.plus({ months: 9 }),
+    })
+    const cycleOne = await swimYear.related('terms').create({
+      name: 'Cycle One',
+      position: 1,
+      startsOn: today.minus({ months: 3 }),
+      endsOn: today.minus({ months: 1 }),
+    })
+    const cycleTwo = await swimYear.related('terms').create({
+      name: 'Cycle Two',
+      position: 2,
+      startsOn: today.minus({ days: 7 }),
+      endsOn: today.plus({ months: 2 }),
+    })
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Efua Owusu',
+      contactEmail: 'efua@example.com',
+      contactPhone: '0244000111',
+      whatsapp: '0244000111',
+    })
+    const learner = (firstName: string) =>
+      signup.related('learners').create({
+        firstName,
+        lastName: 'Owusu',
+        dateOfBirth: DateTime.fromISO('2017-03-04'),
+        gender: 'Male',
+        nationality: 'Ghanaian',
+        residentialLocation: 'Tema',
+        medicalInfo: 'None',
+      })
+    const kwesi = await learner('Kwesi')
+    const abena = await learner('Abena')
+    // Kwesi was billed for Cycle One (unpaid) on INV for that cycle; Abena is new.
+    const oneFee = 250000
+    const enrollment = await Enrollment.create({
+      schoolId: school.id,
+      levelId: level.id,
+      swimYearId: swimYear.id,
+      learnerId: kwesi.id,
+      termId: cycleOne.id,
+      status: EnrollmentStatus.ACTIVE,
+      price: oneFee,
+      currency: 'GHS',
+    })
+    const cycleOnePayment = await TermPayment.create({
+      enrollmentId: enrollment.id,
+      termId: cycleOne.id,
+      amount: oneFee,
+      currency: 'GHS',
+      status: PaymentStatus.PENDING,
+    })
+    const cycleOneInvoice = await Purchase.create({
+      schoolId: school.id,
+      signupId: signup.id,
+      swimYearId: swimYear.id,
+      status: PurchaseStatus.PENDING,
+      totalAmount: oneFee,
+      currency: 'GHS',
+    })
+    const oneItem = await PurchaseItem.create({
+      purchaseId: cycleOneInvoice.id,
+      enrollmentId: enrollment.id,
+      learnerId: kwesi.id,
+      levelId: level.id,
+      levelPublicId: level.publicId!,
+      levelName: level.name,
+      planId: plan.id,
+      planName: plan.name,
+      amount: oneFee,
+      currency: 'GHS',
+    })
+    await EnrollmentPlan.create({
+      enrollmentId: enrollment.id,
+      termId: cycleOne.id,
+      planId: plan.id,
+      price: oneFee,
+      currency: 'GHS',
+      lessonsAllowed: plan.lessonsPerCycle,
+      purchaseItemId: oneItem.id,
+    })
+    await browserContext.loginAs(user)
+
+    const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
+    const card = page.getByTestId('add-plan-card')
+    await page.assertVisible(card.getByText('Plans for Cycle Two'))
+    await page.assertVisible(card.getByText(`Returning · renews on ${level.name}`))
+    await card.getByLabel('Kwesi Owusu').selectOption(plan.publicId)
+    await card.getByLabel('Abena Owusu').selectOption(plan.publicId)
+    await card.getByRole('button', { name: 'Add to invoice' }).click()
+    await page.assertVisible(page.getByText('Added 2 learners to the invoice.'))
+
+    // Kwesi keeps his one enrolment, now with a Cycle Two charge and plan; Abena is enrolled.
+    const kwesiEnrollments = await Enrollment.query().where('learnerId', kwesi.id)
+    assert.lengthOf(kwesiEnrollments, 1)
+    assert.equal(kwesiEnrollments[0].termId, cycleTwo.id)
+    const charges = await TermPayment.query().where('enrollmentId', enrollment.id).orderBy('id')
+    assert.deepEqual(
+      charges.map((charge) => charge.termId),
+      [cycleOne.id, cycleTwo.id]
+    )
+    assert.isNotNull(await Enrollment.findBy('learnerId', abena.id))
+
+    // Cycle Two is a new invoice; Cycle One's is untouched.
+    const purchases = await Purchase.query()
+      .where('signupId', signup.id)
+      .preload('items')
+      .orderBy('id')
+    assert.lengthOf(purchases, 2)
+    assert.equal(purchases[0].totalAmount, oneFee)
+    const renewal = purchases[1]
+    assert.lengthOf(renewal.items, 2)
+    const finance = await app.container.make(FinanceService)
+    const invoice = await finance.invoice(school.id, signup.id)
+    assert.equal(invoice!.purchase.id, renewal.id)
+    assert.isTrue(invoice!.lines.every((line) => line.termId === cycleTwo.id))
+    assert.equal(invoice!.billed, renewal.totalAmount)
+
+    // Mark as paid settles the Cycle Two invoice only; Kwesi still owes for Cycle One.
+    await page.getByRole('button', { name: 'Mark as paid' }).click()
+    await page.assertVisible(page.getByText('Sign-up marked as paid.', { exact: false }))
+    await renewal.refresh()
+    assert.equal(renewal.status, PurchaseStatus.PAID)
+    await cycleOnePayment.refresh()
+    assert.equal(cycleOnePayment.amountPaid, 0)
+    await cycleOneInvoice.refresh()
+    assert.equal(cycleOneInvoice.status, PurchaseStatus.PENDING)
+
+    // Paying Cycle One in full settles that invoice.
+    const billing = await app.container.make(SignupBillingService)
+    await billing.recordPartPayment(school.id, signup.id, {
+      intent: 'record_part_payment',
+      learnerId: kwesi.id,
+      termId: cycleOne.id,
+      amount: oneFee / 100,
+    })
+    await cycleOneInvoice.refresh()
+    assert.equal(cycleOneInvoice.status, PurchaseStatus.PAID)
+    // Mark as paid emailed one receipt; recording a payment from code sends none.
+    assert.lengthOf(
+      fake.mails.sent().filter((sent) => sent instanceof ReceiptMail),
+      1
+    )
   })
 })

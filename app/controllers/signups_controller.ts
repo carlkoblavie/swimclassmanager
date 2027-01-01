@@ -143,7 +143,9 @@ export default class SignupsController {
       .where('schoolId', user.activeSchoolId!)
       .preload('learners', (learnersQuery) =>
         learnersQuery.preload('enrollments', (enrollmentQuery) =>
-          enrollmentQuery.preload('termPayments', (paymentQuery) => paymentQuery.preload('term'))
+          enrollmentQuery
+            .preload('level')
+            .preload('termPayments', (paymentQuery) => paymentQuery.preload('term'))
         )
       )
       .preload('purchases', (purchaseQuery) =>
@@ -176,11 +178,16 @@ export default class SignupsController {
         items: program.plans.map((plan) => ({
           value: plan.publicId,
           label: `${plan.name} · ${plan.fee.formatted}`,
+          levelPublicId: plan.levelPublicId,
         })),
       })),
       registrationOpen: offer.swimYear !== null,
       planCycle: planCycle
-        ? { swimYearId: planCycle.swimYear.id, name: planCycle.term.name }
+        ? {
+            swimYearId: planCycle.swimYear.id,
+            termId: planCycle.term.id,
+            name: planCycle.term.name,
+          }
         : null,
       // Finance links to a family's sign-up with ?signup=<id> to open its drawer.
       openSignupId: Number(request.qs().signup) || null,

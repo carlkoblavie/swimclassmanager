@@ -41,13 +41,13 @@ import { useCan } from '~/utils/permissions'
 
 type PageProps = InertiaProps<{
   signups: Data.Signup[]
-  planGroups: { group: string; items: { value: string; label: string }[] }[]
+  planGroups: PlanGroup[]
   registrationOpen: boolean
   planCycle: PlanCycle | null
   openSignupId: number | null
 }>
 
-type PlanCycle = { swimYearId: number; name: string }
+type PlanCycle = { swimYearId: number; termId: number; name: string }
 
 type Signup = Data.Signup
 type Learner = Signup['learners'][number]
@@ -551,7 +551,22 @@ function ContactEditForm({ signup, onDone }: { signup: Signup; onDone: () => voi
   )
 }
 
-type PlanGroup = { group: string; items: { value: string; label: string }[] }
+type PlanGroup = {
+  group: string
+  items: { value: string; label: string; levelPublicId: string | null }[]
+}
+
+/** The plans as select options, only those on `levelPublicId` when given. */
+function planOptions(planGroups: PlanGroup[], levelPublicId?: string | null) {
+  return planGroups
+    .map((group) => ({
+      group: group.group,
+      items: group.items
+        .filter((item) => !levelPublicId || item.levelPublicId === levelPublicId)
+        .map(({ value, label }) => ({ value, label })),
+    }))
+    .filter((group) => group.items.length > 0)
+}
 
 /** One learner's fields in the sign-up form; `n` names them learners[n][field]. */
 function NewLearnerFields({
@@ -583,7 +598,7 @@ function NewLearnerFields({
         <NativeSelect
           name={name('planPublicId')}
           label="Plan"
-          data={[{ value: '', label: 'Choose a plan' }, ...planGroups]}
+          data={[{ value: '', label: 'Choose a plan' }, ...planOptions(planGroups)]}
           error={error('planPublicId') ?? error('levelPublicId')}
           required
         />
@@ -805,29 +820,33 @@ function AddPlanCard({
         {({ processing }) => (
           <Stack gap="sm">
             <div>
-              <Text fw={800}>Add plan</Text>
+              <Text fw={800}>Plans for {planCycle.name}</Text>
               <Text size="sm" c="dimmed">
-                {learners.length === 1 ? 'This learner has' : 'These learners have'} no plan yet, so
-                nothing is billed. Choose a plan to bill {planCycle.name} on{' '}
-                {signup.billing.canMarkInvoiceSent
-                  ? `invoice ${signup.billing.invoiceReference}`
-                  : 'a new invoice'}
-                .
+                {learners.length === 1 ? 'This learner has' : 'These learners have'} no plan for{' '}
+                {planCycle.name} yet, so nothing is billed for it. Choose a plan to bill{' '}
+                {planCycle.name} on its own invoice. Returning learners renew on their level.
               </Text>
             </div>
-            {learners.map((learner, index) => (
-              <div key={learner.id}>
-                <input type="hidden" name={`learners[${index}][learnerId]`} value={learner.id} />
-                <NativeSelect
-                  name={`learners[${index}][planPublicId]`}
-                  label={`${learner.firstName} ${learner.lastName}`}
-                  data={[
-                    { value: '', label: learners.length === 1 ? 'Choose a plan' : 'No plan' },
-                    ...planGroups,
-                  ]}
-                />
-              </div>
-            ))}
+            {learners.map((learner, index) => {
+              // A learner enrolled this swim year is returning: they renew on their level.
+              const returning = learner.enrollments.find(
+                (enrollment) => enrollment.swimYearId === planCycle.swimYearId
+              )
+              return (
+                <div key={learner.id}>
+                  <input type="hidden" name={`learners[${index}][learnerId]`} value={learner.id} />
+                  <NativeSelect
+                    name={`learners[${index}][planPublicId]`}
+                    label={`${learner.firstName} ${learner.lastName}`}
+                    description={returning ? `Returning · renews on ${returning.levelName}` : 'New'}
+                    data={[
+                      { value: '', label: learners.length === 1 ? 'Choose a plan' : 'No plan' },
+                      ...planOptions(planGroups, returning?.levelPublicId),
+                    ]}
+                  />
+                </div>
+              )
+            })}
             <Button type="submit" loading={processing} fullWidth>
               Add to invoice
             </Button>
@@ -960,8 +979,7 @@ function SignupDrawer({
   const planlessLearners =
     planCycle && planGroups.length > 0
       ? (signup?.learners.filter(
-          (learner) =>
-            !learner.offboarded && !learner.enrolledSwimYearIds.includes(planCycle.swimYearId)
+          (learner) => !learner.offboarded && !learner.billedTermIds.includes(planCycle.termId)
         ) ?? [])
       : []
 

@@ -1,4 +1,6 @@
 import { PurchaseStatus } from '#values/purchase_status'
+import EnrollmentPlan from '#models/enrollment_plan'
+import { purchaseCharges } from '#services/purchase_charges'
 import { DateTime } from 'luxon'
 import type Purchase from '#models/purchase'
 import Signup from '#models/signup'
@@ -74,10 +76,20 @@ export default class FinanceService {
           )
       : []
 
+    // Each cycle has its own invoice once families renew: the purchases whose plans are for it.
+    const cyclePlans = await EnrollmentPlan.query()
+      .where('termId', term.id)
+      .whereNotNull('purchaseItemId')
+      .preload('purchaseItem')
+    const cyclePurchaseIds = new Set(cyclePlans.map((row) => row.purchaseItem.purchaseId))
+
     const overdue = DateTime.now().startOf('day') >= term.startsOn.startOf('day')
     const families = signups.map((signup) => {
       const familyLines = bySignup.get(signup.id)!
-      const purchase = signup.purchases[0] ?? null
+      const purchase =
+        signup.purchases.find((candidate) => cyclePurchaseIds.has(candidate.id)) ??
+        signup.purchases[0] ??
+        null
       const totals = sum(familyLines)
       const status: FamilyStatus =
         totals.balance === 0
@@ -94,6 +106,8 @@ export default class FinanceService {
         contactPhone: signup.contactPhone,
         whatsapp: signup.whatsapp,
         invoiceReference: purchase ? invoiceReference(purchase) : null,
+        // Email invoice sends the family's latest invoice, so it's offered on that cycle only.
+        canEmailInvoice: purchase !== null && purchase.id === signup.purchases[0]?.id,
         invoiceSentOn: purchase?.invoiceSentAt?.toFormat('d LLL yyyy') ?? null,
         learners: familyLines.map((line) => line.learnerName),
         // Each learner's own line, so the family card shows who is on which plan.
@@ -135,9 +149,11 @@ export default class FinanceService {
       return null
     }
 
-    const enrollmentIds = purchase.items.map((item) => item.enrollmentId)
-    const lines = enrollmentIds.length
-      ? await this.lines(schoolId, (query) => query.whereIn('enrollmentId', enrollmentIds))
+    // Only the cycles this invoice was bought for, not an enrolment's earlier cycles.
+    const charges = await purchaseCharges(purchase.items)
+    const chargeIds = charges.map((charge) => charge.id)
+    const lines = chargeIds.length
+      ? await this.lines(schoolId, (query) => query.whereIn('id', chargeIds))
       : []
     const dueOn = lines.map((line) => line.cycleStartsOn).sort((a, b) => +a - +b)[0] ?? null
 

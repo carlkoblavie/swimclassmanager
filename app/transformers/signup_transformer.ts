@@ -37,6 +37,7 @@ type EnrollmentPlanForDisplay = {
 type EnrollmentForDisplay = {
   status?: string
   swimYearId?: number
+  levelId?: number
   termId?: number | null
   $preloaded?: { termPayments?: TermPaymentForDisplay[]; plans?: EnrollmentPlanForDisplay[] }
 }
@@ -222,9 +223,28 @@ export default class SignupTransformer extends BaseTransformer<Signup> {
                 reason: learner.offboardReason,
               }
             : null,
-          // Swim years the learner is enrolled in; "Add plan" offers only learners without one.
-          enrolledSwimYearIds: [
-            ...new Set(learnerEnrollmentRecords.map((enrollment) => enrollment.swimYearId)),
+          // What "Add plan" needs: the learner's live enrolments (a returning learner renews on
+          // their level) and the cycles they are already billed for.
+          enrollments: learnerEnrollmentRecords
+            .filter((enrollment) => enrollment.status !== 'cancelled')
+            .map((enrollment) => {
+              const level = (
+                enrollment as { $preloaded?: { level?: { publicId: string | null; name: string } } }
+              ).$preloaded?.level
+              return {
+                swimYearId: enrollment.swimYearId!,
+                levelPublicId: level?.publicId ?? null,
+                levelName: level?.name ?? null,
+              }
+            }),
+          billedTermIds: [
+            ...new Set(
+              learnerEnrollmentRecords
+                .filter((enrollment) => enrollment.status !== 'cancelled')
+                .flatMap((enrollment) =>
+                  (enrollment.$preloaded?.termPayments ?? []).map((payment) => payment.termId)
+                )
+            ),
           ],
           dateOfBirth: {
             raw: learner.dateOfBirth.toISODate(),

@@ -11,6 +11,7 @@ import Purchase from '#models/purchase'
 import Signup from '#models/signup'
 import TermPayment from '#models/term_payment'
 import FinanceService, { invoiceReference } from '#services/finance_service'
+import { purchaseCharges } from '#services/purchase_charges'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { PaymentStatus } from '#values/payment_status'
 import { PurchaseStatus } from '#values/purchase_status'
@@ -145,12 +146,18 @@ export default class SignupBillingService {
             .whereNot('status', EnrollmentStatus.CANCELLED)
             .select('id')
         : null
-      const enrollmentIds = liveItemEnrollments
-        ? liveItemEnrollments.map((enrollment) => enrollment.id)
-        : await this.enrollmentIdsForSignup(purchase.signupId, purchase.swimYearId, trx)
+      // Only this invoice's cycles: a renewal's invoice doesn't settle an earlier cycle's.
+      const owed = liveItemEnrollments
+        ? await purchaseCharges(purchase.items, {
+            client: trx,
+            enrollmentIds: liveItemEnrollments.map((enrollment) => enrollment.id),
+          })
+        : await TermPayment.query({ client: trx }).whereIn(
+            'enrollmentId',
+            await this.enrollmentIdsForSignup(purchase.signupId, purchase.swimYearId, trx)
+          )
 
-      // What this marks as received: whatever was still owed on the purchase's learners.
-      const owed = await TermPayment.query({ client: trx }).whereIn('enrollmentId', enrollmentIds)
+      // What this marks as received: whatever was still owed on the purchase's charges.
       const settled = owed.reduce(
         (total, payment) => total + Math.max(payment.amount - payment.amountPaid, 0),
         0
@@ -158,7 +165,7 @@ export default class SignupBillingService {
       const payment = { amount: settled, forWhat: `invoice ${invoiceReference(purchase)}` }
 
       if (purchase.status === PurchaseStatus.PAID) {
-        await this.syncPaidEnrollments(enrollmentIds, null, trx)
+        await this.syncPaidEnrollments(owed, null, trx)
         return { purchase, payment }
       }
 
@@ -187,9 +194,7 @@ export default class SignupBillingService {
         { client: trx }
       )
 
-      if (enrollmentIds.length > 0) {
-        await this.syncPaidEnrollments(enrollmentIds, transaction, trx, paidAt)
-      }
+      await this.syncPaidEnrollments(owed, transaction, trx, paidAt)
 
       return { purchase, payment }
     })
@@ -250,7 +255,7 @@ export default class SignupBillingService {
       }
 
       if (isPaid) {
-        await this.settlePurchaseIfPaid(enrollment.id, trx)
+        await this.settlePurchaseIfPaid(payment, trx)
       }
 
       const learnerName = `${enrollment.learner.firstName} ${enrollment.learner.lastName}`
@@ -262,41 +267,46 @@ export default class SignupBillingService {
    * Part payments that together cover everything on a purchase make it paid, just as
    * "Mark as paid" does, so the sign-up and Finance show it as paid.
    */
-  private async settlePurchaseIfPaid(enrollmentId: number, trx: TransactionClientContract) {
-    const purchase = await Purchase.query({ client: trx })
-      .whereHas('items', (items) => items.where('enrollmentId', enrollmentId))
-      .whereNot('status', PurchaseStatus.PAID)
-      .preload('items')
-      .first()
-    if (!purchase) {
-      return
-    }
-    const payments = await TermPayment.query({ client: trx }).whereIn(
-      'enrollmentId',
-      purchase.items.map((item) => item.enrollmentId)
-    )
-    if (payments.every((payment) => payment.amountPaid >= payment.amount)) {
-      purchase.useTransaction(trx)
-      purchase.merge({ status: PurchaseStatus.PAID, paidAt: DateTime.now(), failedAt: null })
-      await purchase.save()
+  private async settlePurchaseIfPaid(paid: TermPayment, trx: TransactionClientContract) {
+    // An enrolment renewed each cycle is on several invoices: settle the one billing this charge.
+    const purchases = await Purchase.query({ client: trx })
+      .whereHas('items', (items) => items.where('enrollmentId', paid.enrollmentId))
+      .whereNotIn('status', [PurchaseStatus.PAID, PurchaseStatus.CANCELLED])
+      .preload('items', (items) => items.preload('enrollment'))
+    for (const purchase of purchases) {
+      const charges = await purchaseCharges(purchase.items, {
+        client: trx,
+        enrollmentIds: purchase.items
+          .filter((item) => item.enrollment.status !== EnrollmentStatus.CANCELLED)
+          .map((item) => item.enrollmentId),
+      })
+      if (
+        charges.some((charge) => charge.id === paid.id) &&
+        charges.every((charge) => charge.amountPaid >= charge.amount)
+      ) {
+        purchase.useTransaction(trx)
+        purchase.merge({ status: PurchaseStatus.PAID, paidAt: DateTime.now(), failedAt: null })
+        await purchase.save()
+      }
     }
   }
 
   private async syncPaidEnrollments(
-    enrollmentIds: number[],
+    payments: TermPayment[],
     transaction: PaymentTransaction | null,
     trx: TransactionClientContract,
     paidAt = DateTime.now()
   ) {
-    if (enrollmentIds.length === 0) {
+    if (payments.length === 0) {
       return
     }
 
-    await Enrollment.query({ client: trx }).whereIn('id', enrollmentIds).update({
-      status: EnrollmentStatus.ACTIVE,
-      reservedUntil: null,
-    })
-    const payments = await TermPayment.query({ client: trx }).whereIn('enrollmentId', enrollmentIds)
+    await Enrollment.query({ client: trx })
+      .whereIn('id', [...new Set(payments.map((payment) => payment.enrollmentId))])
+      .update({
+        status: EnrollmentStatus.ACTIVE,
+        reservedUntil: null,
+      })
     for (const payment of payments) {
       await TermPayment.query({ client: trx })
         .where('id', payment.id)
@@ -304,7 +314,8 @@ export default class SignupBillingService {
           status: PaymentStatus.SUCCESS,
           amountPaid: payment.amount,
           provider: transaction?.provider ?? 'manual',
-          providerReference: transaction?.providerReference ?? null,
+          // Each charge needs its own reference (the column is unique), even on one payment.
+          providerReference: transaction ? `${transaction.providerReference}:${payment.id}` : null,
           paymentTransactionId: transaction?.id ?? null,
           paidAt: paidAt.toSQL({ includeOffset: false }),
         })
