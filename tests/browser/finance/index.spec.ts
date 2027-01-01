@@ -134,13 +134,15 @@ test.group('Finance', (group) => {
       .split('\r\n')
     assert.equal(
       csv[0],
-      'Family,Email,Phone,WhatsApp,Learners,Invoice,Invoice sent,Billed (GHS),Paid (GHS),Owes (GHS),Overdue'
+      'Family,Email,Phone,WhatsApp,Learners,Plans,Invoice,Invoice sent,Billed (GHS),Paid (GHS),Owes (GHS),Overdue'
     )
     assert.lengthOf(csv, 3)
+    // Each learner's plan, as "name: level · plan", in the family's row.
+    const planOf = `${level.name} · ${plan.name}`.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
     assert.match(
       csv[1],
       new RegExp(
-        `^Efua Owusu,efua@example.com,0244000111,0244000111,"Kwesi Owusu, Abena Owusu",INV-\\d+,Not sent,${(owusu.purchase.totalAmount / 100).toFixed(2)},0.00,${(owusu.purchase.totalAmount / 100).toFixed(2)},Yes$`
+        `^Efua Owusu,efua@example.com,0244000111,0244000111,"Kwesi Owusu, Abena Owusu",Kwesi Owusu: ${planOf}; Abena Owusu: ${planOf},INV-\\d+,Not sent,${(owusu.purchase.totalAmount / 100).toFixed(2)},0.00,${(owusu.purchase.totalAmount / 100).toFixed(2)},Yes$`
       )
     )
     assert.include(csv[2], `Kofi Mensah,kofi@example.com`)
