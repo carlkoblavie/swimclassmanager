@@ -381,7 +381,8 @@ test.group('Sign-ups index', (group) => {
     await learner.refresh()
     assert.equal(learner.dateOfBirth.toISODate(), birthDate)
 
-    await page.getByRole('button', { name: 'Edit contact details' }).click()
+    await page.getByRole('button', { name: /^More actions for .*'s contact$/ }).click()
+    await page.getByRole('menuitem', { name: 'Edit contact details' }).click()
     await page.locator('input[name=contactName]').fill('Akosua Amuzu')
     await page.locator('input[name=contactEmail]').fill('akosua@example.com')
     await page.locator('input[name=contactPhone]').fill('0244123456')
@@ -817,7 +818,8 @@ test.group('Sign-ups index', (group) => {
 
     // Efua was withdrawn by mistake: undo brings back her enrolment, her lesson tomorrow,
     // and reopens the sign-up. Esi stays offboarded and still owes.
-    await page.getByRole('button', { name: 'Undo offboarding Efua Boateng' }).click()
+    await page.getByRole('button', { name: 'More actions for Efua Boateng' }).click()
+    await page.getByRole('menuitem', { name: 'Undo offboarding' }).click()
     await page.getByRole('button', { name: 'Bring back' }).click()
     await page.assertVisible(page.getByText('Efua Boateng is back.'))
     await efuaEnrollment.refresh()

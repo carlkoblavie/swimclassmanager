@@ -31,6 +31,7 @@ import {
   IconDots,
   IconSearch,
   IconUpload,
+  IconArrowBackUp,
   IconPencil,
   IconUserMinus,
   IconUserPlus,
@@ -1240,16 +1241,6 @@ function SignupDrawer({
                           </div>
                           <Stack gap={4} align="flex-end">
                             <Group gap={4} wrap="nowrap">
-                              {canOffboard && learner.offboarded && (
-                                <Button
-                                  variant="subtle"
-                                  size="compact-sm"
-                                  onClick={() => setUndoingId(learner.id)}
-                                  aria-label={`Undo offboarding ${learner.firstName} ${learner.lastName}`}
-                                >
-                                  Undo offboarding
-                                </Button>
-                              )}
                               {/* Edit first, then destructive Offboard below a divider. */}
                               <Menu position="bottom-end" withinPortal zIndex={1000}>
                                 <Menu.Target>
@@ -1268,6 +1259,14 @@ function SignupDrawer({
                                   >
                                     Edit {learner.firstName}
                                   </Menu.Item>
+                                  {canOffboard && learner.offboarded && (
+                                    <Menu.Item
+                                      leftSection={<IconArrowBackUp size={16} />}
+                                      onClick={() => setUndoingId(learner.id)}
+                                    >
+                                      Undo offboarding
+                                    </Menu.Item>
+                                  )}
                                   {canOffboard && !learner.offboarded && (
                                     <>
                                       <Menu.Divider />
@@ -1354,14 +1353,25 @@ function SignupDrawer({
                           {display.roleLabel}
                         </Text>
                       </div>
-                      <Button
-                        variant="subtle"
-                        size="compact-sm"
-                        onClick={() => setEditing('contact')}
-                        aria-label="Edit contact details"
-                      >
-                        Edit
-                      </Button>
+                      <Menu position="bottom-end" withinPortal zIndex={1000}>
+                        <Menu.Target>
+                          <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            aria-label={`More actions for ${display.contactName}'s contact`}
+                          >
+                            <IconDots size={18} />
+                          </ActionIcon>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item
+                            leftSection={<IconPencil size={16} />}
+                            onClick={() => setEditing('contact')}
+                          >
+                            Edit contact details
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
                     </Group>
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
                       <DetailField label="Email" value={signup.contactEmail} />
