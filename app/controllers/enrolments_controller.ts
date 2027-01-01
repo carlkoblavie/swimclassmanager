@@ -22,6 +22,7 @@ import {
   withdrawLearnerValidator,
 } from '#validators/enrolment'
 import { RoleName } from '#values/role'
+import { EnrollmentStatus } from '#values/enrollment_status'
 
 function formatCedis(minorUnits: number, currency = 'GHS'): string {
   return `${currency} ${(minorUnits / 100).toLocaleString('en-US', {
@@ -85,6 +86,8 @@ export default class EnrolmentsController {
     const enrollmentsQuery = Enrollment.query()
       .where('schoolId', school.id)
       .where('swimYearId', swimYear.id)
+      // Withdrawn (offboarded) learners leave the list; Undo offboarding brings them back.
+      .whereNot('status', EnrollmentStatus.CANCELLED)
       .preload('learner', (learnerQuery) => learnerQuery.preload('signup'))
       .preload('level', (levelQuery) =>
         levelQuery.preload('stages', (stagesQuery) => stagesQuery.orderBy('position'))

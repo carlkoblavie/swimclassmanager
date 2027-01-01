@@ -1,6 +1,7 @@
-import { Link } from '@adonisjs/inertia/react'
+import { Form, Link } from '@adonisjs/inertia/react'
 import { router } from '@inertiajs/react'
 import {
+  ActionIcon,
   Anchor,
   Avatar,
   Badge,
@@ -11,19 +12,22 @@ import {
   Divider,
   Drawer,
   Group,
+  Menu,
+  Modal,
   NativeSelect,
   Stack,
   Tabs,
   Text,
+  Textarea,
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconSearch } from '@tabler/icons-react'
+import { IconDots, IconSearch, IconUserMinus } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { InertiaProps, PlanUsageSummary, PlanWarning } from '~/types'
 import PlanUsage from '~/components/plans/plan_usage'
 import { urlFor } from '~/client'
-import { Guard } from '~/utils/permissions'
+import { Guard, useCan } from '~/utils/permissions'
 
 type CatalogStage = { id: number; name: string; position: number }
 type CatalogLevel = { id: number; name: string; stages: CatalogStage[] }
@@ -62,6 +66,60 @@ type PageProps = InertiaProps<{
   catalog: CatalogProgram[]
   learners: Learner[]
 }>
+
+/**
+ * Confirms withdrawing a learner: it offboards them, the same as Offboard in the sign-up
+ * drawer, so they come off classes, lessons from today and Finance, and keep their history.
+ */
+function WithdrawModal({ learner, onClose }: { learner: Learner | null; onClose: () => void }) {
+  return (
+    <Modal
+      opened={learner !== null}
+      onClose={onClose}
+      title={learner ? `Withdraw ${learner.name}?` : ''}
+      centered
+      zIndex={2000}
+    >
+      {learner && (
+        <Form
+          route="learners.offboard"
+          routeParams={{ id: learner.id }}
+          options={{ preserveScroll: true }}
+          onSuccess={(page) => {
+            const flash = page.props.flash as { error?: string } | undefined
+            if (!flash?.error) onClose()
+          }}
+        >
+          {({ processing, errors }) => (
+            <Stack gap="md">
+              <Text size="sm">
+                They come off their class and every lesson from today, and stop being billed.
+                Anything they still owe is written off, so record any payment first. Past lessons,
+                attendance and details are kept, and you can undo it from their sign-up.
+              </Text>
+              <Textarea
+                name="reason"
+                label="Reason (optional)"
+                placeholder="For example, moved to another school"
+                autosize
+                minRows={2}
+                error={errors.reason}
+              />
+              <Group justify="flex-end" gap="sm">
+                <Button type="button" variant="default" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button type="submit" color="red" loading={processing}>
+                  Withdraw
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      )}
+    </Modal>
+  )
+}
 
 type Progress = 'unassigned' | 'assigned'
 
@@ -337,6 +395,9 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
   const [levelFilter, setLevelFilter] = useState('all')
   const [tab, setTab] = useState<'all' | Progress>('all')
   const [assignLearner, setAssignLearner] = useState<Learner | null>(null)
+  const [withdrawing, setWithdrawing] = useState<Learner | null>(null)
+  // Withdrawing offboards the learner and writes off what they owe, so it's admin-only.
+  const canWithdraw = useCan('learner.offboard')
 
   const levelOptions = useMemo(
     () => [...new Set(learners.map((learner) => learner.signupLevel.name))].sort(),
@@ -496,6 +557,29 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                           {learner.stages.length > 0 ? 'Edit stages' : 'Assign stages'}
                         </Button>
                       </Guard>
+                      {canWithdraw && (
+                        <Menu position="bottom-end" withinPortal>
+                          <Menu.Target>
+                            <ActionIcon
+                              variant="subtle"
+                              color="gray"
+                              size="lg"
+                              aria-label={`More actions for ${learner.name}`}
+                            >
+                              <IconDots size={18} />
+                            </ActionIcon>
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Item
+                              color="red"
+                              leftSection={<IconUserMinus size={16} />}
+                              onClick={() => setWithdrawing(learner)}
+                            >
+                              Withdraw learner
+                            </Menu.Item>
+                          </Menu.Dropdown>
+                        </Menu>
+                      )}
                     </Group>
                   ))
                 )}
@@ -511,6 +595,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
         opened={Boolean(assignLearner)}
         onClose={() => setAssignLearner(null)}
       />
+      <WithdrawModal learner={withdrawing} onClose={() => setWithdrawing(null)} />
     </Container>
   )
 }

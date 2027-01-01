@@ -570,6 +570,58 @@ test.group('Sign-ups index', (group) => {
     assert.equal(purchases[0].totalAmount, payment.amount * 2)
   })
 
+  test('an admin withdraws a learner from the Enrolment page, and they leave the list', async ({
+    assert,
+    visit,
+    route,
+    browserContext,
+  }) => {
+    const user = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: user.id }).create()
+    await joinSchool(user, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Akua Boateng',
+      contactEmail: 'akua@example.com',
+      contactPhone: '0244000222',
+      whatsapp: '0244000222',
+    })
+    const learner = (firstName: string) =>
+      signup.related('learners').create({
+        firstName,
+        lastName: 'Boateng',
+        dateOfBirth: DateTime.fromISO('2018-02-03'),
+        gender: 'Female',
+        nationality: 'Ghanaian',
+        residentialLocation: 'Accra',
+        medicalInfo: 'None',
+      })
+    const efua = await learner('Efua')
+    const esi = await learner('Esi')
+    const purchases = await app.container.make(CustomerPurchaseService)
+    await purchases.addPlans(school, signup.id, [
+      { learnerId: efua.id, planPublicId: plan.publicId },
+      { learnerId: esi.id, planPublicId: plan.publicId },
+    ])
+    await browserContext.loginAs(user)
+
+    const page = await visit(route('enrolment.index'))
+    await page.getByRole('button', { name: 'More actions for Efua Boateng' }).click()
+    await page.getByRole('menuitem', { name: 'Withdraw learner' }).click()
+    await page.getByLabel('Reason (optional)').fill('Moved to Kumasi')
+    await page.getByRole('button', { name: 'Withdraw', exact: true }).click()
+    await page.assertVisible(page.getByText('Offboarded Efua Boateng.'))
+    await page.assertVisible(page.getByRole('link', { name: 'Esi Boateng' }))
+    await page.assertNotVisible(page.getByRole('link', { name: 'Efua Boateng' }))
+
+    await efua.refresh()
+    assert.equal(efua.offboardReason, 'Moved to Kumasi')
+  })
+
   test('an admin offboards a learner who is leaving, keeping their history', async ({
     assert,
     visit,
