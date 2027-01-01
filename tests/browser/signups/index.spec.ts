@@ -726,9 +726,10 @@ test.group('Sign-ups index', (group) => {
     await browserContext.loginAs(admin)
 
     const page = await visit(`${route('signups.index')}?signup=${signup.id}`)
-    await page.getByRole('button', { name: 'Withdraw sign-up' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Withdraw sign-up' }).click()
     await page.getByLabel('Reason (optional)').fill('Family moved abroad')
-    await page.getByRole('button', { name: 'Withdraw sign-up' }).last().click()
+    await page.getByRole('button', { name: 'Withdraw sign-up' }).click()
     await page.assertVisible(page.getByText('Withdrew the sign-up and offboarded 2 learners.'))
     await signup.refresh()
     assert.isNotNull(signup.closedAt)
@@ -738,6 +739,7 @@ test.group('Sign-ups index', (group) => {
     // Efua was withdrawn by mistake: undo brings back her enrolment, her lesson tomorrow,
     // her invoice line, and reopens the sign-up. Esi stays offboarded.
     await page.getByRole('button', { name: 'Undo offboarding Efua Boateng' }).click()
+    await page.getByRole('button', { name: 'Bring back' }).click()
     await page.assertVisible(page.getByText('Efua Boateng is back.'))
     await efuaEnrollment.refresh()
     assert.equal(efuaEnrollment.status, EnrollmentStatus.PENDING)
@@ -762,7 +764,7 @@ test.group('Sign-ups index', (group) => {
     const coachPage = await visit(`${route('signups.index')}?signup=${signup.id}`)
     await coachPage.assertVisible(coachPage.getByText('Left', { exact: false }).first())
     await coachPage.assertNotExists(
-      coachPage.getByRole('button', { name: /Offboard|Undo offboarding|Withdraw sign-up/ })
+      coachPage.getByRole('button', { name: /Offboard|Undo offboarding|More actions/ })
     )
     const status = await sendPageRequest(
       coachPage,

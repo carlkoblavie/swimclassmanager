@@ -9,7 +9,9 @@ import {
   Divider,
   Drawer,
   Group,
+  ActionIcon,
   Indicator,
+  Menu,
   Modal,
   NativeSelect,
   NumberInput,
@@ -24,7 +26,14 @@ import {
   Title,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconChevronRight, IconSearch, IconUpload, IconUserPlus } from '@tabler/icons-react'
+import {
+  IconChevronRight,
+  IconDots,
+  IconSearch,
+  IconUpload,
+  IconUserMinus,
+  IconUserPlus,
+} from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
@@ -944,6 +953,8 @@ function SignupDrawer({
   // Whom the offboard dialog is for: a learner by id, or the whole sign-up.
   const [offboardingId, setOffboardingId] = useState<number | 'signup' | null>(null)
   const stayingLearners = signup?.learners.filter((learner) => !learner.offboarded) ?? []
+  const [undoingId, setUndoingId] = useState<number | null>(null)
+  const undoing = signup?.learners.find((learner) => learner.id === undoingId) ?? null
   // Offboarding writes off what a learner owes, so only administrators can do or undo it.
   const canOffboard = useCan('learner.offboard')
   const planlessLearners =
@@ -1013,6 +1024,25 @@ function SignupDrawer({
                 <Text size="xs" c="dimmed">
                   {signupReference(signup)}
                 </Text>
+                {/* Withdrawing a family is destructive, so it waits behind the "More" menu. */}
+                {canOffboard && stayingLearners.length > 0 && (
+                  <Menu position="bottom-end" withinPortal zIndex={1000}>
+                    <Menu.Target>
+                      <ActionIcon variant="subtle" color="gray" ml="auto" aria-label="More actions">
+                        <IconDots size={18} />
+                      </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item
+                        color="red"
+                        leftSection={<IconUserMinus size={16} />}
+                        onClick={() => setOffboardingId('signup')}
+                      >
+                        Withdraw sign-up
+                      </Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                )}
               </Group>
               <Title order={2} fz="h3">
                 {primaryLearner
@@ -1041,8 +1071,8 @@ function SignupDrawer({
                         </Badge>
                       )}
                       <Text size="sm" c="dimmed">
-                        {signup.learners.length}{' '}
-                        {signup.learners.length === 1 ? 'learner' : 'learners'}
+                        {stayingLearners.length}{' '}
+                        {stayingLearners.length === 1 ? 'learner' : 'learners'}
                         {display.parsed.terms
                           ? ` · ${display.parsed.terms} term${display.parsed.terms === '1' ? '' : 's'}`
                           : ''}
@@ -1052,16 +1082,29 @@ function SignupDrawer({
                   <Text fw={800}>{totals?.total}</Text>
                 </Group>
 
-                {signup.billing.items.map((item) => (
-                  <Group key={item.id} justify="space-between">
-                    <Text size="sm" c="dimmed">
-                      {item.levelName}
-                    </Text>
-                    <Text size="sm" fw={700}>
-                      {item.amount.formatted}
-                    </Text>
-                  </Group>
-                ))}
+                {/* One line per learner still billed, with their plan; offboarded learners drop off. */}
+                {signup.billing.items.flatMap((item) => {
+                  const learner = signup.learners.find((other) => other.id === item.learnerId)
+                  if (learner?.offboarded) {
+                    return []
+                  }
+                  const plan = learner?.purchaseItem?.plan?.name
+                  return [
+                    <Group key={item.id} justify="space-between" align="flex-start" wrap="nowrap">
+                      <div style={{ minWidth: 0 }}>
+                        <Text size="sm" fw={600}>
+                          {learner ? `${learner.firstName} ${learner.lastName}` : item.levelName}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {[item.levelName, plan].filter(Boolean).join(' · ')}
+                        </Text>
+                      </div>
+                      <Text size="sm" fw={700} style={{ flexShrink: 0 }}>
+                        {item.amount.formatted}
+                      </Text>
+                    </Group>,
+                  ]
+                })}
 
                 <Divider />
                 <Group justify="space-between">
@@ -1191,23 +1234,14 @@ function SignupDrawer({
                                 Edit
                               </Button>
                               {canOffboard && learner.offboarded && (
-                                <Form
-                                  route="learners.undo_offboard"
-                                  routeParams={{ id: learner.id }}
-                                  options={{ preserveScroll: true }}
+                                <Button
+                                  variant="subtle"
+                                  size="compact-sm"
+                                  onClick={() => setUndoingId(learner.id)}
+                                  aria-label={`Undo offboarding ${learner.firstName} ${learner.lastName}`}
                                 >
-                                  {({ processing }) => (
-                                    <Button
-                                      type="submit"
-                                      variant="subtle"
-                                      size="compact-sm"
-                                      loading={processing}
-                                      aria-label={`Undo offboarding ${learner.firstName} ${learner.lastName}`}
-                                    >
-                                      Undo offboarding
-                                    </Button>
-                                  )}
-                                </Form>
+                                  Undo offboarding
+                                </Button>
                               )}
                               {canOffboard && !learner.offboarded && (
                                 <Button
@@ -1313,29 +1347,42 @@ function SignupDrawer({
                 )}
               </Card>
             </Stack>
-
-            {canOffboard && stayingLearners.length > 0 && (
-              <Stack gap={6}>
-                <Button
-                  variant="light"
-                  color="red"
-                  fullWidth
-                  onClick={() => setOffboardingId('signup')}
-                >
-                  Withdraw sign-up
-                </Button>
-                <Text size="xs" c="dimmed" ta="center">
-                  Offboards{' '}
-                  {stayingLearners.length === 1
-                    ? 'the learner'
-                    : `all ${stayingLearners.length} learners`}{' '}
-                  and closes the sign-up.
-                </Text>
-              </Stack>
-            )}
           </Stack>
         )}
       </Drawer>
+      <Modal
+        opened={undoing !== null}
+        onClose={() => setUndoingId(null)}
+        title={undoing ? `Bring back ${undoing.firstName} ${undoing.lastName}?` : ''}
+        centered
+        withinPortal
+        zIndex={2000}
+      >
+        {undoing && (
+          <Form
+            route="learners.undo_offboard"
+            routeParams={{ id: undoing.id }}
+            options={{ preserveScroll: true }}
+            onSuccess={closeUnlessRefused(() => setUndoingId(null))}
+          >
+            {({ processing }) => (
+              <Stack gap="md">
+                <Text size="sm">
+                  {`This undoes offboarding${undoing.offboarded ? ` on ${undoing.offboarded.on}` : ''}: ${undoing.firstName}'s enrolment and the lessons they were taken off come back, they are billed again on the family's invoice, and the sign-up reopens.`}
+                </Text>
+                <Group justify="flex-end" gap="sm">
+                  <Button type="button" variant="default" onClick={() => setUndoingId(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" loading={processing}>
+                    Bring back
+                  </Button>
+                </Group>
+              </Stack>
+            )}
+          </Form>
+        )}
+      </Modal>
       <OffboardModal
         target={(() => {
           if (!signup || offboardingId === null) {
