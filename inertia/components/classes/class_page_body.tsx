@@ -421,9 +421,11 @@ export default function ClassPageBody({
   // Managing lessons requires the edit permission AND being able to manage this
   // class's stage (lead instructor or a manager). Supporting instructors are
   // read-only.
-  const canEditLesson =
-    ((props.userPermissions as string[] | undefined) ?? []).includes('lesson.edit') &&
-    canManageLessons
+  const permissions = (props.userPermissions as string[] | undefined) ?? []
+  const canEditLesson = permissions.includes('lesson.edit') && canManageLessons
+  // Planning opens the full edit form, or just the activities for members without lesson.edit.
+  const canPlanActivities =
+    canEditLesson || (canManageLessons && permissions.includes('lesson.activities.manage'))
   const searchParams = new URL(url, 'http://localhost').searchParams
   const requestedLessonId = Number(
     searchParams.get('editLessonId') ?? searchParams.get('lessonId') ?? 0
@@ -817,24 +819,6 @@ export default function ClassPageBody({
                     </Guard>
                   )}
                   {!isPastOrToday && canManageLessons && (
-                    <Guard for="lesson.edit">
-                      <Tooltip label="Edit lesson">
-                        <ActionIcon
-                          variant="subtle"
-                          size="sm"
-                          aria-label={`Edit lesson ${lesson.date.formatted}`}
-                          onClick={() =>
-                            setEditingLessonId((current) =>
-                              current === lesson.id ? null : lesson.id
-                            )
-                          }
-                        >
-                          <IconPencil size={14} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Guard>
-                  )}
-                  {!isPastOrToday && canManageLessons && (
                     <Tooltip label="Remove lesson">
                       <ActionIcon
                         variant="subtle"
@@ -851,24 +835,6 @@ export default function ClassPageBody({
                         <IconTrash size={14} />
                       </ActionIcon>
                     </Tooltip>
-                  )}
-                  {!isPastOrToday && canManageLessons && !canEditLesson && (
-                    <Guard for="lesson.activities.manage">
-                      <Tooltip label="Edit activities">
-                        <ActionIcon
-                          variant="subtle"
-                          size="sm"
-                          aria-label={`Edit activities for ${lesson.date.formatted}`}
-                          onClick={() =>
-                            setEditingActivitiesLessonId((current) =>
-                              current === lesson.id ? null : lesson.id
-                            )
-                          }
-                        >
-                          <IconPencil size={14} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Guard>
                   )}
                 </Group>
               </Group>
@@ -1204,7 +1170,7 @@ export default function ClassPageBody({
                 )}
                 {/* The same forms as the header pencils, offered where the plan ends. */}
                 {!isPastOrToday &&
-                  canManageLessons &&
+                  canPlanActivities &&
                   editingLessonId !== lesson.id &&
                   editingActivitiesLessonId !== lesson.id && (
                     <Group className="screen-only" justify="flex-end">
@@ -1327,7 +1293,7 @@ export default function ClassPageBody({
                             </Menu.Item>
                             {/* Opens the lesson with its edit form, activities first. Taught
                                 lessons can't be planned. */}
-                            {lesson.date.raw > todayIso() && (
+                            {lesson.date.raw > todayIso() && canPlanActivities && (
                               <Menu.Item
                                 leftSection={<IconListCheck size={16} />}
                                 onClick={() => router.visit(hrefFor({ editLessonId: lesson.id }))}
