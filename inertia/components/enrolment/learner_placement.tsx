@@ -13,6 +13,7 @@ import {
   Stack,
   Text,
   Textarea,
+  TextInput,
   Title,
 } from '@mantine/core'
 import { useEffect, useState } from 'react'
@@ -92,6 +93,124 @@ export function WithdrawModal({
                 </Button>
                 <Button type="submit" color="red" loading={processing}>
                   Withdraw
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      )}
+    </Modal>
+  )
+}
+
+type PauseTarget = { enrollmentId: number; name: string }
+
+/**
+ * Pauses a learner's enrolment. They keep their plan, stages, credits and anything they owe,
+ * and come off registers and the Dashboard until an administrator resumes them. The return
+ * date is optional and only a reminder.
+ */
+export function PauseModal({
+  learner,
+  onClose,
+}: {
+  learner: PauseTarget | null
+  onClose: () => void
+}) {
+  const today = new Date().toLocaleDateString('en-CA')
+  return (
+    <Modal
+      opened={learner !== null}
+      onClose={onClose}
+      title={learner ? `Pause ${learner.name}?` : ''}
+      centered
+      zIndex={2000}
+    >
+      {learner && (
+        <Form
+          route="enrolment.pause"
+          options={{ preserveScroll: true }}
+          onSuccess={(page) => {
+            const flash = page.props.flash as { error?: string } | undefined
+            if (!flash?.error) onClose()
+          }}
+        >
+          {({ processing, errors }) => (
+            <Stack gap="md">
+              <input type="hidden" name="enrollmentId" value={learner.enrollmentId} />
+              <Text size="sm">
+                They come off class registers and the Dashboard until you resume them. Their plan,
+                stages and unused lessons are kept, and anything they owe stays owed.
+              </Text>
+              <Textarea
+                name="reason"
+                label="Reason (optional)"
+                placeholder="For example, travelling until February"
+                autosize
+                minRows={2}
+                error={errors.reason}
+              />
+              <TextInput
+                type="date"
+                name="resumeOn"
+                label="Expected back (optional)"
+                description="A reminder only. They return when you resume them."
+                min={today}
+                error={errors.resumeOn}
+              />
+              <Group justify="flex-end" gap="sm">
+                <Button type="button" variant="default" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={processing}>
+                  Pause
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Form>
+      )}
+    </Modal>
+  )
+}
+
+/** Confirms resuming a paused learner, which puts them back on their class register. */
+export function ResumeModal({
+  learner,
+  onClose,
+}: {
+  learner: PauseTarget | null
+  onClose: () => void
+}) {
+  return (
+    <Modal
+      opened={learner !== null}
+      onClose={onClose}
+      title={learner ? `Resume ${learner.name}?` : ''}
+      centered
+      zIndex={2000}
+    >
+      {learner && (
+        <Form
+          route="enrolment.resume"
+          options={{ preserveScroll: true }}
+          onSuccess={(page) => {
+            const flash = page.props.flash as { error?: string } | undefined
+            if (!flash?.error) onClose()
+          }}
+        >
+          {({ processing }) => (
+            <Stack gap="md">
+              <input type="hidden" name="enrollmentId" value={learner.enrollmentId} />
+              <Text size="sm">
+                They go back on their class register and the Dashboard from their next lesson.
+              </Text>
+              <Group justify="flex-end" gap="sm">
+                <Button type="button" variant="default" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={processing}>
+                  Resume
                 </Button>
               </Group>
             </Stack>

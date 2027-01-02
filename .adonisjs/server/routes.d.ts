@@ -55,6 +55,8 @@ export type ScannedRoutes = {
     'learners.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
     'enrolment.withdraw': { paramsTuple?: []; params?: {} }
+    'enrolment.pause': { paramsTuple?: []; params?: {} }
+    'enrolment.resume': { paramsTuple?: []; params?: {} }
     'enrolment.assign_stages': { paramsTuple?: []; params?: {} }
     'enrolment.remove_stages': { paramsTuple?: []; params?: {} }
     'enrolment.advance_stage': { paramsTuple?: []; params?: {} }
@@ -281,6 +283,8 @@ export type ScannedRoutes = {
     'signups.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'enrolment.place': { paramsTuple?: []; params?: {} }
     'enrolment.withdraw': { paramsTuple?: []; params?: {} }
+    'enrolment.pause': { paramsTuple?: []; params?: {} }
+    'enrolment.resume': { paramsTuple?: []; params?: {} }
     'enrolment.assign_stages': { paramsTuple?: []; params?: {} }
     'enrolment.remove_stages': { paramsTuple?: []; params?: {} }
     'enrolment.advance_stage': { paramsTuple?: []; params?: {} }

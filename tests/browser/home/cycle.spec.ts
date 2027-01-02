@@ -513,4 +513,41 @@ test.group('Dashboard cycle view', (group) => {
     await lesson.refresh()
     assert.equal(lesson.debriefGood, 'Everyone floated on their own.')
   })
+  test('an admin pauses a learner: they leave the register and alerts, keep their enrolment, and come back on resume', async ({
+    visit,
+    route,
+    browserContext,
+    assert,
+  }) => {
+    const { admin, ama, past } = await seedCycle()
+    await browserContext.loginAs(admin)
+    const onRegister = async () => {
+      const response = await page.request.get(route('attendance.show', { id: past[1].id }))
+      const body = (await response.json()) as { roster: Array<{ learnerId: number }> }
+      return body.roster.some((row) => row.learnerId === ama.learner.id)
+    }
+
+    const page = await visit(route('enrolment.index'))
+    assert.isTrue(await onRegister())
+    await page.getByRole('button', { name: /More actions for Ama/ }).click()
+    await page.getByRole('menuitem', { name: 'Pause enrolment' }).click()
+    await page.getByLabel('Reason (optional)').fill('Travelling until February')
+    await page.getByRole('button', { name: 'Pause', exact: true }).click()
+    await page.assertVisible(page.getByText('Paused · Travelling until February'))
+
+    await ama.enrollment.refresh()
+    assert.equal(ama.enrollment.status, 'active')
+    assert.isNotNull(ama.enrollment.pausedAt)
+    assert.isFalse(await onRegister())
+    const home = await visit(route('home'))
+    const attention = home.getByRole('region', { name: 'Needs your attention' })
+    await home.assertNotExists(attention.getByText('has missed 3 lessons in a row'))
+
+    const enrolment = await visit(route('enrolment.index'))
+    await enrolment.getByRole('button', { name: /More actions for Ama/ }).click()
+    await enrolment.getByRole('menuitem', { name: 'Resume enrolment' }).click()
+    await enrolment.getByRole('button', { name: 'Resume', exact: true }).click()
+    await enrolment.assertNotExists(enrolment.getByText('Paused · Travelling until February'))
+    assert.isTrue(await onRegister())
+  })
 })

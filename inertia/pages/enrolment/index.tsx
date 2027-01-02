@@ -17,13 +17,22 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconDots, IconSearch, IconStairs, IconUserMinus } from '@tabler/icons-react'
+import {
+  IconDots,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconSearch,
+  IconStairs,
+  IconUserMinus,
+} from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { InertiaProps, PlanUsageSummary, PlanWarning } from '~/types'
 import PlanUsage from '~/components/plans/plan_usage'
 import { useCan } from '~/utils/permissions'
 import {
   AssignStagesDrawer,
+  PauseModal,
+  ResumeModal,
   WithdrawModal,
   type AssignedStage,
   type CatalogProgram,
@@ -45,6 +54,8 @@ type Learner = {
     warnings: PlanWarning[]
   } | null
   stages: AssignedStage[]
+  // Set while the enrolment is paused.
+  paused: { reason: string | null; resumeOn: string | null } | null
 }
 
 type PageProps = InertiaProps<{
@@ -53,6 +64,11 @@ type PageProps = InertiaProps<{
   catalog: CatalogProgram[]
   learners: Learner[]
 }>
+
+/** "12 Jan" from an ISO date. */
+function formatDay(iso: string) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
 
 type Progress = 'unassigned' | 'assigned'
 
@@ -91,6 +107,9 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
   const [tab, setTab] = useState<'all' | Progress>('all')
   const [assignLearner, setAssignLearner] = useState<Learner | null>(null)
   const [withdrawing, setWithdrawing] = useState<Learner | null>(null)
+  const [pausing, setPausing] = useState<Learner | null>(null)
+  const [resuming, setResuming] = useState<Learner | null>(null)
+  const canPause = useCan('enrolment.pause')
   // Withdrawing offboards the learner, so it's admin-only.
   const canWithdraw = useCan('learner.offboard')
   const canPlace = useCan('enrolment.place')
@@ -224,6 +243,15 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             · {learner.age === null ? 'age unknown' : `age ${learner.age}`} ·{' '}
                             {learner.guardianName}
                           </Text>
+                          {learner.paused && (
+                            <Text size="xs" fw={600} c="orange.8">
+                              Paused
+                              {learner.paused.resumeOn
+                                ? ` · back ${formatDay(learner.paused.resumeOn)}`
+                                : ''}
+                              {learner.paused.reason ? ` · ${learner.paused.reason}` : ''}
+                            </Text>
+                          )}
                           {learner.plan?.usage && (
                             <PlanUsage
                               usage={{ name: learner.plan.name, ...learner.plan.usage }}
@@ -237,7 +265,9 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                         <StageBadges stages={learner.stages} />
                       </Box>
 
-                      {((canPlace && (learner.stages.length === 0 || isAdmin)) || canWithdraw) && (
+                      {((canPlace && (learner.stages.length === 0 || isAdmin)) ||
+                        canPause ||
+                        canWithdraw) && (
                         <Menu position="bottom-end" withinPortal>
                           <Menu.Target>
                             <ActionIcon
@@ -257,8 +287,23 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                                 {learner.stages.length > 0 ? 'Reassign stages' : 'Assign stages'}
                               </Menu.Item>
                             )}
-                            {canPlace &&
-                              (learner.stages.length === 0 || isAdmin) &&
+                            {canPause &&
+                              (learner.paused ? (
+                                <Menu.Item
+                                  leftSection={<IconPlayerPlay size={16} />}
+                                  onClick={() => setResuming(learner)}
+                                >
+                                  Resume enrolment
+                                </Menu.Item>
+                              ) : (
+                                <Menu.Item
+                                  leftSection={<IconPlayerPause size={16} />}
+                                  onClick={() => setPausing(learner)}
+                                >
+                                  Pause enrolment
+                                </Menu.Item>
+                              ))}
+                            {((canPlace && (learner.stages.length === 0 || isAdmin)) || canPause) &&
                               canWithdraw && <Menu.Divider />}
                             {canWithdraw && (
                               <Menu.Item
@@ -288,6 +333,8 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
         onClose={() => setAssignLearner(null)}
       />
       <WithdrawModal learner={withdrawing} onClose={() => setWithdrawing(null)} />
+      <PauseModal learner={pausing} onClose={() => setPausing(null)} />
+      <ResumeModal learner={resuming} onClose={() => setResuming(null)} />
     </Container>
   )
 }

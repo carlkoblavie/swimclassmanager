@@ -52,6 +52,8 @@ export type LearnerProfile = {
       instructor: string | null
     } | null
     startDate: string | null
+    // Set while the enrolment is paused; resumeOn is formatted like "12 Jan".
+    paused: { reason: string | null; resumeOn: string | null } | null
     paymentStatus: 'paid' | 'part_paid' | 'pending'
     price: number
     currency: string
@@ -271,6 +273,12 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
                 }
               : null,
             startDate: currentEnrollment.startDate?.toFormat('d LLL yyyy') ?? null,
+            paused: currentEnrollment.pausedAt
+              ? {
+                  reason: currentEnrollment.pauseReason,
+                  resumeOn: currentEnrollment.resumeOn?.toFormat('d LLL') ?? null,
+                }
+              : null,
             paymentStatus: paymentStatus(currentEnrollment),
             price: currentEnrollment.price,
             currency: currentEnrollment.currency,

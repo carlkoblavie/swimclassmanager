@@ -16,7 +16,15 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { IconCalendar, IconMail, IconPhone, IconStairs, IconUserMinus } from '@tabler/icons-react'
+import {
+  IconCalendar,
+  IconMail,
+  IconPhone,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconStairs,
+  IconUserMinus,
+} from '@tabler/icons-react'
 import { useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
@@ -24,6 +32,8 @@ import PlanUsage from '~/components/plans/plan_usage'
 import { useCan } from '~/utils/permissions'
 import {
   AssignStagesDrawer,
+  PauseModal,
+  ResumeModal,
   WithdrawModal,
   type CatalogProgram,
 } from '~/components/enrolment/learner_placement'
@@ -95,10 +105,13 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
   const classInfo = currentEnrollment?.class
   const [assigning, setAssigning] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
+  const [pausing, setPausing] = useState(false)
   // Placing and withdrawing act on a learner who is still enrolled.
   const enrolled = Boolean(currentEnrollment) && !learner.offboarded
   const canPlace = useCan('enrolment.place') && enrolled
   const canWithdraw = useCan('learner.offboard') && enrolled
+  const canPause = useCan('enrolment.pause') && enrolled
+  const paused = currentEnrollment?.paused ?? null
   // Stages are assigned once; only administrators can reassign them to fix a mistake.
   const isAdmin = usePage<{ activeRole?: string }>().props.activeRole === 'Administrator'
   const hasStages = (currentEnrollment?.stages.length ?? 0) > 0
@@ -541,6 +554,38 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
           </Grid.Col>
         </Grid>
 
+        {canPause && (
+          <Card withBorder padding="lg" radius="lg">
+            <Group justify="space-between" gap="md" wrap="wrap">
+              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                <Text fw={700} c={paused ? 'orange.8' : undefined}>
+                  {paused ? 'Enrolment paused' : 'Pause enrolment'}
+                </Text>
+                <Text size="sm" c="dimmed">
+                  {paused
+                    ? [
+                        paused.resumeOn ? `Expected back ${paused.resumeOn}.` : null,
+                        paused.reason
+                          ? `${paused.reason}${/[.!?]$/.test(paused.reason) ? '' : '.'}`
+                          : null,
+                        `${learner.name} is off class registers and the Dashboard until you resume them.`,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')
+                    : `Takes ${learner.name} off registers for a while. Their plan, stages, unused lessons and anything they owe are kept.`}
+                </Text>
+              </div>
+              <Button
+                variant="default"
+                leftSection={paused ? <IconPlayerPlay size={16} /> : <IconPlayerPause size={16} />}
+                onClick={() => setPausing(true)}
+              >
+                {paused ? 'Resume enrolment' : 'Pause enrolment'}
+              </Button>
+            </Group>
+          </Card>
+        )}
+
         {canWithdraw && (
           <Card withBorder padding="lg" radius="lg">
             <Group justify="space-between" gap="md" wrap="wrap">
@@ -573,6 +618,22 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
       <WithdrawModal
         learner={withdrawing ? { id: learner.id, name: learner.name } : null}
         onClose={() => setWithdrawing(false)}
+      />
+      <PauseModal
+        learner={
+          pausing && !paused && currentEnrollment
+            ? { enrollmentId: currentEnrollment.id, name: learner.name }
+            : null
+        }
+        onClose={() => setPausing(false)}
+      />
+      <ResumeModal
+        learner={
+          pausing && paused && currentEnrollment
+            ? { enrollmentId: currentEnrollment.id, name: learner.name }
+            : null
+        }
+        onClose={() => setPausing(false)}
       />
     </Container>
   )

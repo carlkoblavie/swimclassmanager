@@ -239,6 +239,14 @@ router
       .as('enrolment.withdraw')
       .use(middleware.authorize('enrolment.withdraw'))
     router
+      .post('enrolment/pause', [controllers.Enrolments, 'pause'])
+      .as('enrolment.pause')
+      .use(middleware.authorize('enrolment.pause'))
+    router
+      .post('enrolment/resume', [controllers.Enrolments, 'resume'])
+      .as('enrolment.resume')
+      .use(middleware.authorize('enrolment.pause'))
+    router
       .post('enrolment/stages', [controllers.Enrolments, 'assignStages'])
       .as('enrolment.assign_stages')
       .use(middleware.authorize('enrolment.place'))

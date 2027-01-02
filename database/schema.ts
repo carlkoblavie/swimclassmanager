@@ -438,9 +438,12 @@ export class EnrollmentSchema extends BaseModel {
     'id',
     'learnerId',
     'levelId',
+    'pauseReason',
+    'pausedAt',
     'price',
     'publicId',
     'reservedUntil',
+    'resumeOn',
     'schoolId',
     'startDate',
     'status',
@@ -461,11 +464,17 @@ export class EnrollmentSchema extends BaseModel {
   @column()
   declare levelId: number
   @column()
+  declare pauseReason: string | null
+  @column.dateTime()
+  declare pausedAt: DateTime | null
+  @column()
   declare price: number
   @column()
   declare publicId: string
   @column.dateTime()
   declare reservedUntil: DateTime | null
+  @column.date()
+  declare resumeOn: DateTime | null
   @column()
   declare schoolId: number
   @column.date()

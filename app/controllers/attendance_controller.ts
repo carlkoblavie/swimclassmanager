@@ -21,6 +21,8 @@ export default class AttendanceController {
     // i.e. the learners signed up for this lesson.
     const enrollments = await Enrollment.query()
       .where('schoolId', schoolId)
+      // Paused learners are off the register until they resume.
+      .whereNull('pausedAt')
       .whereHas('enrollmentStages', (stageQuery) =>
         stageQuery
           .where('levelStageId', lesson.swimmingClass.levelStageId)

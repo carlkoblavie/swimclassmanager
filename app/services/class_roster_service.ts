@@ -74,6 +74,8 @@ export default class ClassRosterService {
       .where('levelId', swimmingClass.levelId)
       .where('swimYearId', term.swimYearId)
       .whereIn('status', [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING])
+      // Paused learners are off the class list until they resume.
+      .whereNull('pausedAt')
       .preload('learner')
       .preload('enrollmentStages')
       .preload('lessons', (query) => query.whereIn('class_lessons.id', lessonIds))

@@ -32,3 +32,19 @@ export const advanceStageValidator = vine.create({
 export const clearStagesValidator = vine.create({
   enrollmentId: vine.number().withoutDecimals().positive(),
 })
+
+export const pauseEnrollmentValidator = vine.create({
+  enrollmentId: vine.number().withoutDecimals().positive(),
+  reason: vine.string().trim().maxLength(500).nullable().optional(),
+  // Optional and only a reminder: the learner comes back when an administrator resumes them.
+  resumeOn: vine
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+})
+
+export const resumeEnrollmentValidator = vine.create({
+  enrollmentId: vine.number().withoutDecimals().positive(),
+})

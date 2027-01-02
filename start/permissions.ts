@@ -15,6 +15,7 @@ export const permissions = definePermissions({
     view: 'View learner enrolments',
     place: 'Place learners into classes',
     withdraw: 'Withdraw learners from classes',
+    pause: "Pause and resume a learner's enrolment",
   },
   lesson: {
     'generate': 'Generate class lessons',
@@ -72,6 +73,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('signup.view'),
     permissions.getKey('finance.view'),
     permissions.getKey('learner.offboard'),
+    permissions.getKey('enrolment.pause'),
     permissions.getKey('enrolment.view'),
     permissions.getKey('enrolment.place'),
     permissions.getKey('lesson.generate'),

@@ -619,6 +619,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/enrolments_controller').default['withdraw']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'enrolment.pause': {
+    methods: ["POST"]
+    pattern: '/enrolment/pause'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/enrolment').pauseEnrollmentValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/enrolment').pauseEnrollmentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/enrolments_controller').default['pause']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/enrolments_controller').default['pause']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'enrolment.resume': {
+    methods: ["POST"]
+    pattern: '/enrolment/resume'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/enrolment').resumeEnrollmentValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/enrolment').resumeEnrollmentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/enrolments_controller').default['resume']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/enrolments_controller').default['resume']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'enrolment.assign_stages': {
     methods: ["POST"]
     pattern: '/enrolment/stages'

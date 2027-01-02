@@ -312,6 +312,18 @@ const routes = {
     tokens: [{"old":"/enrolment/withdraw","type":0,"val":"enrolment","end":""},{"old":"/enrolment/withdraw","type":0,"val":"withdraw","end":""}],
     types: placeholder as Registry['enrolment.withdraw']['types'],
   },
+  'enrolment.pause': {
+    methods: ["POST"],
+    pattern: '/enrolment/pause',
+    tokens: [{"old":"/enrolment/pause","type":0,"val":"enrolment","end":""},{"old":"/enrolment/pause","type":0,"val":"pause","end":""}],
+    types: placeholder as Registry['enrolment.pause']['types'],
+  },
+  'enrolment.resume': {
+    methods: ["POST"],
+    pattern: '/enrolment/resume',
+    tokens: [{"old":"/enrolment/resume","type":0,"val":"enrolment","end":""},{"old":"/enrolment/resume","type":0,"val":"resume","end":""}],
+    types: placeholder as Registry['enrolment.resume']['types'],
+  },
   'enrolment.assign_stages': {
     methods: ["POST"],
     pattern: '/enrolment/stages',

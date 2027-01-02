@@ -19,7 +19,9 @@ import {
   advanceStageValidator,
   assignStagesValidator,
   clearStagesValidator,
+  pauseEnrollmentValidator,
   placeLearnersValidator,
+  resumeEnrollmentValidator,
   withdrawLearnerValidator,
 } from '#validators/enrolment'
 import { RoleName } from '#values/role'
@@ -163,6 +165,12 @@ export default class EnrolmentsController {
           position: stage.position,
           status: stage.status,
         })),
+        paused: enrollment.pausedAt
+          ? {
+              reason: enrollment.pauseReason,
+              resumeOn: enrollment.resumeOn?.toISODate() ?? null,
+            }
+          : null,
       })),
     })
   }
@@ -193,6 +201,46 @@ export default class EnrolmentsController {
 
     session.flash('success', 'Learner withdrawn from class.')
     return response.redirect().toRoute('enrolment.index')
+  }
+
+  /**
+   * Pause a learner's enrolment: they keep their plan, stages, credits and anything they owe,
+   * but leave registers and the Dashboard until an administrator resumes them.
+   */
+  async pause({ auth, request, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const payload = await request.validateUsing(pauseEnrollmentValidator)
+    const enrollment = await Enrollment.query()
+      .where('id', payload.enrollmentId)
+      .where('schoolId', user.activeSchoolId!)
+      .whereIn('status', [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING])
+      .firstOrFail()
+    const resumeOn = payload.resumeOn ? DateTime.fromISO(payload.resumeOn) : null
+    if (resumeOn && (!resumeOn.isValid || resumeOn < DateTime.now().startOf('day'))) {
+      session.flash('error', 'Choose a return date from today onwards.')
+      return response.redirect().back()
+    }
+    await enrollment
+      .merge({
+        pausedAt: enrollment.pausedAt ?? DateTime.now(),
+        pauseReason: payload.reason?.trim() || null,
+        resumeOn,
+      })
+      .save()
+    session.flash('success', 'Enrolment paused.')
+    return response.redirect().back()
+  }
+
+  async resume({ auth, request, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const payload = await request.validateUsing(resumeEnrollmentValidator)
+    const enrollment = await Enrollment.query()
+      .where('id', payload.enrollmentId)
+      .where('schoolId', user.activeSchoolId!)
+      .firstOrFail()
+    await enrollment.merge({ pausedAt: null, pauseReason: null, resumeOn: null }).save()
+    session.flash('success', 'Enrolment resumed.')
+    return response.redirect().back()
   }
 
   /** Assign a learner's enrollment to one or more stages of their level. */

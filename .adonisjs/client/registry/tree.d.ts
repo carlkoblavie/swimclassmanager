@@ -100,6 +100,8 @@ export interface ApiDefinition {
     index: typeof routes['enrolment.index']
     place: typeof routes['enrolment.place']
     withdraw: typeof routes['enrolment.withdraw']
+    pause: typeof routes['enrolment.pause']
+    resume: typeof routes['enrolment.resume']
     assignStages: typeof routes['enrolment.assign_stages']
     removeStages: typeof routes['enrolment.remove_stages']
     advanceStage: typeof routes['enrolment.advance_stage']

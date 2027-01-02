@@ -129,6 +129,7 @@ export default class LessonBookingService {
       .where('id', enrollmentId)
       .where('schoolId', school.id)
       .whereIn('status', [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING])
+      .whereNull('pausedAt')
       .first()
     if (!enrollment) {
       throw new PlanAllowanceException('Choose a child enrolled at this school.')
