@@ -29,6 +29,7 @@ import {
   pauseLearners,
   resumeLearners,
   reviewLessonPlans,
+  signUpLearners,
   withdrawLearners,
 } from '#services/agent_write_tools'
 import StageInstructor from '#models/stage_instructor'
@@ -558,5 +559,70 @@ test.group('Agent write tools', (group) => {
     )
     await taught.refresh()
     assert.equal(taught.planStatus, LessonPlanStatus.SUBMITTED)
+  })
+
+  test('sign_up_learner signs a family up on a plan with stages, then refuses the same family again', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const membership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    const [firstStage] = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    const grant = await grantFor(membership)
+    const request = {
+      contactName: 'Ama Mensah',
+      contactEmail: 'ama@example.com',
+      contactPhone: '+233 24 555 9876',
+      learners: [
+        {
+          firstName: 'Kofi',
+          lastName: 'Mensah',
+          gender: 'Male' as const,
+          planId: plan.publicId,
+          throughStage: firstStage.name,
+        },
+      ],
+    }
+
+    const preview = (await signUpLearners(grant, request)) as {
+      placeholders: string[]
+      confirmationId: string
+    }
+    assert.include(preview.placeholders, 'Kofi Mensah: date of birth (shows as Age unknown)')
+    assert.notInclude(preview.placeholders, 'Kofi Mensah: nationality')
+    assert.isNull(await Signup.findBy('contactEmail', 'ama@example.com'))
+
+    await signUpLearners(grant, request, preview.confirmationId)
+    const signup = await Signup.query()
+      .where('contactEmail', 'ama@example.com')
+      .preload('learners')
+      .firstOrFail()
+    const [kofi] = signup.learners
+    assert.equal(kofi.dateOfBirth.year, 1900)
+    assert.equal(kofi.nationality, 'Ghanaian')
+    const enrollment = await Enrollment.findByOrFail('learnerId', kofi.id)
+    assert.equal(enrollment.levelId, level.id)
+    const purchase = await Purchase.findByOrFail('signupId', signup.id)
+    assert.isNull(purchase.invoiceSentAt)
+    const stages = await EnrollmentStage.query().where('enrollmentId', enrollment.id)
+    assert.deepEqual(
+      stages.map((row) => row.levelStageId),
+      [firstStage.id]
+    )
+
+    // The same phone in another format is the same family.
+    await assert.rejects(
+      () =>
+        signUpLearners(grant, {
+          ...request,
+          contactEmail: 'other@example.com',
+          contactPhone: '0245559876',
+        }),
+      /already signed up/
+    )
   })
 })

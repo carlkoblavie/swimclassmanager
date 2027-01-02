@@ -10,7 +10,9 @@ import AgentPreview from '#models/agent_preview'
 import Enrollment from '#models/enrollment'
 import ClassLesson from '#models/class_lesson'
 import Learner from '#models/learner'
+import type LevelStage from '#models/level_stage'
 import Program from '#models/program'
+import Signup from '#models/signup'
 import type Membership from '#models/membership'
 import { AgentToolError } from '#services/agent_read_tools'
 import CustomerPurchaseService from '#services/customer_purchase_service'
@@ -21,6 +23,7 @@ import FinanceService, { formatMoney } from '#services/finance_service'
 import PlanCatalogLookup from '#services/plan_catalog_lookup'
 import LessonPlanReviewService, { isTaught } from '#services/lesson_plan_review_service'
 import { LessonPlanStatus } from '#values/lesson_plan_status'
+import { initializeCustomerPurchaseValidator } from '#validators/customer_purchase'
 import { permissions } from '#start/permissions'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { RoleName } from '#values/role'
@@ -966,3 +969,270 @@ export async function reviewLessonPlans(
     },
   })
 }
+
+const NOT_GIVEN = 'Not given'
+const DEFAULT_NATIONALITY = 'Ghanaian'
+/** A date of birth the app shows as "Age unknown". */
+const UNKNOWN_BIRTH = '1900-01-01'
+
+export type SignUpRequest = {
+  contactName: string
+  contactEmail: string
+  contactPhone: string
+  whatsapp?: string
+  differentFamily?: boolean
+  learners: Array<{
+    firstName: string
+    lastName: string
+    gender: 'Male' | 'Female'
+    dateOfBirth?: string
+    planId: string
+    throughStage?: string
+    nationality?: string
+    residentialLocation?: string
+    medicalInfo?: string
+  }>
+}
+
+/**
+ * sign_up_learner: registers a family and its learners from the chat, running the same
+ * registration as Sign up learner in the app, so each learner is put on a plan and the family
+ * gets a pending invoice (not emailed). Stages can be assigned in the same step. Missing
+ * optional details get placeholders the preview lists.
+ */
+export async function signUpLearners(
+  grant: AgentGrant,
+  request: SignUpRequest,
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  const school = membership.school
+  const access = await permissions.createAccessFor(membership)
+  if (!access.permissions().includes('signup.view')) {
+    throw new AgentToolError('Your role cannot sign up learners.')
+  }
+  if (request.learners.length === 0 || request.learners.length > 10) {
+    throw new AgentToolError('Sign up between 1 and 10 learners per family.')
+  }
+  const cycle = await planCycleOrNull(school)
+  if (!cycle) {
+    throw new AgentToolError('There is no cycle left this swim year to sign learners up for.')
+  }
+
+  const placeholders: string[] = []
+  const learners = request.learners.map((learner) => {
+    const name = `${learner.firstName.trim()} ${learner.lastName.trim()}`
+    let dateOfBirth = learner.dateOfBirth?.trim() || UNKNOWN_BIRTH
+    if (dateOfBirth !== UNKNOWN_BIRTH) {
+      const born = DateTime.fromISO(dateOfBirth)
+      if (!born.isValid || born > DateTime.now()) {
+        throw new AgentToolError(`${name}'s date of birth must be a past date like 2018-03-01.`)
+      }
+      dateOfBirth = born.toISODate()!
+    } else {
+      placeholders.push(`${name}: date of birth (shows as Age unknown)`)
+    }
+    const filled = (value: string | undefined, label: string) => {
+      if (value?.trim()) return value.trim()
+      placeholders.push(`${name}: ${label}`)
+      return NOT_GIVEN
+    }
+    return {
+      name,
+      firstName: learner.firstName.trim(),
+      lastName: learner.lastName.trim(),
+      gender: learner.gender,
+      dateOfBirth,
+      planId: learner.planId,
+      throughStage: learner.throughStage?.trim() || null,
+      // Nearly every learner is Ghanaian, so that's the default rather than a placeholder.
+      nationality: learner.nationality?.trim() || DEFAULT_NATIONALITY,
+      residentialLocation: filled(learner.residentialLocation, 'where they live'),
+      medicalInfo: filled(learner.medicalInfo, 'medical information'),
+    }
+  })
+  const whatsapp = request.whatsapp?.trim() || request.contactPhone.trim()
+  const contact = {
+    contactName: request.contactName.trim(),
+    contactEmail: request.contactEmail.trim().toLowerCase(),
+    contactPhone: request.contactPhone.trim(),
+    whatsapp,
+  }
+
+  // Each learner's plan and, when asked for, stages from the level's first through the named one.
+  const entries = await new PlanCatalogLookup().resolve(
+    school,
+    learners.map((learner) => learner.planId)
+  )
+  const planned = learners.map((learner) => {
+    const entry = entries.get(learner.planId)
+    if (!entry) {
+      throw new AgentToolError(
+        `No plan on sale with id ${learner.planId} for ${learner.name}. Use list_plans.`
+      )
+    }
+    const stages: LevelStage[] = entry.level.stages ?? []
+    let chosen: LevelStage[] = []
+    if (learner.throughStage) {
+      const through = stages.findIndex(
+        (stage) => normalise(stage.name) === normalise(learner.throughStage!)
+      )
+      if (through === -1) {
+        throw new AgentToolError(
+          `${entry.level.name} has no stage called "${learner.throughStage}". Its stages, in order: ${stages.map((stage) => stage.name).join(', ') || 'none'}.`
+        )
+      }
+      chosen = stages.slice(0, through + 1)
+    }
+    return { ...learner, entry, stages: chosen }
+  })
+
+  // The same family signing up twice is the usual mistake; a matching phone or email stops it.
+  const key = phoneDigits(contact.contactPhone)
+  const signups = await Signup.query().where('schoolId', school.id).preload('learners')
+  const existing = signups.filter(
+    (signup) =>
+      signup.contactEmail.toLowerCase() === contact.contactEmail ||
+      (key.length >= 7 &&
+        [signup.contactPhone, signup.whatsapp].some((phone) => phoneDigits(phone) === key))
+  )
+  if (existing.length > 0 && !request.differentFamily) {
+    throw new AgentToolError(
+      `A family with this phone or email is already signed up: ${existing
+        .map(
+          (signup) =>
+            `${signup.contactName} (sign-up ${signup.id}; ${signup.learners.map((learner) => `${learner.firstName} ${learner.lastName}`).join(', ') || 'no learners'})`
+        )
+        .join('; ')}. Use add_plan for learners already on it. Only if the member says this is a ` +
+        'different family, call again with different_family true.'
+    )
+  }
+
+  const normalised = {
+    ...contact,
+    learners: planned.map((learner) => [
+      learner.firstName,
+      learner.lastName,
+      learner.gender,
+      learner.dateOfBirth,
+      learner.planId,
+      learner.stages.map((stage) => stage.id),
+      learner.nationality,
+      learner.residentialLocation,
+      learner.medicalInfo,
+    ]),
+  }
+  const total = planned.reduce((sum, learner) => sum + learner.entry.fee, 0)
+  const view = {
+    family: {
+      parent: contact.contactName,
+      phone: contact.contactPhone,
+      email: contact.contactEmail,
+      whatsapp,
+    },
+    learners: planned.map((learner) => ({
+      name: learner.name,
+      gender: learner.gender,
+      age:
+        learner.dateOfBirth === UNKNOWN_BIRTH
+          ? 'Age unknown'
+          : Math.floor(DateTime.now().diff(DateTime.fromISO(learner.dateOfBirth), 'years').years),
+      plan: learner.entry.plan.name,
+      level: learner.entry.level.name,
+      price: formatMoney(learner.entry.fee),
+      ...(learner.stages.length ? { stages: learner.stages.map((stage) => stage.name) } : {}),
+    })),
+    cycle: `${cycle.term.name}, ${cycle.swimYear.name}`,
+    invoiceTotal: formatMoney(total),
+    ...(placeholders.length ? { placeholders } : {}),
+    ...(existing.length
+      ? {
+          warning:
+            'Another family has the same phone or email; the member said this is a different family.',
+        }
+      : {}),
+  }
+
+  if (!confirmationId) {
+    return {
+      preview: true,
+      ...view,
+      whatHappens:
+        'The family is signed up as on the website, with each learner on their plan and one ' +
+        'pending invoice for this cycle. No email goes to the parent. Placeholders can be ' +
+        'corrected later with Edit in the Sign-ups drawer.',
+      confirmationId: await issuePreview(grant, 'sign_up_learner', normalised),
+      expiresInMinutes: PREVIEW_MINUTES,
+      instruction: CONFIRM_INSTRUCTION,
+    }
+  }
+
+  await redeemPreview(grant, 'sign_up_learner', normalised, confirmationId)
+  const payload = await initializeCustomerPurchaseValidator.validate({
+    intent: 'registration',
+    ...contact,
+    learners: planned.map((learner) => ({
+      firstName: learner.firstName,
+      lastName: learner.lastName,
+      dateOfBirth: learner.dateOfBirth,
+      gender: learner.gender,
+      nationality: learner.nationality,
+      residentialLocation: learner.residentialLocation,
+      medicalInfo: learner.medicalInfo,
+      planPublicId: learner.entry.plan.publicId,
+    })),
+  })
+  const purchases = await app.container.make(CustomerPurchaseService)
+  let signup: Signup
+  try {
+    signup = await purchases.captureRegistration(school, payload)
+  } catch (error) {
+    if (error instanceof CustomerPurchaseException) throw new AgentToolError(error.message)
+    throw error
+  }
+
+  const warnings: string[] = []
+  const stagesService = new EnrollmentStageService()
+  for (const learner of planned.filter((candidate) => candidate.stages.length > 0)) {
+    const created = signup.learners.find(
+      (candidate) =>
+        candidate.firstName === learner.firstName && candidate.lastName === learner.lastName
+    )
+    const enrollment = created
+      ? await Enrollment.query()
+          .where('learnerId', created.id)
+          .where('swimYearId', cycle.swimYear.id)
+          .first()
+      : null
+    try {
+      if (!enrollment) throw new EnrollmentException('No enrolment was created.')
+      await stagesService.assignStages(school, {
+        enrollmentId: enrollment.id,
+        levelStageIds: learner.stages.map((stage) => stage.id),
+      })
+    } catch (error) {
+      if (!(error instanceof EnrollmentException)) throw error
+      warnings.push(`${learner.name} was signed up, but stages were not assigned: ${error.message}`)
+    }
+  }
+  await AgentAction.create({
+    agentGrantId: grant.id,
+    membershipId: membership.id,
+    tool: 'sign_up_learner',
+    summary: `Signed up the ${contact.contactName} family: ${view.learners
+      .map((learner) => `${learner.name} → ${learner.level} · ${learner.plan} (${learner.price})`)
+      .join('; ')}`,
+  })
+  return {
+    done: true,
+    signupId: signup.id,
+    ...view,
+    learnerIds: signup.learners.map((learner) => ({
+      learnerId: learner.id,
+      name: `${learner.firstName} ${learner.lastName}`,
+    })),
+    ...(warnings.length ? { warnings } : {}),
+  }
+}
+
+const phoneDigits = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '').slice(-9)

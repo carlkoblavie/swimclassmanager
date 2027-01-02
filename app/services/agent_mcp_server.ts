@@ -16,6 +16,7 @@ import {
   pauseLearners,
   resumeLearners,
   reviewLessonPlans,
+  signUpLearners,
   withdrawLearners,
 } from '#services/agent_write_tools'
 
@@ -346,6 +347,75 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
               lessonId: review.lesson_id,
               decision: review.decision,
               note: review.note,
+            })),
+          },
+          input.confirmation_id
+        )
+      )
+  )
+
+  server.registerTool(
+    'sign_up_learner',
+    {
+      title: 'Sign up a family',
+      description:
+        'Sign up a new family and its learners (up to 10), as Sign up learner does in the app: each ' +
+        'learner goes on a plan (plan_id from list_plans) and the family gets one pending invoice for ' +
+        'the cycle; no email goes to the parent. Optionally assign stages with through_stage, as in ' +
+        "add_plan. Ask the member for the parent name, phone and email and each learner's name, " +
+        'gender and plan. Nationality defaults to Ghanaian; date of birth, where they live and medical ' +
+        'information are optional and get placeholders the preview lists. If a family with the same phone or email ' +
+        'exists it is refused: use add_plan for learners already signed up, and pass ' +
+        'different_family true only when the member confirms it is another family. ' +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        parent_name: z.string().min(1).max(120),
+        parent_email: z.email().max(254),
+        parent_phone: z.string().min(7).max(40),
+        whatsapp: z.string().min(7).max(40).optional(),
+        different_family: z.boolean().optional(),
+        learners: z
+          .array(
+            z.object({
+              first_name: z.string().min(1).max(80),
+              last_name: z.string().min(1).max(80),
+              gender: z.enum(['Male', 'Female']),
+              date_of_birth: z.string().max(10).optional(),
+              plan_id: z.string().min(1).max(60),
+              through_stage: z.string().min(1).max(100).optional(),
+              nationality: z.string().max(80).optional(),
+              lives_in: z.string().max(200).optional(),
+              medical_info: z.string().max(2000).optional(),
+            })
+          )
+          .min(1)
+          .max(10),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async (input) =>
+      reply(() =>
+        signUpLearners(
+          grant,
+          {
+            contactName: input.parent_name,
+            contactEmail: input.parent_email,
+            contactPhone: input.parent_phone,
+            whatsapp: input.whatsapp,
+            differentFamily: input.different_family,
+            learners: input.learners.map((learner) => ({
+              firstName: learner.first_name,
+              lastName: learner.last_name,
+              gender: learner.gender,
+              dateOfBirth: learner.date_of_birth,
+              planId: learner.plan_id,
+              throughStage: learner.through_stage,
+              nationality: learner.nationality,
+              residentialLocation: learner.lives_in,
+              medicalInfo: learner.medical_info,
             })),
           },
           input.confirmation_id
