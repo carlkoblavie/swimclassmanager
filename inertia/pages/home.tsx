@@ -263,7 +263,7 @@ export default function Home({ dashboard }: PageProps) {
   const lessonProps = {
     rosterOf,
     openLessonId,
-    onToggle: (id: number) => setOpenLessonId((current) => (current === id ? null : id)),
+    onToggle: setOpenLessonId,
     onLearner: (id: number, lessonId: number) => setLearner({ id, lessonId }),
     onAttendance: setAttendanceLessonId,
     onPlan: setPlanLessonId,
@@ -381,7 +381,12 @@ export default function Home({ dashboard }: PageProps) {
             ) : lessons.length === 0 ? (
               <EmptyWeek isCurrent={isCurrentWeek} label={week.label} />
             ) : (
-              <TodayFirst lessons={lessons} isCurrentWeek={isCurrentWeek} {...lessonProps} />
+              <LessonRows
+                lessons={lessons}
+                rosterOf={rosterOf}
+                onOpen={setOpenLessonId}
+                today={dashboard.today}
+              />
             )}
             <Text size="xs" c="dimmed">
               Learners are those whose current stage is the class’s stage. Credits are used /
@@ -392,6 +397,21 @@ export default function Home({ dashboard }: PageProps) {
         )}
       </Stack>
 
+      <LessonDrawer
+        lesson={dashboard.lessons.find((lesson) => lesson.id === openLessonId) ?? null}
+        // Steps back while a learner, plan, attendance, incident or debrief drawer is open,
+        // and returns when that one closes.
+        opened={
+          learner === null &&
+          planLessonId === null &&
+          attendanceLessonId === null &&
+          incidentLessonId === null &&
+          debriefLessonId === null &&
+          followUp === null
+        }
+        onClose={() => setOpenLessonId(null)}
+        props={lessonProps}
+      />
       {cycle && (
         <LearnerDrawer
           open={learner}
@@ -907,7 +927,7 @@ function Roster({
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing={0} verticalSpacing={0}>
+      <SimpleGrid cols={1} spacing={0} verticalSpacing={0}>
         {shown.map((kid) => (
           <UnstyledButton
             key={kid.id}
@@ -972,116 +992,115 @@ function lessonSubtitle(lesson: CycleLesson) {
     .join(' · ')
 }
 
-function TodayFirst({
+/** A lesson's state in a word: attendance once it has happened, its plan before. */
+function lessonStatus(lesson: CycleLesson, today: string) {
+  if (lesson.date <= today) {
+    return lesson.marked > 0
+      ? { tone: 'active', label: 'Attendance taken' }
+      : { tone: 'invited', label: 'Attendance due' }
+  }
+  return lesson.hasPlan
+    ? { tone: 'active', label: 'Planned' }
+    : { tone: 'invited', label: 'No plan' }
+}
+
+/** A week's lessons as rows grouped by day; a row opens the lesson in the side drawer. */
+function LessonRows({
   lessons,
-  isCurrentWeek,
-  ...props
-}: LessonListProps & { isCurrentWeek: boolean }) {
+  rosterOf,
+  onOpen,
+  today,
+}: {
+  lessons: CycleLesson[]
+  rosterOf: (lesson: CycleLesson) => RosterLearner[]
+  onOpen: (id: number) => void
+  today: string
+}) {
   const days = [...new Set(lessons.map((lesson) => lesson.date))]
-  const focusDay = isCurrentWeek ? (days.find((date) => date >= props.today) ?? days[0]) : days[0]
-  const first = lessons.filter((lesson) => lesson.date === focusDay)
-  const rest = lessons.filter((lesson) => lesson.date !== focusDay)
   return (
-    <Stack gap="sm">
-      <SectionTitle>
-        {focusDay === props.today ? `Today · ${first[0].dayLabel}` : first[0].dayLabel}
-      </SectionTitle>
-      {first.map((lesson) => {
-        const open = props.openLessonId === lesson.id
-        const roster = props.rosterOf(lesson)
+    <Card withBorder radius="md" padding={0} className="lessons-table">
+      {days.map((date) => {
+        const dayLessons = lessons.filter((lesson) => lesson.date === date)
         return (
-          <Card key={lesson.id} withBorder radius="lg" padding="md">
-            <Text fw={800}>
-              {lesson.time} · {lesson.className}
-            </Text>
-            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-              {lessonSubtitle(lesson)}
-            </Text>
-            <Group gap="xs" mt="sm" justify="space-between">
-              <Button
-                size="xs"
-                variant="light"
-                onClick={() => props.onToggle(lesson.id)}
-                aria-expanded={open}
-              >
-                {open ? 'Hide learners' : countLabel(roster)}
-              </Button>
-              {lesson.date <= props.today && (
-                <Text size="xs" c={lesson.marked > 0 ? 'teal.8' : 'dimmed'}>
-                  {lesson.marked > 0
-                    ? `Attendance taken · ${lesson.marked} marked`
-                    : 'Attendance not taken yet'}
-                </Text>
-              )}
-            </Group>
-            <Box mt="sm">
-              {open ? (
-                <LessonPanel lesson={lesson} props={props} />
-              ) : (
-                <LessonActions
-                  lesson={lesson}
-                  today={props.today}
-                  onAttendance={props.onAttendance}
-                  onPlan={props.onPlan}
-                  onIncident={props.onIncident}
-                  onDebrief={props.onDebrief}
-                />
-              )}
-            </Box>
-          </Card>
-        )
-      })}
-      {rest.length > 0 && (
-        <>
-          <SectionTitle>Rest of the week</SectionTitle>
-          <Card withBorder radius="lg" padding={0}>
-            {rest.map((lesson, index) => {
-              const open = props.openLessonId === lesson.id
+          <div key={date} className="lessons-day">
+            <div className="list-head">
+              {dayLessons[0].dayLabel}
+              {date === today ? ' · Today' : ''}
+            </div>
+            {dayLessons.map((lesson) => {
+              const status = lessonStatus(lesson, today)
               return (
-                <Box key={lesson.id}>
-                  {index > 0 && <Divider />}
-                  <UnstyledButton
-                    w="100%"
-                    p="md"
-                    onClick={() => props.onToggle(lesson.id)}
-                    aria-expanded={open}
-                  >
-                    <Group wrap="nowrap" gap="sm" align="flex-start">
-                      <Box w={84} style={{ flexShrink: 0 }}>
-                        <Text size="sm" fw={800}>
-                          {lesson.dayLabel.split(' ').slice(0, 2).join(' ')}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {lesson.time}
-                        </Text>
-                      </Box>
-                      <Box style={{ flex: 1, minWidth: 0 }}>
-                        <Text fw={700} style={{ overflowWrap: 'anywhere' }}>
-                          {lesson.className}
-                        </Text>
-                        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-                          {lessonSubtitle(lesson)} · {countLabel(props.rosterOf(lesson))}
-                        </Text>
-                      </Box>
-                      {!lesson.hasPlan && (
-                        <Badge color="yellow" variant="light" size="sm" style={{ flexShrink: 0 }}>
-                          No plan
-                        </Badge>
-                      )}
-                    </Group>
-                  </UnstyledButton>
-                  {open && (
-                    <Box px="md" pb="md">
-                      <LessonPanel lesson={lesson} props={props} />
-                    </Box>
-                  )}
-                </Box>
+                <UnstyledButton
+                  key={lesson.id}
+                  onClick={() => onOpen(lesson.id)}
+                  className="list-row lessons-grid"
+                  aria-label={`${lesson.className} · ${lesson.dayLabel} · ${lesson.time}`}
+                >
+                  <Text size="sm" fw={700} className="lessons-time">
+                    {lesson.time}
+                  </Text>
+                  <Box className="lessons-class">
+                    <Text fw={700} fz={15} truncate>
+                      {lesson.className}
+                    </Text>
+                    <Text size="xs" c="dimmed" truncate>
+                      {lessonSubtitle(lesson)}
+                    </Text>
+                  </Box>
+                  <div className="lessons-meta">
+                    <Text size="sm" c="gray.7" className="lessons-count">
+                      {countLabel(rosterOf(lesson))}
+                    </Text>
+                    <span className="members-status">
+                      <span className={`members-dot members-dot-${status.tone}`} aria-hidden />
+                      {status.label}
+                    </span>
+                  </div>
+                  <IconChevronRight size={16} className="lessons-chevron" aria-hidden />
+                </UnstyledButton>
               )
             })}
-          </Card>
-        </>
-      )}
-    </Stack>
+          </div>
+        )
+      })}
+    </Card>
+  )
+}
+
+/** One lesson's actions and learners, opened from its row. */
+function LessonDrawer({
+  lesson,
+  opened,
+  onClose,
+  props,
+}: {
+  lesson: CycleLesson | null
+  opened: boolean
+  onClose: () => void
+  props: Omit<LessonListProps, 'lessons'>
+}) {
+  const isPhone = useMediaQuery('(max-width: 36em)')
+  return (
+    <Drawer
+      opened={opened && lesson !== null}
+      onClose={onClose}
+      position="right"
+      size={isPhone ? '100%' : 560}
+      title={
+        lesson && (
+          <Box>
+            <Text fw={800} size="lg">
+              {lesson.className}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {lesson.dayLabel} · {lesson.time} · {lessonSubtitle(lesson)}
+            </Text>
+          </Box>
+        )
+      }
+    >
+      {lesson && <LessonPanel lesson={lesson} props={props} />}
+    </Drawer>
   )
 }
 
@@ -1141,11 +1160,6 @@ function WeekScroller({
       onWeek(index)
     }
   }
-  const selected =
-    allLessons.find(
-      (lesson) => lesson.id === props.openLessonId && lesson.weekStart === weeks[weekIndex]?.start
-    ) ?? null
-
   return (
     <Stack gap="md">
       <Box
@@ -1162,7 +1176,6 @@ function WeekScroller({
       >
         {weeks.map((week) => {
           const lessons = allLessons.filter((lesson) => lesson.weekStart === week.start)
-          const days = [...new Set(lessons.map((lesson) => lesson.date))]
           return (
             <Box
               key={week.start}
@@ -1174,91 +1187,17 @@ function WeekScroller({
                   label={week.label}
                 />
               ) : (
-                <Box
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${Math.max(days.length, 3)}, minmax(0, 1fr))`,
-                    gap: 12,
-                  }}
-                >
-                  {days.map((date) => {
-                    const dayLessons = lessons.filter((lesson) => lesson.date === date)
-                    const isToday = date === props.today
-                    return (
-                      <Stack key={date} gap={8}>
-                        <Text size="sm" fw={800} c={isToday ? 'blue.8' : 'dimmed'}>
-                          {dayLessons[0].dayLabel}
-                          {isToday ? ' · Today' : ''}
-                        </Text>
-                        {dayLessons.map((lesson) => {
-                          const open = props.openLessonId === lesson.id
-                          return (
-                            <UnstyledButton
-                              key={lesson.id}
-                              onClick={() => props.onToggle(lesson.id)}
-                              aria-expanded={open}
-                              p="sm"
-                              h={136}
-                              title={`${lesson.className} · ${lessonSubtitle(lesson)}`}
-                              style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                borderRadius: 12,
-                                border: `1px solid var(--mantine-color-${open ? 'blue-5' : 'gray-3'})`,
-                                background: open ? 'var(--mantine-color-blue-0)' : 'white',
-                              }}
-                            >
-                              <Text size="sm" fw={800}>
-                                {lesson.time}
-                              </Text>
-                              <Text size="sm" fw={700} lineClamp={2}>
-                                {lesson.className}
-                              </Text>
-                              <Text size="xs" c="dimmed" lineClamp={1}>
-                                {lesson.stageName ?? lesson.levelName} ·{' '}
-                                {lesson.instructor ?? 'No instructor'}
-                              </Text>
-                              <Group gap={6} mt="auto" pt={6} wrap="nowrap">
-                                <Text size="xs" fw={600}>
-                                  {countLabel(props.rosterOf(lesson))}
-                                </Text>
-                                {!lesson.hasPlan && (
-                                  <Badge color="yellow" variant="light" size="xs">
-                                    No plan
-                                  </Badge>
-                                )}
-                              </Group>
-                            </UnstyledButton>
-                          )
-                        })}
-                      </Stack>
-                    )
-                  })}
-                </Box>
+                <LessonRows
+                  lessons={lessons}
+                  rosterOf={props.rosterOf}
+                  onOpen={props.onToggle}
+                  today={props.today}
+                />
               )}
             </Box>
           )
         })}
       </Box>
-      {selected ? (
-        <Card withBorder radius="lg" padding="lg">
-          <Group justify="space-between" mb="sm" gap="xs">
-            <Box style={{ minWidth: 0 }}>
-              <Text fw={800}>
-                {selected.className} · {selected.dayLabel} · {selected.time}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {lessonSubtitle(selected)}
-              </Text>
-            </Box>
-          </Group>
-          <LessonPanel lesson={selected} props={props} />
-        </Card>
-      ) : (
-        <Text size="sm" c="dimmed">
-          Pick a lesson to see its learners.
-        </Text>
-      )}
     </Stack>
   )
 }

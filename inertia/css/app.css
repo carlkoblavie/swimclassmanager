@@ -1737,3 +1737,60 @@ a.members-lessons:hover {
     font-size: 16px !important;
   }
 }
+
+/* Dashboard lessons: one grid per row, grouped under a day heading. */
+.lessons-table {
+  container-type: inline-size;
+}
+
+.lessons-day + .lessons-day .list-head {
+  border-top: 1px solid var(--mantine-color-gray-2);
+}
+
+.lessons-grid {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto 16px;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+}
+
+.lessons-grid:hover {
+  background: var(--mantine-color-gray-0);
+}
+
+.lessons-meta {
+  display: grid;
+  grid-template-columns: 180px 140px;
+  gap: 14px;
+  align-items: center;
+}
+
+.lessons-count {
+  white-space: nowrap;
+}
+
+.lessons-chevron {
+  color: var(--mantine-color-gray-5);
+}
+
+/* Phones: time and class on top; learners and status on a line under the class. */
+@container (width < 560px) {
+  .lessons-grid {
+    grid-template-columns: 64px minmax(0, 1fr) 16px;
+    gap: 4px 12px;
+  }
+
+  .lessons-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .lessons-chevron {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
