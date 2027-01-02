@@ -163,6 +163,52 @@ test.group('Class series authoring service', (group) => {
     assert.deepEqual(dates, ['2026-09-14', '2026-09-15', '2026-09-21'])
   })
 
+  test('scheduled lessons take the class goals as objectives and save activities without any', async ({
+    assert,
+  }) => {
+    const { school, createClass } = await setupContext()
+    const created = await createClass()
+    // Inserted out of order: objectives follow the goals' positions, not insertion order.
+    await db.table('curriculum_class_goals').multiInsert([
+      {
+        curriculum_class_id: created.curriculumClassId,
+        text: 'Glide',
+        position: 2,
+        created_at: new Date(),
+      },
+      {
+        curriculum_class_id: created.curriculumClassId,
+        text: 'Float',
+        position: 1,
+        created_at: new Date(),
+      },
+    ])
+
+    const [lesson] = await new LessonSlotService().generate(created, {
+      termId: created.termId!,
+      startDate: DateTime.now().plus({ days: 7 }).startOf('week'),
+      endDate: DateTime.now().plus({ days: 7 }).startOf('week'),
+      startTime: '17:00',
+      weekdays: [1],
+    })
+    assert.equal(lesson.objectives, 'Float\nGlide')
+
+    // The lesson form sends no objectives; saving must keep them and store the activity.
+    const bank = await new SchoolActivityBankService().forOrganisation(school.organisationId)
+    const payload = await storeClassLessonValidator.validate({
+      schoolActivityIds: [bank[0].activities[0].id],
+      schoolActivityDurations: [10],
+    })
+    await new ClassSeriesAuthoringService().updateLesson(lesson, payload)
+
+    const saved = await ClassLesson.query()
+      .where('id', lesson.id)
+      .preload('lessonActivities')
+      .firstOrFail()
+    assert.equal(saved.objectives, 'Float\nGlide')
+    assert.equal(saved.lessonActivities.length, 1)
+  })
+
   test("the level's lesson cap applies per term", async ({ assert }) => {
     const { school, level, createClass } = await setupContext()
     level.merge({ classesCount: 2 })

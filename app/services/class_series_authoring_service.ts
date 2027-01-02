@@ -118,7 +118,7 @@ export default class ClassSeriesAuthoringService {
         termId: term.id,
         startTime: swimmingClass.startTime,
         location: swimmingClass.location,
-        objectives: data.objectives.join('\n'),
+        objectives: data.objectives?.join('\n') || null,
         equipment: serializeEquipment(data.equipment),
         notes: data.notes ?? null,
         observation: data.observation ?? null,
@@ -151,7 +151,10 @@ export default class ClassSeriesAuthoringService {
       this.assertConclusionObservation(data)
 
       lesson.useTransaction(trx)
-      lesson.objectives = data.objectives.join('\n')
+      // Saving activities keeps the objectives when the form sends none.
+      if (data.objectives?.length) {
+        lesson.objectives = data.objectives.join('\n')
+      }
       lesson.equipment = serializeEquipment(data.equipment)
       lesson.notes = data.notes ?? null
       lesson.observation = data.observation ?? null

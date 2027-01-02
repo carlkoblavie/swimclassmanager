@@ -31,7 +31,7 @@ export const assignLevelInstructorsValidator = vine.create({
 })
 
 export const storeClassLessonValidator = vine.create({
-  objectives: vine.array(vine.string().trim().minLength(1).maxLength(500)).minLength(1),
+  objectives: vine.array(vine.string().trim().minLength(1).maxLength(500)).optional(),
   equipment: vine.array(vine.string().trim().minLength(1).maxLength(120)).distinct().optional(),
   schoolActivityIds: vine.array(vine.number().withoutDecimals().positive()).optional(),
   schoolActivityDurations: vine.array(vine.number().withoutDecimals().positive()).optional(),

@@ -63,7 +63,7 @@ export default function EditLessonForm({
 
   return (
     <Form route="class_lessons.update" routeParams={{ id: lesson.id }}>
-      {({ processing }) => (
+      {({ processing, errors }) => (
         <Stack gap="sm">
           {objectives.map((goal, index) => (
             <input key={goal} type="hidden" name={`objectives[${index}]`} value={goal} />
@@ -177,6 +177,12 @@ export default function EditLessonForm({
                 required={conclude}
               />
             </>
+          )}
+          {Object.keys(errors).length > 0 && (
+            // Shown by the buttons, so a rejected save never looks like nothing happened.
+            <Text size="sm" c="red.7" ta="right" role="alert">
+              {Object.values(errors)[0]}
+            </Text>
           )}
           <Group justify="flex-end" gap="sm">
             <Button type="button" size="xs" variant="default" onClick={onCancel}>

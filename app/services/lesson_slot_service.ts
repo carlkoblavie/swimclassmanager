@@ -110,6 +110,17 @@ export default class LessonSlotService {
       swimmingClass.location = location
       await swimmingClass.save()
 
+      // New lessons start with the class's goals as their objectives, so they can be
+      // planned and printed straight away.
+      const goals: { text: string }[] = swimmingClass.curriculumClassId
+        ? await trx
+            .from('curriculum_class_goals')
+            .where('curriculum_class_id', swimmingClass.curriculumClassId)
+            .orderBy('position')
+            .select('text')
+        : []
+      const objectives = goals.map((goal) => goal.text).join('\n') || null
+
       const lessons: ClassLesson[] = []
       for (const date of dates) {
         lessons.push(
@@ -119,7 +130,7 @@ export default class LessonSlotService {
             startTime: slot.startTime,
             location,
             isMakeup: slot.isMakeup ?? false,
-            objectives: null,
+            objectives,
             notes: null,
             observation: null,
             concludedAt: null,
