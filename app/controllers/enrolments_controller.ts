@@ -115,7 +115,9 @@ export default class EnrolmentsController {
         stageQuery.preload('levelStage', (ls) => ls.preload('level')).orderBy('position')
       )
       .preload('plans', (plansQuery) => plansQuery.preload('plan').orderBy('id', 'desc'))
-      .orderBy('id')
+      // Newest enrolments first; id breaks ties between learners imported together.
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
 
     if (isInstructor && membership) {
       enrollmentsQuery.whereHas('enrollmentStages', (stageQuery) => {
