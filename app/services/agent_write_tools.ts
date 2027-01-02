@@ -3,10 +3,12 @@ import app from '@adonisjs/core/services/app'
 import { DateTime } from 'luxon'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import EnrollmentException from '#exceptions/enrollment_exception'
+import LessonPlanException from '#exceptions/lesson_plan_exception'
 import AgentAction from '#models/agent_action'
 import type AgentGrant from '#models/agent_grant'
 import AgentPreview from '#models/agent_preview'
 import Enrollment from '#models/enrollment'
+import ClassLesson from '#models/class_lesson'
 import Learner from '#models/learner'
 import Program from '#models/program'
 import type Membership from '#models/membership'
@@ -17,6 +19,8 @@ import EnrollmentStageService from '#services/enrollment_stage_service'
 import LearnerEnrolmentService from '#services/learner_enrolment_service'
 import FinanceService, { formatMoney } from '#services/finance_service'
 import PlanCatalogLookup from '#services/plan_catalog_lookup'
+import LessonPlanReviewService, { isTaught } from '#services/lesson_plan_review_service'
+import { LessonPlanStatus } from '#values/lesson_plan_status'
 import { permissions } from '#start/permissions'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { RoleName } from '#values/role'
@@ -571,7 +575,7 @@ export async function addPlans(
 
 /** One learner in a batch change: what the preview shows, why it's skipped, or how to run it. */
 type BatchItem = {
-  view: { learner: string | null } & Record<string, unknown>
+  view: { learner?: string | null; lesson?: string } & Record<string, unknown>
   skip?: string
   run: () => Promise<void>
 }
@@ -589,6 +593,7 @@ async function confirmedBatch(options: {
   plan: () => Promise<BatchItem[]>
   verb: string
   previewNote: string
+  logLine?: (view: BatchItem['view']) => string
 }) {
   const { grant, tool, request, confirmationId, plan, verb } = options
   if (!confirmationId) {
@@ -621,7 +626,9 @@ async function confirmedBatch(options: {
       await item.run()
       done.push(item.view)
     } catch (error) {
-      if (!(error instanceof EnrollmentException)) throw error
+      if (!(error instanceof EnrollmentException || error instanceof LessonPlanException)) {
+        throw error
+      }
       skipped.push({ ...item.view, reason: error.message })
     }
   }
@@ -630,7 +637,7 @@ async function confirmedBatch(options: {
       agentGrantId: grant.id,
       membershipId: grant.membership.id,
       tool,
-      summary: `${verb}: ${done.map((item) => item.learner).join(', ')}`,
+      summary: `${verb}: ${done.map(options.logLine ?? ((item) => item.learner)).join('; ')}`,
     })
   }
   return { done, skipped }
@@ -638,7 +645,7 @@ async function confirmedBatch(options: {
 
 async function requirePermission(
   membership: Membership,
-  key: 'enrolment.pause' | 'learner.offboard',
+  key: 'enrolment.pause' | 'learner.offboard' | 'lesson.review',
   message: string
 ) {
   const access = await permissions.createAccessFor(membership)
@@ -854,6 +861,106 @@ export async function withdrawLearners(
         }
         if (!learner) return { view, run, skip: 'No learner with this id at this school.' }
         if (learner.offboardedAt) return { view, run, skip: 'Already withdrawn.' }
+        return { view, run }
+      })
+    },
+  })
+}
+
+export type ReviewRequest = {
+  reviews: Array<{ lessonId: number; decision: 'approve' | 'send_back'; note?: string }>
+}
+
+/**
+ * review_lesson_plan: approves lesson plans or sends them back to their instructor with a note,
+ * as Review plan does on the Dashboard (head coaches and administrators). Each decision goes in
+ * the plan's review log.
+ */
+export async function reviewLessonPlans(
+  grant: AgentGrant,
+  request: ReviewRequest,
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  await requirePermission(
+    membership,
+    'lesson.review',
+    'Only a head coach or administrator can review lesson plans.'
+  )
+  const ids = request.reviews.map((review) => review.lessonId)
+  if (new Set(ids).size !== ids.length) {
+    throw new AgentToolError('Each lesson can appear only once.')
+  }
+  if (ids.length > BULK_LIMIT) {
+    throw new AgentToolError(`Review at most ${BULK_LIMIT} lesson plans at a time.`)
+  }
+  const reviews = request.reviews
+    .map((review) => ({
+      lessonId: review.lessonId,
+      decision: review.decision,
+      note: review.note?.trim() || null,
+    }))
+    .toSorted((a, b) => a.lessonId - b.lessonId)
+  const service = new LessonPlanReviewService()
+  const userId = membership.userId
+
+  return confirmedBatch({
+    grant,
+    tool: 'review_lesson_plan',
+    request: reviews,
+    confirmationId,
+    verb: 'Reviewed lesson plans',
+    previewNote:
+      'Approving a plan lets it be printed and marks it approved for its instructor. Sending a ' +
+      'plan back returns it to its instructor as a draft, with the note shown on their lesson. ' +
+      "Each decision goes in the plan's review log. No email is sent.",
+    logLine: (view) =>
+      `${view.decision === 'approve' ? 'approved' : 'sent back'} ${view.lesson}${view.note ? ` ("${view.note}")` : ''}`,
+    plan: async () => {
+      const lessons = await ClassLesson.query()
+        .whereIn('id', ids)
+        .whereHas('swimmingClass', (classQuery) =>
+          classQuery.where('schoolId', membership.schoolId)
+        )
+        .preload('swimmingClass', (classQuery) => classQuery.preload('levelStage'))
+        .preload('planSubmittedBy', (memberQuery) => memberQuery.preload('user'))
+        .preload('lessonActivities')
+      return reviews.map((review): BatchItem => {
+        const lesson = lessons.find((candidate) => candidate.id === review.lessonId)
+        const view = {
+          lessonId: review.lessonId,
+          lesson: lesson
+            ? `${[lesson.swimmingClass.name, lesson.swimmingClass.levelStage?.name].filter(Boolean).join(' · ')}, ${lesson.date.toFormat('ccc d LLL')}`
+            : `lesson ${review.lessonId}`,
+          decision: review.decision,
+          ...(review.note ? { note: review.note } : {}),
+          submittedBy:
+            lesson?.planSubmittedBy?.user?.fullName ?? lesson?.planSubmittedBy?.user?.email ?? null,
+          activities: lesson?.lessonActivities.length ?? 0,
+          ...(lesson &&
+          lesson.planStatus === LessonPlanStatus.DRAFT &&
+          review.decision === 'approve'
+            ? { warning: 'Its instructor has not submitted this plan for review yet.' }
+            : {}),
+        }
+        const run = async () => {
+          if (review.decision === 'approve') {
+            await service.approve(membership.schoolId, userId, review.lessonId)
+          } else {
+            await service.sendBack(membership.schoolId, userId, review.lessonId, review.note)
+          }
+        }
+        if (!lesson) return { view, run, skip: 'No lesson with this id at this school.' }
+        if (isTaught(lesson)) return { view, run, skip: 'This lesson has already been taught.' }
+        if (lesson.lessonActivities.length === 0) {
+          return { view, run, skip: 'Nothing is planned for this lesson yet.' }
+        }
+        if (review.decision === 'approve' && lesson.planStatus === LessonPlanStatus.APPROVED) {
+          return { view, run, skip: 'Already approved.' }
+        }
+        if (review.decision === 'send_back' && lesson.planStatus === LessonPlanStatus.DRAFT) {
+          return { view, run, skip: 'Already a draft with its instructor.' }
+        }
         return { view, run }
       })
     },

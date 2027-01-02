@@ -15,6 +15,7 @@ import {
   listPlans,
   pauseLearners,
   resumeLearners,
+  reviewLessonPlans,
   withdrawLearners,
 } from '#services/agent_write_tools'
 
@@ -303,6 +304,50 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
         withdrawLearners(
           grant,
           { learnerIds: input.learner_ids, reason: input.reason },
+          input.confirmation_id
+        )
+      )
+  )
+
+  server.registerTool(
+    'review_lesson_plan',
+    {
+      title: 'Review lesson plans',
+      description:
+        'Approve lesson plans or send them back to their instructor with a note, as Review plan does ' +
+        'on the Dashboard (head coaches and administrators). Find plans waiting for review with ' +
+        'view_lessons plan_status "submitted", and read one with view_lessons lesson_id before ' +
+        "deciding. Taught lessons and empty plans can't be reviewed. " +
+        `At most ${BULK_LIMIT} lessons. ` +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        reviews: z
+          .array(
+            z.object({
+              lesson_id: z.number().int().positive(),
+              decision: z.enum(['approve', 'send_back']),
+              note: z.string().max(1000).optional(),
+            })
+          )
+          .min(1)
+          .max(BULK_LIMIT),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (input) =>
+      reply(() =>
+        reviewLessonPlans(
+          grant,
+          {
+            reviews: input.reviews.map((review) => ({
+              lessonId: review.lesson_id,
+              decision: review.decision,
+              note: review.note,
+            })),
+          },
           input.confirmation_id
         )
       )

@@ -9,6 +9,10 @@ import ClassLesson from '#models/class_lesson'
 import Enrollment from '#models/enrollment'
 import EnrollmentStage from '#models/enrollment_stage'
 import Learner from '#models/learner'
+import LessonActivity from '#models/lesson_activity'
+import LessonPlanReview from '#models/lesson_plan_review'
+import SchoolActivity from '#models/school_activity'
+import SchoolActivityCategory from '#models/school_activity_category'
 import LevelStage from '#models/level_stage'
 import Plan from '#models/plan'
 import Purchase from '#models/purchase'
@@ -24,6 +28,7 @@ import {
   assignStages,
   pauseLearners,
   resumeLearners,
+  reviewLessonPlans,
   withdrawLearners,
 } from '#services/agent_write_tools'
 import StageInstructor from '#models/stage_instructor'
@@ -40,6 +45,9 @@ import {
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
 import { EnrollmentStatus } from '#values/enrollment_status'
+import { LessonActivityCategoryPurpose } from '#values/lesson_activity_category_purpose'
+import { LessonActivityLeader } from '#values/lesson_activity_leader'
+import { LessonPlanStatus } from '#values/lesson_plan_status'
 import { RoleName } from '#values/role'
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
@@ -462,5 +470,93 @@ test.group('Agent write tools', (group) => {
       logged.map((row) => row.tool),
       ['pause_learner', 'resume_learner', 'withdraw_learner']
     )
+  })
+
+  test('review_lesson_plan sends a submitted plan back with a note, and skips taught lessons', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const membership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { term } = await seedSwimYear(school)
+    const linked = await seedLinkedLevel(school, { stageNames: ['Starter'] })
+    const swimmingClass = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
+      levelId: linked.level.id,
+      levelStageId: linked.levelStages[0].id,
+      curriculumClassId: linked.curriculumClasses[0][0].id,
+    }).create()
+    const category = await SchoolActivityCategory.create({
+      organisationId: school.organisationId,
+      name: 'Main',
+      purpose: LessonActivityCategoryPurpose.CORE_SKILLS,
+      position: 1,
+      isActive: true,
+    })
+    const drill = await SchoolActivity.create({
+      organisationId: school.organisationId,
+      schoolActivityCategoryId: category.id,
+      levelId: null,
+      levelStageId: null,
+      name: 'Kick drill',
+      focusArea: null,
+      ledBy: LessonActivityLeader.INSTRUCTOR,
+      description: null,
+      successCue: null,
+      durationMinutes: 10,
+      position: 1,
+      isActive: true,
+    })
+    const today = DateTime.now().setZone('Africa/Accra').startOf('day')
+    const planned = async (days: number) => {
+      const lesson = await ClassLesson.create({
+        swimmingClassId: swimmingClass.id,
+        termId: term.id,
+        date: today.plus({ days }),
+      })
+      await LessonActivity.create({
+        classLessonId: lesson.id,
+        schoolActivityId: drill.id,
+        position: 1,
+      })
+      await lesson.merge({ planStatus: LessonPlanStatus.SUBMITTED }).save()
+      return lesson
+    }
+    const upcoming = await planned(3)
+    const taught = await planned(-3)
+    const grant = await grantFor(membership)
+    const request = {
+      reviews: [
+        { lessonId: upcoming.id, decision: 'send_back' as const, note: 'Add a cool-down.' },
+        { lessonId: taught.id, decision: 'approve' as const },
+      ],
+    }
+
+    type Item = { lessonId?: unknown; reason?: string }
+    const preview = (await reviewLessonPlans(grant, request)) as {
+      changes: Item[]
+      skipped: Item[]
+      confirmationId: string
+    }
+    assert.deepEqual(
+      preview.changes.map((item) => item.lessonId),
+      [upcoming.id]
+    )
+    assert.equal(preview.skipped[0].reason, 'This lesson has already been taught.')
+    await upcoming.refresh()
+    assert.equal(upcoming.planStatus, LessonPlanStatus.SUBMITTED)
+
+    await reviewLessonPlans(grant, request, preview.confirmationId)
+    await upcoming.refresh()
+    assert.equal(upcoming.planStatus, LessonPlanStatus.DRAFT)
+    assert.equal(upcoming.planReviewNote, 'Add a cool-down.')
+    const log = await LessonPlanReview.query().where('classLessonId', upcoming.id)
+    assert.deepEqual(
+      log.map((row) => [row.action, row.note]),
+      [['sent_back', 'Add a cool-down.']]
+    )
+    await taught.refresh()
+    assert.equal(taught.planStatus, LessonPlanStatus.SUBMITTED)
   })
 })
