@@ -3,6 +3,7 @@ import EnrollmentPlan from '#models/enrollment_plan'
 import { purchaseCharges } from '#services/purchase_charges'
 import { DateTime } from 'luxon'
 import type Purchase from '#models/purchase'
+import Enrollment from '#models/enrollment'
 import Signup from '#models/signup'
 import Term from '#models/term'
 import TermPayment from '#models/term_payment'
@@ -188,6 +189,16 @@ export default class FinanceService {
       lines,
       ...sum(lines),
     }
+  }
+
+  /** Every bill line for these learners, across all cycles, withdrawn ones included. */
+  async learnerLines(schoolId: number, learnerIds: number[]) {
+    return this.lines(schoolId, (query) =>
+      query.whereIn(
+        'enrollmentId',
+        Enrollment.query().select('id').whereIn('learnerId', learnerIds)
+      )
+    )
   }
 
   private async lines(

@@ -3,7 +3,22 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { SchoolFactory } from '#database/factories/school_factory'
 import { UserFactory } from '#database/factories/user_factory'
-import { joinSchool, seedRoles } from '#tests/helpers'
+import { DateTime } from 'luxon'
+import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
+import ClassLesson from '#models/class_lesson'
+import EnrollmentStage from '#models/enrollment_stage'
+import Membership from '#models/membership'
+import StageInstructor from '#models/stage_instructor'
+import { findLearners, viewLessons } from '#services/agent_read_tools'
+import {
+  joinSchool,
+  seedEnrolledChild,
+  seedLinkedLevel,
+  seedRoles,
+  seedSwimYear,
+} from '#tests/helpers'
+import { ClassInstructorRole } from '#values/class_instructor_role'
+import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
 import { RoleName } from '#values/role'
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
@@ -71,7 +86,8 @@ test.group('Agent access', (group) => {
     assert.equal(tokenResponse.status(), 200)
     const tokens = (await tokenResponse.json()) as { access_token: string }
     // A sign-in code works once.
-    assert.equal((await exchange()).status(), 400)
+    const replay = await exchange()
+    assert.equal(replay.status(), 400)
 
     const whoAmI = () =>
       approval.request.post('/mcp', {
@@ -94,11 +110,97 @@ test.group('Agent access', (group) => {
     await settings.getByRole('button', { name: 'Disconnect' }).click()
     await settings.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click()
     await settings.assertVisible(settings.getByText('Disconnected Claude.'))
-    assert.equal((await whoAmI()).status(), 401)
+    const afterDisconnect = await whoAmI()
+    assert.equal(afterDisconnect.status(), 401)
 
     // Only administrators can connect during the pilot.
     await browserContext.loginAs(teacher)
     const refused = await visit(authorizeUrl)
     await refused.assertVisible(refused.getByText('only administrators can connect'))
+  })
+})
+
+test.group('Agent read tools', (group) => {
+  group.each.setup(async () => {
+    await testUtils.db().truncate()
+    await seedRoles()
+  })
+
+  test('find learners by any phone format, and teachers see only their own learners and lessons', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const adminMembership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { swimYear, term } = await seedSwimYear(school)
+    const linked = await seedLinkedLevel(school, { stageNames: ['Starter', 'Improver'] })
+    const today = DateTime.now().setZone('Africa/Accra').startOf('day')
+
+    const stages = linked.levelStages
+    const teachers: Membership[] = []
+    for (const [index, stage] of stages.entries()) {
+      const swimmingClass = await SwimmingClassFactory.merge({
+        schoolId: school.id,
+        termId: term.id,
+        levelId: linked.level.id,
+        levelStageId: stage.id,
+        curriculumClassId: linked.curriculumClasses[index][0].id,
+        name: `${stage.name} class`,
+      }).create()
+      await ClassLesson.create({ swimmingClassId: swimmingClass.id, termId: term.id, date: today })
+      const teacher = await joinSchool(
+        await UserFactory.apply('completed').create(),
+        school,
+        RoleName.TEACHER
+      )
+      await StageInstructor.create({
+        schoolId: school.id,
+        levelStageId: stage.id,
+        membershipId: teacher.id,
+        invitationId: null,
+        role: ClassInstructorRole.LEAD,
+      })
+      teachers.push(teacher)
+    }
+    for (const [firstName, phone, stage] of [
+      ['Ama', '+233 24 555 1234', stages[0]],
+      ['Kojo', '020 000 9999', stages[1]],
+    ] as const) {
+      const { signup, enrollment } = await seedEnrolledChild({
+        school,
+        levelId: linked.level.id,
+        swimYearId: swimYear.id,
+        termId: term.id,
+        firstName,
+      })
+      await signup.merge({ contactPhone: phone }).save()
+      await EnrollmentStage.create({
+        enrollmentId: enrollment.id,
+        levelStageId: stage.id,
+        position: 1,
+        status: EnrollmentStageStatus.CURRENT,
+        startedAt: DateTime.now().minus({ weeks: 1 }),
+        completedAt: null,
+      })
+    }
+    const asMember = (membership: Membership) =>
+      Membership.query().where('id', membership.id).preload('roles').firstOrFail()
+    const names = (list: Array<{ name?: string; className?: string }>) =>
+      list.map((item) => item.name ?? item.className)
+
+    // A local number finds the family saved in international format.
+    const byPhone = await findLearners(await asMember(adminMembership), { query: '0245551234' })
+    assert.deepEqual(names(byPhone.learners), ['Ama Mensah'])
+    assert.deepEqual(byPhone.learners[0].stages, ['Starter'])
+
+    const teacher = await asMember(teachers[0])
+    const visible = await findLearners(teacher, {})
+    assert.deepEqual(names(visible.learners), ['Ama Mensah'])
+    const own = await viewLessons(teacher, {})
+    assert.deepEqual(names(own.lessons), ['Starter class'])
+    assert.deepEqual(own.lessons[0].learners, ['Ama Mensah'])
+
+    const all = await viewLessons(await asMember(adminMembership), {})
+    assert.sameMembers(names(all.lessons), ['Starter class', 'Improver class'])
   })
 })
