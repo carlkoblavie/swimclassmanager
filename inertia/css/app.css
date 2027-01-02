@@ -1159,7 +1159,7 @@ a.members-lessons:hover {
 .signup-programme {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 @media (width < 62em) {

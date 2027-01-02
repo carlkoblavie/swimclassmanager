@@ -296,6 +296,21 @@ function StatusPill({ status }: { status: BillingStatus }) {
   )
 }
 
+/** The list row's status: a coloured dot and plain text, like Members and the Dashboard. */
+function StatusText({ status }: { status: BillingStatus }) {
+  const meta = statusMeta(status)
+  return (
+    <span className="members-status">
+      <span
+        className="members-dot"
+        style={{ background: `var(--mantine-color-${meta.color}-6)` }}
+        aria-hidden
+      />
+      {meta.label}
+    </span>
+  )
+}
+
 function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <Card withBorder radius="md" padding="md">
@@ -1777,39 +1792,20 @@ export default function SignupsIndex({
                         <Text size="sm" fw={600}>
                           {display.contactName}
                         </Text>
-                        <Group gap={6} mt={4}>
-                          <Badge
-                            variant="light"
-                            color={roleColor(display.audience)}
-                            radius="sm"
-                            size="sm"
-                          >
-                            {display.roleLabel}
-                          </Badge>
-                          <Text size="xs" c="dimmed">
-                            {relation ? `${relation} · ` : ''}
-                            {signupReference(signup)}
-                            {others > 0 ? ` · +${others}` : ''}
-                          </Text>
-                        </Group>
+                        <Text size="xs" c="dimmed" mt={2}>
+                          {display.roleLabel} · {relation ? `${relation} · ` : ''}
+                          {signupReference(signup)}
+                          {others > 0 ? ` · +${others}` : ''}
+                        </Text>
                       </div>
 
                       <div className="signup-programme">
                         <Text size="sm" fw={600}>
                           {program}
                         </Text>
-                        <Group gap={6}>
-                          {level && (
-                            <Badge variant="light" color="aqua" radius="sm" size="sm">
-                              {level}
-                            </Badge>
-                          )}
-                          {!level && (
-                            <Text size="xs" c="dimmed">
-                              {signup.billing.isEnquiry ? 'Awaiting review' : 'No level yet'}
-                            </Text>
-                          )}
-                        </Group>
+                        <Text size="xs" c="dimmed">
+                          {level ?? (signup.billing.isEnquiry ? 'Awaiting review' : 'No level yet')}
+                        </Text>
                       </div>
 
                       <div className="signup-total">
@@ -1823,7 +1819,7 @@ export default function SignupsIndex({
 
                       <Group justify="space-between" wrap="nowrap" className="signup-status">
                         <div>
-                          <StatusPill status={signup.billing.status} />
+                          <StatusText status={signup.billing.status} />
                           <Text size="xs" c="dimmed" mt={4} className="signup-date">
                             {signup.billing.paidAt?.formatted ??
                               signup.billing.invoiceSentAt?.formatted ??
