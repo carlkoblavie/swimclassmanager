@@ -20,7 +20,7 @@ import {
 } from '@mantine/core'
 import { IconPlus, IconTrash, IconX } from '@tabler/icons-react'
 import { router } from '@inertiajs/react'
-import { Form } from '@adonisjs/inertia/react'
+import { Form, Link } from '@adonisjs/inertia/react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import { urlFor } from '~/client'
@@ -617,6 +617,24 @@ export default function SwimYearsSettings({
               </Form>
             </Card>
           </Stack>
+        </Guard>
+
+        <Guard for="agent.connect">
+          <Card padding="lg">
+            <Group justify="space-between" gap="md" wrap="wrap">
+              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                <Title order={2} fz="h3">
+                  Agent access
+                </Title>
+                <Text c="dimmed" size="sm" maw="70ch">
+                  Connect an AI assistant such as Claude, see what it changed, and disconnect it.
+                </Text>
+              </div>
+              <Button component={Link} route="agent_access.index" variant="default">
+                Open agent access
+              </Button>
+            </Group>
+          </Card>
         </Guard>
       </Stack>
     </Container>

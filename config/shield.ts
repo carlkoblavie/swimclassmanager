@@ -36,7 +36,16 @@ const shieldConfig = defineConfig({
      * Route patterns to exclude from CSRF checks.
      * Useful for external webhooks or API endpoints.
      */
-    exceptRoutes: (ctx) => ctx.request.url().startsWith('/api/'),
+    // Agent access endpoints are called by AI assistants with tokens, not by the browser.
+    exceptRoutes: (ctx) => {
+      const url = ctx.request.url()
+      return (
+        url.startsWith('/api/') ||
+        url === '/mcp' ||
+        url === '/oauth/token' ||
+        url === '/oauth/register'
+      )
+    },
 
     /**
      * Expose an encrypted XSRF-TOKEN cookie for frontend HTTP clients.

@@ -59,6 +59,9 @@ export const permissions = definePermissions({
   settings: {
     manage: 'Manage school settings, swim years, and terms',
   },
+  agent: {
+    connect: 'Connect an AI assistant that acts with your permissions',
+  },
 })
 
 export type PermissionKey = ReturnType<typeof permissions.keys>[number]
@@ -74,6 +77,7 @@ export const rolePermissions: Record<string, PermissionKey[]> = {
     permissions.getKey('finance.view'),
     permissions.getKey('learner.offboard'),
     permissions.getKey('enrolment.pause'),
+    permissions.getKey('agent.connect'),
     permissions.getKey('enrolment.view'),
     permissions.getKey('enrolment.place'),
     permissions.getKey('lesson.generate'),

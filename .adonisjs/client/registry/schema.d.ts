@@ -115,6 +115,102 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account_registrations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'agent_oauth.protected_resource': {
+    methods: ["GET","HEAD"]
+    pattern: '/.well-known/oauth-protected-resource'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['protectedResource']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['protectedResource']>>>
+    }
+  }
+  'agent_oauth.protected_resource_mcp': {
+    methods: ["GET","HEAD"]
+    pattern: '/.well-known/oauth-protected-resource/mcp'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['protectedResource']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['protectedResource']>>>
+    }
+  }
+  'agent_oauth.authorization_server': {
+    methods: ["GET","HEAD"]
+    pattern: '/.well-known/oauth-authorization-server'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['authorizationServer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['authorizationServer']>>>
+    }
+  }
+  'agent_oauth.register': {
+    methods: ["POST"]
+    pattern: '/oauth/register'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['register']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['register']>>>
+    }
+  }
+  'agent_oauth.token': {
+    methods: ["POST"]
+    pattern: '/oauth/token'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['token']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['token']>>>
+    }
+  }
+  'agent_oauth.authorize': {
+    methods: ["GET","HEAD"]
+    pattern: '/oauth/authorize'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['authorize']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['authorize']>>>
+    }
+  }
+  'agent_oauth.decide': {
+    methods: ["POST"]
+    pattern: '/oauth/authorize'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['decide']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_oauth_controller').default['decide']>>>
+    }
+  }
+  'agent.mcp': {
+    methods: ["HEAD","OPTIONS","GET","POST","PUT","PATCH","DELETE"]
+    pattern: '/mcp'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_mcp_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_mcp_controller').default['handle']>>>
+    }
+  }
   'auth.verify': {
     methods: ["GET","HEAD"]
     pattern: '/auth/verify'
@@ -1013,6 +1109,30 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/bank').moveLessonPhaseValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['move']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/lesson_phases_controller').default['move']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent_access.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/agent-access'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_access_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_access_controller').default['index']>>>
+    }
+  }
+  'agent_access.revoke': {
+    methods: ["POST"]
+    pattern: '/settings/agent-access/:id/revoke'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_access_controller').default['revoke']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_access_controller').default['revoke']>>>
     }
   }
   'skill_bank.index': {

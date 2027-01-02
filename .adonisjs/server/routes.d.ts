@@ -13,6 +13,14 @@ export type ScannedRoutes = {
     'sign_in_links.store': { paramsTuple?: []; params?: {} }
     'account_registrations.create': { paramsTuple?: []; params?: {} }
     'account_registrations.store': { paramsTuple?: []; params?: {} }
+    'agent_oauth.protected_resource': { paramsTuple?: []; params?: {} }
+    'agent_oauth.protected_resource_mcp': { paramsTuple?: []; params?: {} }
+    'agent_oauth.authorization_server': { paramsTuple?: []; params?: {} }
+    'agent_oauth.register': { paramsTuple?: []; params?: {} }
+    'agent_oauth.token': { paramsTuple?: []; params?: {} }
+    'agent_oauth.authorize': { paramsTuple?: []; params?: {} }
+    'agent_oauth.decide': { paramsTuple?: []; params?: {} }
+    'agent.mcp': { paramsTuple?: []; params?: {} }
     'auth.verify': { paramsTuple?: []; params?: {} }
     'accounts.edit': { paramsTuple?: []; params?: {} }
     'accounts.update': { paramsTuple?: []; params?: {} }
@@ -88,6 +96,8 @@ export type ScannedRoutes = {
     'lesson_phases.store': { paramsTuple?: []; params?: {} }
     'lesson_phases.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_phases.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_access.index': { paramsTuple?: []; params?: {} }
+    'agent_access.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'skill_bank.store': { paramsTuple?: []; params?: {} }
     'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -171,6 +181,11 @@ export type ScannedRoutes = {
     'docs.index': { paramsTuple?: []; params?: {} }
     'sign_in_links.create': { paramsTuple?: []; params?: {} }
     'account_registrations.create': { paramsTuple?: []; params?: {} }
+    'agent_oauth.protected_resource': { paramsTuple?: []; params?: {} }
+    'agent_oauth.protected_resource_mcp': { paramsTuple?: []; params?: {} }
+    'agent_oauth.authorization_server': { paramsTuple?: []; params?: {} }
+    'agent_oauth.authorize': { paramsTuple?: []; params?: {} }
+    'agent.mcp': { paramsTuple?: []; params?: {} }
     'auth.verify': { paramsTuple?: []; params?: {} }
     'accounts.edit': { paramsTuple?: []; params?: {} }
     'account_passwords.edit': { paramsTuple?: []; params?: {} }
@@ -197,6 +212,7 @@ export type ScannedRoutes = {
     'plans.create': { paramsTuple?: []; params?: {} }
     'plans.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.index': { paramsTuple?: []; params?: {} }
+    'agent_access.index': { paramsTuple?: []; params?: {} }
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
     'activity_bank.index': { paramsTuple?: []; params?: {} }
@@ -220,6 +236,11 @@ export type ScannedRoutes = {
     'docs.index': { paramsTuple?: []; params?: {} }
     'sign_in_links.create': { paramsTuple?: []; params?: {} }
     'account_registrations.create': { paramsTuple?: []; params?: {} }
+    'agent_oauth.protected_resource': { paramsTuple?: []; params?: {} }
+    'agent_oauth.protected_resource_mcp': { paramsTuple?: []; params?: {} }
+    'agent_oauth.authorization_server': { paramsTuple?: []; params?: {} }
+    'agent_oauth.authorize': { paramsTuple?: []; params?: {} }
+    'agent.mcp': { paramsTuple?: []; params?: {} }
     'auth.verify': { paramsTuple?: []; params?: {} }
     'accounts.edit': { paramsTuple?: []; params?: {} }
     'account_passwords.edit': { paramsTuple?: []; params?: {} }
@@ -246,6 +267,7 @@ export type ScannedRoutes = {
     'plans.create': { paramsTuple?: []; params?: {} }
     'plans.edit': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'swim_years.index': { paramsTuple?: []; params?: {} }
+    'agent_access.index': { paramsTuple?: []; params?: {} }
     'skill_bank.index': { paramsTuple?: []; params?: {} }
     'bank_packs.index': { paramsTuple?: []; params?: {} }
     'activity_bank.index': { paramsTuple?: []; params?: {} }
@@ -266,6 +288,10 @@ export type ScannedRoutes = {
     'sessions.store': { paramsTuple?: []; params?: {} }
     'sign_in_links.store': { paramsTuple?: []; params?: {} }
     'account_registrations.store': { paramsTuple?: []; params?: {} }
+    'agent_oauth.register': { paramsTuple?: []; params?: {} }
+    'agent_oauth.token': { paramsTuple?: []; params?: {} }
+    'agent_oauth.decide': { paramsTuple?: []; params?: {} }
+    'agent.mcp': { paramsTuple?: []; params?: {} }
     'account_passwords.request': { paramsTuple?: []; params?: {} }
     'sessions.destroy': { paramsTuple?: []; params?: {} }
     'schools.store': { paramsTuple?: []; params?: {} }
@@ -294,6 +320,7 @@ export type ScannedRoutes = {
     'school_age_groups.store': { paramsTuple?: []; params?: {} }
     'lesson_phases.store': { paramsTuple?: []; params?: {} }
     'lesson_phases.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_access.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank.store': { paramsTuple?: []; params?: {} }
     'skill_bank.unarchive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'skill_bank_families.store': { paramsTuple?: []; params?: {} }
@@ -326,7 +353,30 @@ export type ScannedRoutes = {
     'incident_reports.store': { paramsTuple?: []; params?: {} }
     'incident_reports.review': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
+  OPTIONS: {
+    'agent.mcp': { paramsTuple?: []; params?: {} }
+  }
+  PUT: {
+    'agent.mcp': { paramsTuple?: []; params?: {} }
+    'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'bank_packs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'skill_bank_families.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curriculum_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'curriculum_class_goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+  }
   PATCH: {
+    'agent.mcp': { paramsTuple?: []; params?: {} }
     'accounts.update': { paramsTuple?: []; params?: {} }
     'account_passwords.update': { paramsTuple?: []; params?: {} }
     'active_schools.update': { paramsTuple?: []; params?: {} }
@@ -358,6 +408,7 @@ export type ScannedRoutes = {
     'class_lessons.update_plan': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
+    'agent.mcp': { paramsTuple?: []; params?: {} }
     'learners.undo_offboard': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'programs.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'plans.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -378,24 +429,6 @@ export type ScannedRoutes = {
     'curriculum_class_prerequisites.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'classId': ParamValue,'id': ParamValue} }
     'class_lessons.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'lesson_bookings.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'enrollmentId': ParamValue} }
-  }
-  PUT: {
-    'programs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'level_curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'plans.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'swim_years.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'school_age_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'skill_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'bank_packs.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'skill_bank_families.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'activity_bank.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'activity_bank_categories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'activity_bank_tags.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curricula.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_stages.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_placements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_classes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'curriculum_class_goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

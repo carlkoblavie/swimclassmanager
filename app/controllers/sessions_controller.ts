@@ -2,13 +2,23 @@ import User from '#models/user'
 import { PASSWORD_RESET_SESSION_KEY } from '#controllers/account_passwords_controller'
 import { storeSessionValidator } from '#validators/sign_in_link'
 import type { HttpContext } from '@adonisjs/core/http'
+import { AGENT_RETURN_SESSION_KEY } from '#controllers/agent_oauth_controller'
+
+/** After logging in, a member who was connecting an assistant goes back to approve it. */
+function homeOrAgentReturn({ response, session }: HttpContext) {
+  const back = session.pull(AGENT_RETURN_SESSION_KEY) as string | undefined
+  return back?.startsWith('/oauth/authorize?')
+    ? response.redirect(back)
+    : response.redirect().toRoute('home')
+}
 
 export default class SessionsController {
   async create({ inertia }: HttpContext) {
     return inertia.render('auth/login', {})
   }
 
-  async store({ request, auth, response, session }: HttpContext) {
+  async store(ctx: HttpContext) {
+    const { request, auth, response, session } = ctx
     if (request.method() === 'POST') {
       const { email, password } = await request.validateUsing(storeSessionValidator)
       const user = await User.verifyCredentials(email, password)
@@ -18,7 +28,7 @@ export default class SessionsController {
       if (user.mustChangePassword) {
         return response.redirect().toRoute('account_passwords.edit')
       }
-      return response.redirect().toRoute('home')
+      return homeOrAgentReturn(ctx)
     }
 
     if (!request.hasValidSignature()) {
@@ -55,7 +65,7 @@ export default class SessionsController {
     if (!user.isProfileComplete) {
       return response.redirect().toRoute('accounts.edit')
     }
-    return response.redirect().toRoute('home')
+    return homeOrAgentReturn(ctx)
   }
 
   async destroy({ auth, response }: HttpContext) {

@@ -24,6 +24,18 @@ export interface ApiDefinition {
     create: typeof routes['account_registrations.create']
     store: typeof routes['account_registrations.store']
   }
+  agentOauth: {
+    protectedResource: typeof routes['agent_oauth.protected_resource']
+    protectedResourceMcp: typeof routes['agent_oauth.protected_resource_mcp']
+    authorizationServer: typeof routes['agent_oauth.authorization_server']
+    register: typeof routes['agent_oauth.register']
+    token: typeof routes['agent_oauth.token']
+    authorize: typeof routes['agent_oauth.authorize']
+    decide: typeof routes['agent_oauth.decide']
+  }
+  agent: {
+    mcp: typeof routes['agent.mcp']
+  }
   auth: {
     verify: typeof routes['auth.verify']
   }
@@ -153,6 +165,10 @@ export interface ApiDefinition {
     store: typeof routes['lesson_phases.store']
     update: typeof routes['lesson_phases.update']
     move: typeof routes['lesson_phases.move']
+  }
+  agentAccess: {
+    index: typeof routes['agent_access.index']
+    revoke: typeof routes['agent_access.revoke']
   }
   skillBank: {
     index: typeof routes['skill_bank.index']

@@ -7,6 +7,128 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class AgentActionSchema extends BaseModel {
+  static $columns = [
+    'agentGrantId',
+    'createdAt',
+    'id',
+    'membershipId',
+    'summary',
+    'tool',
+    'updatedAt',
+  ] as const
+  $columns = AgentActionSchema.$columns
+  @column()
+  declare agentGrantId: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare membershipId: number
+  @column()
+  declare summary: string
+  @column()
+  declare tool: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AgentClientSchema extends BaseModel {
+  static $columns = ['clientId', 'createdAt', 'id', 'name', 'redirectUris', 'updatedAt'] as const
+  $columns = AgentClientSchema.$columns
+  @column()
+  declare clientId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column()
+  declare redirectUris: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AgentCodeSchema extends BaseModel {
+  static $columns = [
+    'agentClientId',
+    'codeChallenge',
+    'codeHash',
+    'createdAt',
+    'expiresAt',
+    'id',
+    'membershipId',
+    'redirectUri',
+    'updatedAt',
+    'usedAt',
+  ] as const
+  $columns = AgentCodeSchema.$columns
+  @column()
+  declare agentClientId: number
+  @column()
+  declare codeChallenge: string
+  @column()
+  declare codeHash: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare membershipId: number
+  @column()
+  declare redirectUri: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column.dateTime()
+  declare usedAt: DateTime | null
+}
+
+export class AgentGrantSchema extends BaseModel {
+  static $columns = [
+    'accessExpiresAt',
+    'accessTokenHash',
+    'agentClientId',
+    'createdAt',
+    'id',
+    'lastUsedAt',
+    'membershipId',
+    'name',
+    'refreshExpiresAt',
+    'refreshTokenHash',
+    'revokedAt',
+    'updatedAt',
+  ] as const
+  $columns = AgentGrantSchema.$columns
+  @column.dateTime()
+  declare accessExpiresAt: DateTime
+  @column()
+  declare accessTokenHash: string
+  @column()
+  declare agentClientId: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare membershipId: number
+  @column()
+  declare name: string
+  @column.dateTime()
+  declare refreshExpiresAt: DateTime | null
+  @column()
+  declare refreshTokenHash: string | null
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class BankPackSchema extends BaseModel {
   static $columns = [
     'createdAt',
@@ -492,7 +614,21 @@ export class EnrollmentSchema extends BaseModel {
 }
 
 export class IncidentReportSchema extends BaseModel {
-  static $columns = ['actionTaken', 'classLessonId', 'createdAt', 'id', 'kind', 'occurredTime', 'parentInformed', 'reportedByMembershipId', 'reviewedAt', 'reviewedByMembershipId', 'schoolId', 'updatedAt', 'whatHappened'] as const
+  static $columns = [
+    'actionTaken',
+    'classLessonId',
+    'createdAt',
+    'id',
+    'kind',
+    'occurredTime',
+    'parentInformed',
+    'reportedByMembershipId',
+    'reviewedAt',
+    'reviewedByMembershipId',
+    'schoolId',
+    'updatedAt',
+    'whatHappened',
+  ] as const
   $columns = IncidentReportSchema.$columns
   @column()
   declare actionTaken: string | null

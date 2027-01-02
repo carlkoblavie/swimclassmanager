@@ -60,6 +60,54 @@ const routes = {
     tokens: [{"old":"/signup","type":0,"val":"signup","end":""}],
     types: placeholder as Registry['account_registrations.store']['types'],
   },
+  'agent_oauth.protected_resource': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/oauth-protected-resource',
+    tokens: [{"old":"/.well-known/oauth-protected-resource","type":0,"val":".well-known","end":""},{"old":"/.well-known/oauth-protected-resource","type":0,"val":"oauth-protected-resource","end":""}],
+    types: placeholder as Registry['agent_oauth.protected_resource']['types'],
+  },
+  'agent_oauth.protected_resource_mcp': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/oauth-protected-resource/mcp',
+    tokens: [{"old":"/.well-known/oauth-protected-resource/mcp","type":0,"val":".well-known","end":""},{"old":"/.well-known/oauth-protected-resource/mcp","type":0,"val":"oauth-protected-resource","end":""},{"old":"/.well-known/oauth-protected-resource/mcp","type":0,"val":"mcp","end":""}],
+    types: placeholder as Registry['agent_oauth.protected_resource_mcp']['types'],
+  },
+  'agent_oauth.authorization_server': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/oauth-authorization-server',
+    tokens: [{"old":"/.well-known/oauth-authorization-server","type":0,"val":".well-known","end":""},{"old":"/.well-known/oauth-authorization-server","type":0,"val":"oauth-authorization-server","end":""}],
+    types: placeholder as Registry['agent_oauth.authorization_server']['types'],
+  },
+  'agent_oauth.register': {
+    methods: ["POST"],
+    pattern: '/oauth/register',
+    tokens: [{"old":"/oauth/register","type":0,"val":"oauth","end":""},{"old":"/oauth/register","type":0,"val":"register","end":""}],
+    types: placeholder as Registry['agent_oauth.register']['types'],
+  },
+  'agent_oauth.token': {
+    methods: ["POST"],
+    pattern: '/oauth/token',
+    tokens: [{"old":"/oauth/token","type":0,"val":"oauth","end":""},{"old":"/oauth/token","type":0,"val":"token","end":""}],
+    types: placeholder as Registry['agent_oauth.token']['types'],
+  },
+  'agent_oauth.authorize': {
+    methods: ["GET","HEAD"],
+    pattern: '/oauth/authorize',
+    tokens: [{"old":"/oauth/authorize","type":0,"val":"oauth","end":""},{"old":"/oauth/authorize","type":0,"val":"authorize","end":""}],
+    types: placeholder as Registry['agent_oauth.authorize']['types'],
+  },
+  'agent_oauth.decide': {
+    methods: ["POST"],
+    pattern: '/oauth/authorize',
+    tokens: [{"old":"/oauth/authorize","type":0,"val":"oauth","end":""},{"old":"/oauth/authorize","type":0,"val":"authorize","end":""}],
+    types: placeholder as Registry['agent_oauth.decide']['types'],
+  },
+  'agent.mcp': {
+    methods: ["HEAD","OPTIONS","GET","POST","PUT","PATCH","DELETE"],
+    pattern: '/mcp',
+    tokens: [{"old":"/mcp","type":0,"val":"mcp","end":""}],
+    types: placeholder as Registry['agent.mcp']['types'],
+  },
   'auth.verify': {
     methods: ["GET","HEAD"],
     pattern: '/auth/verify',
@@ -509,6 +557,18 @@ const routes = {
     pattern: '/settings/lesson-phases/:id/move',
     tokens: [{"old":"/settings/lesson-phases/:id/move","type":0,"val":"settings","end":""},{"old":"/settings/lesson-phases/:id/move","type":0,"val":"lesson-phases","end":""},{"old":"/settings/lesson-phases/:id/move","type":1,"val":"id","end":""},{"old":"/settings/lesson-phases/:id/move","type":0,"val":"move","end":""}],
     types: placeholder as Registry['lesson_phases.move']['types'],
+  },
+  'agent_access.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/agent-access',
+    tokens: [{"old":"/settings/agent-access","type":0,"val":"settings","end":""},{"old":"/settings/agent-access","type":0,"val":"agent-access","end":""}],
+    types: placeholder as Registry['agent_access.index']['types'],
+  },
+  'agent_access.revoke': {
+    methods: ["POST"],
+    pattern: '/settings/agent-access/:id/revoke',
+    tokens: [{"old":"/settings/agent-access/:id/revoke","type":0,"val":"settings","end":""},{"old":"/settings/agent-access/:id/revoke","type":0,"val":"agent-access","end":""},{"old":"/settings/agent-access/:id/revoke","type":1,"val":"id","end":""},{"old":"/settings/agent-access/:id/revoke","type":0,"val":"revoke","end":""}],
+    types: placeholder as Registry['agent_access.revoke']['types'],
   },
   'skill_bank.index': {
     methods: ["GET","HEAD"],

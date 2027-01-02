@@ -55,6 +55,25 @@ router
   })
   .use(middleware.guest())
 
+// Agent access: an AI assistant connects over MCP after the member approves it with OAuth.
+router
+  .get('.well-known/oauth-protected-resource', [controllers.AgentOauth, 'protectedResource'])
+  .as('agent_oauth.protected_resource')
+router
+  .get('.well-known/oauth-protected-resource/mcp', [controllers.AgentOauth, 'protectedResource'])
+  .as('agent_oauth.protected_resource_mcp')
+router
+  .get('.well-known/oauth-authorization-server', [controllers.AgentOauth, 'authorizationServer'])
+  .as('agent_oauth.authorization_server')
+router.post('oauth/register', [controllers.AgentOauth, 'register']).as('agent_oauth.register')
+router.post('oauth/token', [controllers.AgentOauth, 'token']).as('agent_oauth.token')
+router.get('oauth/authorize', [controllers.AgentOauth, 'authorize']).as('agent_oauth.authorize')
+router
+  .post('oauth/authorize', [controllers.AgentOauth, 'decide'])
+  .as('agent_oauth.decide')
+  .use(middleware.auth())
+router.any('mcp', [controllers.AgentMcp, 'handle']).as('agent.mcp')
+
 // Signed sign-in and reset links also work for a signed-in member, who requests a reset from the sidebar.
 router.get('auth/verify', [controllers.Sessions, 'store']).as('auth.verify')
 
@@ -356,6 +375,21 @@ router
   .use(middleware.completeProfile())
   .use(middleware.activeSchool())
   .use(middleware.authorize('settings.manage'))
+
+router
+  .group(() => {
+    router.get('agent-access', [controllers.AgentAccess, 'index']).as('agent_access.index')
+    router
+      .post('agent-access/:id/revoke', [controllers.AgentAccess, 'revoke'])
+      .as('agent_access.revoke')
+      .where('id', router.matchers.number())
+  })
+  .prefix('settings')
+  .use(middleware.auth())
+  .use(middleware.forcePasswordChange())
+  .use(middleware.completeProfile())
+  .use(middleware.activeSchool())
+  .use(middleware.authorize('agent.connect'))
 
 // Curriculum banks — school-managed bank content used by stages and lesson planning.
 router

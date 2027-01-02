@@ -14,6 +14,8 @@ declare module '@adonisjs/inertia/types' {
   export interface InertiaPages {
     'account/change_password': ExtractProps<(typeof import('../../inertia/pages/account/change_password.tsx'))['default']>
     'account/complete_profile': ExtractProps<(typeof import('../../inertia/pages/account/complete_profile.tsx'))['default']>
+    'agent/access': ExtractProps<(typeof import('../../inertia/pages/agent/access.tsx'))['default']>
+    'agent/authorize': ExtractProps<(typeof import('../../inertia/pages/agent/authorize.tsx'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.tsx'))['default']>
     'auth/signup': ExtractProps<(typeof import('../../inertia/pages/auth/signup.tsx'))['default']>
     'banks/activities': ExtractProps<(typeof import('../../inertia/pages/banks/activities.tsx'))['default']>
