@@ -1257,7 +1257,8 @@ a.members-lessons:hover {
     }
 
     .lesson-row > :nth-child(3),
-    .lesson-row > :nth-child(4) {
+    .lesson-row > :nth-child(4),
+    .lesson-row > .lesson-actions {
       width: 100% !important;
     }
 

@@ -10,27 +10,30 @@ import {
   Checkbox,
   Container,
   Group,
+  Menu,
+  Modal,
   NativeSelect,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
   Title,
-  Tooltip,
 } from '@mantine/core'
 import {
   IconAdjustments,
   IconCalendar,
   IconCopy,
   IconList,
+  IconDots,
+  IconEye,
   IconPencil,
-  IconX,
+  IconTrash,
 } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import type { InertiaProps } from '~/types'
 import EditLessonInstructorsDrawer from '~/components/edit_lesson_instructors_drawer'
 import AttendanceDrawer from '~/components/attendance_drawer'
-import { Guard } from '~/utils/permissions'
+import { Guard, useCan } from '~/utils/permissions'
 
 type PageProps = InertiaProps<{
   classes: Data.SwimmingClass[]
@@ -38,6 +41,32 @@ type PageProps = InertiaProps<{
   // Stages this user may generate for; null = no per-stage restriction (managers).
   leadStageIds: number[] | null
 }>
+
+type Lesson = Data.SwimmingClass['lessons'][number]
+
+/** Where a lesson's plan stands: no activities yet, or its review state. */
+function PlanStatus({ lesson }: { lesson: Lesson }) {
+  const { label, color } =
+    lesson.activities.length === 0
+      ? { label: 'Not planned', color: 'gray.4' }
+      : lesson.plan.status === 'approved'
+        ? { label: 'Approved', color: 'teal.6' }
+        : lesson.plan.status === 'submitted'
+          ? { label: 'Waiting for review', color: 'yellow.6' }
+          : lesson.plan.reviewNote
+            ? { label: 'Sent back', color: 'orange.6' }
+            : { label: 'Draft', color: 'gray.6' }
+  return (
+    <span className="members-status">
+      <span
+        className="members-dot"
+        style={{ background: `var(--mantine-color-${color.replace('.', '-')})` }}
+        aria-hidden
+      />
+      {label}
+    </span>
+  )
+}
 
 type ActivityFilter = 'all' | 'with-activities' | 'without-activities'
 
@@ -208,6 +237,10 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
   const [copySourceLessonId, setCopySourceLessonId] = useState<number | null>(null)
   const [copyTargetLessonIds, setCopyTargetLessonIds] = useState<number[]>([])
   const [editingLessonId, setEditingLessonId] = useState<number | null>(null)
+  const [removingLesson, setRemovingLesson] = useState<Lesson | null>(null)
+  const canEditLessons = useCan('lesson.edit')
+  const canManageActivities = useCan('lesson.activities.manage')
+  const canRemoveLessons = useCan('class.manage')
   const [attendanceLessonId, setAttendanceLessonId] = useState<number | null>(null)
   const levelOptions = useMemo(() => levelOptionsFor(classes), [classes])
   const stageOptions = useMemo(() => stageOptionsFor(classes, levelFilter), [classes, levelFilter])
@@ -525,10 +558,10 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                               {lesson.cycle ? ` · ${lesson.cycle}` : ''}
                             </Text>
                           </Box>
-                          <Text c="dimmed" style={{ width: 190, flexShrink: 0 }}>
+                          <Text c="dimmed" style={{ width: 150, flexShrink: 0 }}>
                             {formatClock(scheduledStart)} - {formatClock(lessonEnd)}
                           </Text>
-                          <Group gap="sm" wrap="nowrap" style={{ width: 220, flexShrink: 0 }}>
+                          <Group gap="sm" wrap="nowrap" style={{ width: 180, flexShrink: 0 }}>
                             {lesson.leadInstructor ? (
                               <Box style={{ minWidth: 0 }}>
                                 <Text fw={700} truncate>
@@ -549,77 +582,76 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
                               </Text>
                             )}
                           </Group>
-                          <Button
-                            component={Link}
-                            href={`${urlFor('swimming_classes.show', { id: selectedClass.id })}?lessonId=${lesson.id}`}
-                            variant="subtle"
+                          <Group
+                            className="lesson-actions"
+                            gap="sm"
+                            wrap="nowrap"
+                            style={{ width: 320, flexShrink: 0 }}
                           >
-                            View lesson
-                          </Button>
-                          {isPastOrToday && (
-                            <Guard for="attendance.take">
-                              <Button
-                                variant="light"
-                                onClick={() => setAttendanceLessonId(lesson.id)}
-                              >
-                                Take attendance
-                              </Button>
-                            </Guard>
-                          )}
-                          <Group gap={2} wrap="nowrap">
-                            {!isPastOrToday && canManageSelectedClass && (
-                              <Guard for="lesson.edit">
-                                <Tooltip label="Edit lesson">
-                                  <ActionIcon
-                                    variant="subtle"
-                                    color="blue"
-                                    aria-label={`Edit lesson on ${lesson.date.formatted}`}
+                            <Box style={{ flex: 1, minWidth: 0 }}>
+                              <PlanStatus lesson={lesson} />
+                            </Box>
+                            {isPastOrToday && (
+                              <Guard for="attendance.take">
+                                <Button
+                                  variant="light"
+                                  onClick={() => setAttendanceLessonId(lesson.id)}
+                                >
+                                  Take attendance
+                                </Button>
+                              </Guard>
+                            )}
+                            <Menu position="bottom-end" withinPortal>
+                              <Menu.Target>
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="gray"
+                                  aria-label={`More actions for ${lesson.date.formatted}`}
+                                >
+                                  <IconDots size={18} />
+                                </ActionIcon>
+                              </Menu.Target>
+                              <Menu.Dropdown>
+                                <Menu.Item
+                                  component={Link}
+                                  href={`${urlFor('swimming_classes.show', { id: selectedClass.id })}?lessonId=${lesson.id}`}
+                                  leftSection={<IconEye size={16} />}
+                                >
+                                  View lesson
+                                </Menu.Item>
+                                {!isPastOrToday && canManageSelectedClass && canEditLessons && (
+                                  <Menu.Item
+                                    leftSection={<IconPencil size={16} />}
                                     onClick={() => setEditingLessonId(lesson.id)}
                                   >
-                                    <IconPencil size={16} />
-                                  </ActionIcon>
-                                </Tooltip>
-                              </Guard>
-                            )}
-                            {!isPastOrToday && canManageSelectedClass && (
-                              <Guard for="lesson.activities.manage">
-                                {lesson.activities.length > 0 && (
-                                  <Tooltip label="Copy activities">
-                                    <ActionIcon
-                                      variant="subtle"
-                                      color="blue"
-                                      aria-label={`Copy activities from ${lesson.date.formatted}`}
+                                    Edit lesson
+                                  </Menu.Item>
+                                )}
+                                {!isPastOrToday &&
+                                  canManageSelectedClass &&
+                                  canManageActivities &&
+                                  lesson.activities.length > 0 && (
+                                    <Menu.Item
+                                      leftSection={<IconCopy size={16} />}
                                       onClick={() => openCopyActivities(lesson.id)}
                                     >
-                                      <IconCopy size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                )}
-                              </Guard>
-                            )}
-                            {!isPastOrToday && canManageSelectedClass && (
-                              <Guard for="class.manage">
-                                <Form
-                                  route="class_lessons.destroy"
-                                  routeParams={{ id: lesson.id }}
-                                  options={{ preserveScroll: true, preserveState: true }}
-                                >
-                                  {({ processing }) => (
-                                    <Tooltip label="Remove lesson">
-                                      <ActionIcon
-                                        type="submit"
-                                        variant="subtle"
-                                        color="gray"
-                                        loading={processing}
-                                        aria-label={`Remove lesson ${lesson.date.formatted}`}
-                                      >
-                                        <IconX size={16} />
-                                      </ActionIcon>
-                                    </Tooltip>
+                                      Copy activities
+                                    </Menu.Item>
                                   )}
-                                </Form>
-                              </Guard>
-                            )}
+                                {!isPastOrToday && canManageSelectedClass && canRemoveLessons && (
+                                  <>
+                                    <Menu.Divider />
+                                    <Menu.Item
+                                      color="red"
+                                      leftSection={<IconTrash size={16} />}
+                                      onClick={() => setRemovingLesson(lesson)}
+                                    >
+                                      Remove lesson
+                                    </Menu.Item>
+                                  </>
+                                )}
+                              </Menu.Dropdown>
+                            </Menu>
                           </Group>
                         </Group>
                         {copySourceLessonId === lesson.id && (
@@ -802,6 +834,38 @@ export default function LessonsIndex({ classes, selectedClassId, leadStageIds }:
         opened={Boolean(attendanceLessonId)}
         onClose={() => setAttendanceLessonId(null)}
       />
+      <Modal
+        opened={removingLesson !== null}
+        onClose={() => setRemovingLesson(null)}
+        title="Remove lesson"
+        centered
+      >
+        {removingLesson && (
+          <Form
+            route="class_lessons.destroy"
+            routeParams={{ id: removingLesson.id }}
+            options={{ preserveScroll: true, preserveState: true }}
+            onSuccess={() => setRemovingLesson(null)}
+          >
+            {({ processing }) => (
+              <Stack gap="sm">
+                <Text size="sm">
+                  Remove the lesson on {removingLesson.date.formatted}? Its planned activities are
+                  removed with it.
+                </Text>
+                <Group justify="flex-end" gap="xs">
+                  <Button variant="default" onClick={() => setRemovingLesson(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" color="red" loading={processing}>
+                    Remove lesson
+                  </Button>
+                </Group>
+              </Stack>
+            )}
+          </Form>
+        )}
+      </Modal>
     </Container>
   )
 }
