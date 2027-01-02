@@ -1216,7 +1216,7 @@ export default function ClassPageBody({
                             : setEditingActivitiesLessonId(lesson.id)
                         }
                       >
-                        {isPlanned ? 'Edit plan' : 'Plan lesson'}
+                        {isPlanned ? 'Edit plan' : 'Plan activities'}
                       </Button>
                     </Group>
                   )}
@@ -1332,7 +1332,7 @@ export default function ClassPageBody({
                                 leftSection={<IconListCheck size={16} />}
                                 onClick={() => router.visit(hrefFor({ editLessonId: lesson.id }))}
                               >
-                                Plan lesson
+                                Plan activities
                               </Menu.Item>
                             )}
                           </Menu.Dropdown>
