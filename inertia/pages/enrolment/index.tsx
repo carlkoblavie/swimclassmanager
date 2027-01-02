@@ -1,4 +1,5 @@
 import { Link } from '@adonisjs/inertia/react'
+import { usePage } from '@inertiajs/react'
 import {
   ActionIcon,
   Anchor,
@@ -93,6 +94,8 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
   // Withdrawing offboards the learner, so it's admin-only.
   const canWithdraw = useCan('learner.offboard')
   const canPlace = useCan('enrolment.place')
+  // Stages are assigned once; only administrators can reassign them to fix a mistake.
+  const isAdmin = usePage<{ activeRole?: string }>().props.activeRole === 'Administrator'
 
   const levelOptions = useMemo(
     () => [...new Set(learners.map((learner) => learner.signupLevel.name))].sort(),
@@ -234,7 +237,7 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                         <StageBadges stages={learner.stages} />
                       </Box>
 
-                      {(canPlace || canWithdraw) && (
+                      {((canPlace && (learner.stages.length === 0 || isAdmin)) || canWithdraw) && (
                         <Menu position="bottom-end" withinPortal>
                           <Menu.Target>
                             <ActionIcon
@@ -246,15 +249,17 @@ export default function EnrolmentIndex({ swimYear, catalog, learners }: PageProp
                             </ActionIcon>
                           </Menu.Target>
                           <Menu.Dropdown>
-                            {canPlace && (
+                            {canPlace && (learner.stages.length === 0 || isAdmin) && (
                               <Menu.Item
                                 leftSection={<IconStairs size={16} />}
                                 onClick={() => setAssignLearner(learner)}
                               >
-                                {learner.stages.length > 0 ? 'Edit stages' : 'Assign stages'}
+                                {learner.stages.length > 0 ? 'Reassign stages' : 'Assign stages'}
                               </Menu.Item>
                             )}
-                            {canPlace && canWithdraw && <Menu.Divider />}
+                            {canPlace &&
+                              (learner.stages.length === 0 || isAdmin) &&
+                              canWithdraw && <Menu.Divider />}
                             {canWithdraw && (
                               <Menu.Item
                                 color="red"

@@ -1,4 +1,5 @@
 import { Link } from '@adonisjs/inertia/react'
+import { usePage } from '@inertiajs/react'
 import {
   Anchor,
   Avatar,
@@ -98,6 +99,9 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
   const enrolled = Boolean(currentEnrollment) && !learner.offboarded
   const canPlace = useCan('enrolment.place') && enrolled
   const canWithdraw = useCan('learner.offboard') && enrolled
+  // Stages are assigned once; only administrators can reassign them to fix a mistake.
+  const isAdmin = usePage<{ activeRole?: string }>().props.activeRole === 'Administrator'
+  const hasStages = (currentEnrollment?.stages.length ?? 0) > 0
   const placement = currentEnrollment
     ? {
         id: learner.id,
@@ -241,16 +245,14 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
                               ? ` · ${currentEnrollment.stageLevelName}`
                               : ''}
                           </Text>
-                          {canPlace && (
+                          {canPlace && (!hasStages || isAdmin) && (
                             <Button
                               variant="subtle"
                               size="compact-sm"
                               leftSection={<IconStairs size={16} />}
                               onClick={() => setAssigning(true)}
                             >
-                              {currentEnrollment.stages.length > 0
-                                ? 'Edit stages'
-                                : 'Assign stages'}
+                              {hasStages ? 'Reassign stages' : 'Assign stages'}
                             </Button>
                           )}
                         </Group>

@@ -2,6 +2,7 @@ import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Enrollment from '#models/enrollment'
+import EnrollmentStage from '#models/enrollment_stage'
 import Membership from '#models/membership'
 import School from '#models/school'
 import { stageCatalog } from '#services/stage_catalog'
@@ -52,6 +53,24 @@ function currentPlanFor(
     usage: summary?.usage ?? null,
     warnings: summary?.warnings ?? [],
   }
+}
+
+const REASSIGN_ONLY_ADMINS =
+  'This learner already has stages. Only an administrator can reassign them.'
+
+/**
+ * Stages are assigned once. After that only an administrator can change or remove them,
+ * which is how a wrong assignment gets fixed.
+ */
+async function stagesLockedFor(schoolId: number, userId: number, enrollmentId: number) {
+  const assigned = await EnrollmentStage.query().where('enrollmentId', enrollmentId).first()
+  if (!assigned) return false
+  const membership = await Membership.query()
+    .where('schoolId', schoolId)
+    .where('userId', userId)
+    .preload('roles')
+    .first()
+  return !membership?.roles.some((role) => role.name === RoleName.ADMINISTRATOR)
 }
 
 export default class EnrolmentsController {
@@ -183,6 +202,10 @@ export default class EnrolmentsController {
     const user = auth.getUserOrFail()
     const school = await School.findOrFail(user.activeSchoolId!)
     const payload = await request.validateUsing(assignStagesValidator)
+    if (await stagesLockedFor(school.id, user.id, payload.enrollmentId)) {
+      session.flash('error', REASSIGN_ONLY_ADMINS)
+      return response.redirect().back()
+    }
 
     try {
       await stages.assignStages(school, payload)
@@ -206,6 +229,10 @@ export default class EnrolmentsController {
     const user = auth.getUserOrFail()
     const school = await School.findOrFail(user.activeSchoolId!)
     const payload = await request.validateUsing(clearStagesValidator)
+    if (await stagesLockedFor(school.id, user.id, payload.enrollmentId)) {
+      session.flash('error', REASSIGN_ONLY_ADMINS)
+      return response.redirect().back()
+    }
 
     try {
       await stages.clearStages(school, payload.enrollmentId)
