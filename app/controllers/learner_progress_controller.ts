@@ -1,12 +1,10 @@
 import { Exception } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
-import db from '@adonisjs/lucid/services/db'
 import mail from '@adonisjs/mail/services/main'
 import { DateTime } from 'luxon'
 import ParentFollowUpMail from '#mails/parent_follow_up'
 import ClassLesson from '#models/class_lesson'
 import IncidentReport from '#models/incident_report'
-import EnrollmentStage from '#models/enrollment_stage'
 import Learner from '#models/learner'
 import LearnerAssessment from '#models/learner_assessment'
 import LearnerComment from '#models/learner_comment'
@@ -24,10 +22,12 @@ import {
   creditsFor,
   instructorStageIds,
   learnerCurrentStage,
+  nextStageOf,
   passMark,
   viewerOf,
 } from '#services/learner_progress_service'
 import { permissions } from '#start/permissions'
+import StagePlacementService from '#services/stage_placement_service'
 import {
   confirmPlacementValidator,
   saveCommentValidator,
@@ -35,7 +35,6 @@ import {
   sendFollowUpValidator,
   submitAssessmentValidator,
 } from '#validators/learner_progress'
-import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
 import { INCIDENT_KIND_LABELS, type IncidentKind } from '#values/incident_kind'
 
 type Ctx = Pick<HttpContext, 'auth' | 'params'>
@@ -74,16 +73,6 @@ async function schoolTerm(schoolId: number, termId: number) {
     .whereHas('swimYear', (yearQuery) => yearQuery.where('schoolId', schoolId))
     .preload('swimYear')
     .firstOrFail()
-}
-
-/** The stage after `stage` on the same enrolment, if any. */
-async function nextStageOf(stage: EnrollmentStage) {
-  return EnrollmentStage.query()
-    .where('enrollmentId', stage.enrollmentId)
-    .where('position', '>', stage.position)
-    .preload('levelStage')
-    .orderBy('position')
-    .first()
 }
 
 async function namesOf(membershipIds: Array<number | null>) {
@@ -377,56 +366,16 @@ export default class LearnerProgressController {
    * stage now; repeating keeps them where they are.
    */
   async confirmPlacement(ctx: HttpContext) {
-    const { schoolId, membership, learner, stage } = await loadLearner(ctx)
+    const { schoolId, membership, learner } = await loadLearner(ctx)
     const payload = await ctx.request.validateUsing(confirmPlacementValidator)
-    const term = await schoolTerm(schoolId, payload.termId)
-    const assessment = stage
-      ? await LearnerAssessment.query()
-          .where('learnerId', learner.id)
-          .where('termId', term.id)
-          .where('levelStageId', stage.levelStageId)
-          .whereNotNull('submittedAt')
-          .first()
-      : null
-    if (!stage || !assessment) {
-      ctx.session.flash('error', 'The teacher has not sent scores for this stage yet.')
-      return ctx.response.redirect().back()
-    }
-    if (assessment.confirmedAt) {
-      ctx.session.flash('error', 'This assessment is already confirmed.')
-      return ctx.response.redirect().back()
-    }
-    const next = payload.decision === 'advance' ? await nextStageOf(stage) : null
-    await db.transaction(async (trx) => {
-      const now = DateTime.now()
-      if (payload.decision === 'advance') {
-        stage.useTransaction(trx)
-        stage.status = EnrollmentStageStatus.COMPLETED
-        stage.completedAt = now
-        await stage.save()
-        if (next) {
-          next.useTransaction(trx)
-          next.status = EnrollmentStageStatus.CURRENT
-          next.startedAt = now
-          await next.save()
-        }
-      }
-      assessment.useTransaction(trx)
-      assessment.decision = payload.decision
-      assessment.nextLevelStageId =
-        payload.decision === 'advance' ? (next?.levelStageId ?? null) : stage.levelStageId
-      assessment.confirmedAt = now
-      assessment.confirmedByMembershipId = membership.id
-      await assessment.save()
+    const message = await new StagePlacementService().confirm({
+      schoolId,
+      membershipId: membership.id,
+      learnerId: learner.id,
+      termId: payload.termId,
+      decision: payload.decision,
     })
-    ctx.session.flash(
-      'success',
-      payload.decision === 'repeat'
-        ? `${learner.firstName} stays in ${stage.levelStage.name}.`
-        : next
-          ? `${learner.firstName} moves on to ${next.levelStage.name}.`
-          : `${learner.firstName} has finished ${stage.levelStage.level?.name ?? 'the level'}.`
-    )
+    ctx.session.flash('success', message)
     return ctx.response.redirect().back()
   }
 

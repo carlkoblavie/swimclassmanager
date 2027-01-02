@@ -52,6 +52,16 @@ export async function learnerCurrentStage(schoolId: number, learnerId: number) {
     .first()
 }
 
+/** The stage after `stage` on the same enrolment, if any. */
+export async function nextStageOf(stage: EnrollmentStage) {
+  return EnrollmentStage.query()
+    .where('enrollmentId', stage.enrollmentId)
+    .where('position', '>', stage.position)
+    .preload('levelStage')
+    .orderBy('position')
+    .first()
+}
+
 /** The roles a member holds that decide what the cycle view shows them. */
 export function viewerOf(membership: Membership | null) {
   const roles = membership?.roles.map((role) => role.name) ?? []

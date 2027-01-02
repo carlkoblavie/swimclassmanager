@@ -14,6 +14,12 @@ import { appUrl } from '#config/app'
 import LessonReviewRequestMail from '#mails/lesson_review_request'
 import mail from '@adonisjs/mail/services/main'
 import LessonActivity from '#models/lesson_activity'
+import LessonPlanReviewService, {
+  TAUGHT_MESSAGE,
+  activeMembership,
+  isTaught,
+  logReview,
+} from '#services/lesson_plan_review_service'
 
 /**
  * True when the user may manage (generate/plan/remove) lessons for a class:
@@ -53,15 +59,6 @@ import {
 } from '#validators/swimming_class'
 import { instructorStageIds, viewerOf } from '#services/learner_progress_service'
 
-async function activeMembership(schoolId: number, userId: number) {
-  return Membership.query()
-    .where('schoolId', schoolId)
-    .where('userId', userId)
-    .whereNull('disabledAt')
-    .preload('user')
-    .firstOrFail()
-}
-
 /**
  * An edit by someone who can't approve plans turns the plan back into a draft, so a reviewer sees
  * the change before the lesson is taught. Reviewers' own edits keep the plan's status.
@@ -75,16 +72,6 @@ async function reopenPlan(lesson: ClassLesson, schoolId: number, userId: number)
   lesson.planStatus = LessonPlanStatus.DRAFT
   await lesson.save()
   await logReview(lesson, membership.id, LessonPlanReviewAction.REOPENED)
-}
-
-/** Adds a step to the plan's review log. */
-function logReview(
-  lesson: ClassLesson,
-  membershipId: number,
-  action: LessonPlanReviewAction,
-  note: string | null = null
-) {
-  return lesson.related('planReviews').create({ membershipId, action, note })
 }
 
 async function lessonForUser(lessonId: number, schoolId: number, userId: number) {
@@ -116,20 +103,6 @@ async function lessonForUser(lessonId: number, schoolId: number, userId: number)
   }
 
   return query.firstOrFail()
-}
-
-/** Today's and past lessons have been taught: their plan is fixed. */
-function isTaught(lesson: ClassLesson) {
-  return lesson.date.toISODate()! <= DateTime.now().toISODate()!
-}
-
-const TAUGHT_MESSAGE = 'Lessons that have already been taught can’t be planned.'
-
-function lessonInSchool(lessonId: number, schoolId: number) {
-  return ClassLesson.query()
-    .where('id', lessonId)
-    .whereHas('swimmingClass', (classQuery) => classQuery.where('schoolId', schoolId))
-    .firstOrFail()
 }
 
 /** Who gets the review email: the school's head coaches, else its administrators. */
@@ -335,48 +308,26 @@ export default class ClassLessonsController {
   }
 
   /** A head coach or administrator approves a lesson plan. */
-  async approvePlan({ auth, params, response, session }: HttpContext) {
+  @inject()
+  async approvePlan(
+    { auth, params, response, session }: HttpContext,
+    reviews: LessonPlanReviewService
+  ) {
     const user = auth.getUserOrFail()
-    const schoolId = user.activeSchoolId!
-    const lesson = await lessonInSchool(params.id, schoolId)
-    if (isTaught(lesson)) {
-      session.flash('error', TAUGHT_MESSAGE)
-      return response.redirect().back()
-    }
-    const reviewer = await activeMembership(schoolId, user.id)
-    lesson.merge({
-      planStatus: LessonPlanStatus.APPROVED,
-      planReviewedAt: DateTime.now(),
-      planReviewedByMembershipId: reviewer.id,
-      planReviewNote: null,
-    })
-    await lesson.save()
-    await logReview(lesson, reviewer.id, LessonPlanReviewAction.APPROVED)
-
+    await reviews.approve(user.activeSchoolId!, user.id, Number(params.id))
     session.flash('success', 'Lesson plan approved.')
     return response.redirect().back()
   }
 
   /** A reviewer sends a submitted plan back to its instructor as a draft, with an optional note. */
-  async sendBackPlan({ auth, params, request, response, session }: HttpContext) {
+  @inject()
+  async sendBackPlan(
+    { auth, params, request, response, session }: HttpContext,
+    reviews: LessonPlanReviewService
+  ) {
     const user = auth.getUserOrFail()
-    const schoolId = user.activeSchoolId!
-    const lesson = await lessonInSchool(params.id, schoolId)
-    if (isTaught(lesson)) {
-      session.flash('error', TAUGHT_MESSAGE)
-      return response.redirect().back()
-    }
     const { note } = await request.validateUsing(sendBackLessonPlanValidator)
-    const reviewer = await activeMembership(schoolId, user.id)
-    lesson.merge({
-      planStatus: LessonPlanStatus.DRAFT,
-      planReviewedAt: DateTime.now(),
-      planReviewedByMembershipId: reviewer.id,
-      planReviewNote: note ?? null,
-    })
-    await lesson.save()
-    await logReview(lesson, reviewer.id, LessonPlanReviewAction.SENT_BACK, note ?? null)
-
+    await reviews.sendBack(user.activeSchoolId!, user.id, Number(params.id), note ?? null)
     session.flash('success', 'Lesson plan sent back to the instructor.')
     return response.redirect().back()
   }

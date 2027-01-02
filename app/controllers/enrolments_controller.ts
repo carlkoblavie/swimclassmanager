@@ -9,6 +9,7 @@ import { stageCatalog } from '#services/stage_catalog'
 import SwimYear from '#models/swim_year'
 import LearnerEnrolmentService from '#services/learner_enrolment_service'
 import EnrollmentStageService from '#services/enrollment_stage_service'
+import EnrollmentPauseService from '#services/enrollment_pause_service'
 import {
   currentCyclePlan,
   summarizePlans,
@@ -207,38 +208,20 @@ export default class EnrolmentsController {
    * Pause a learner's enrolment: they keep their plan, stages, credits and anything they owe,
    * but leave registers and the Dashboard until an administrator resumes them.
    */
-  async pause({ auth, request, response, session }: HttpContext) {
+  @inject()
+  async pause({ auth, request, response, session }: HttpContext, pausing: EnrollmentPauseService) {
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(pauseEnrollmentValidator)
-    const enrollment = await Enrollment.query()
-      .where('id', payload.enrollmentId)
-      .where('schoolId', user.activeSchoolId!)
-      .whereIn('status', [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING])
-      .firstOrFail()
-    const resumeOn = payload.resumeOn ? DateTime.fromISO(payload.resumeOn) : null
-    if (resumeOn && (!resumeOn.isValid || resumeOn < DateTime.now().startOf('day'))) {
-      session.flash('error', 'Choose a return date from today onwards.')
-      return response.redirect().back()
-    }
-    await enrollment
-      .merge({
-        pausedAt: enrollment.pausedAt ?? DateTime.now(),
-        pauseReason: payload.reason?.trim() || null,
-        resumeOn,
-      })
-      .save()
+    await pausing.pause(user.activeSchoolId!, payload)
     session.flash('success', 'Enrolment paused.')
     return response.redirect().back()
   }
 
-  async resume({ auth, request, response, session }: HttpContext) {
+  @inject()
+  async resume({ auth, request, response, session }: HttpContext, pausing: EnrollmentPauseService) {
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(resumeEnrollmentValidator)
-    const enrollment = await Enrollment.query()
-      .where('id', payload.enrollmentId)
-      .where('schoolId', user.activeSchoolId!)
-      .firstOrFail()
-    await enrollment.merge({ pausedAt: null, pauseReason: null, resumeOn: null }).save()
+    await pausing.resume(user.activeSchoolId!, payload.enrollmentId)
     session.flash('success', 'Enrolment resumed.')
     return response.redirect().back()
   }
