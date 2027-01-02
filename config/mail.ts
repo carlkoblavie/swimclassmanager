@@ -15,6 +15,15 @@ const mailConfig = defineConfig({
   },
 
   /**
+   * Platform emails (invites, sign-in links, notifications) take replies at the
+   * sending address. Mails that set their own replyTo, such as invoices, keep it.
+   */
+  replyTo: {
+    address: env.get('MAIL_FROM_ADDRESS'),
+    name: env.get('MAIL_FROM_NAME'),
+  },
+
+  /**
    * The globals are shared with all the templates rendered using the
    * configured template engine.
    *
