@@ -89,6 +89,8 @@ test.group('Agent access', (group) => {
         code_challenge: createHash('sha256').update(verifier).digest('base64url'),
         code_challenge_method: 'S256',
         state: 'st-1',
+        // ChatGPT asks for offline_access to get a refresh token.
+        scope: 'offline_access',
       },
     })
     let callback: URL | null = null

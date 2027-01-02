@@ -55,6 +55,7 @@ export default class AgentOauthController {
       authorization_servers: [appUrl],
       bearer_methods_supported: ['header'],
       resource_name: 'Swim Class Manager',
+      scopes_supported: ['offline_access'],
     })
   }
 
@@ -69,6 +70,9 @@ export default class AgentOauthController {
       grant_types_supported: ['authorization_code', 'refresh_token'],
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
+      // Every connection gets a refresh token. ChatGPT only keeps a connection alive past its
+      // first hour when the server lists offline_access here.
+      scopes_supported: ['offline_access'],
     })
   }
 
