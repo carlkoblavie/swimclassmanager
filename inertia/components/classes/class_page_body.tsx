@@ -1193,6 +1193,24 @@ export default function ClassPageBody({
                     {lesson.notes}
                   </Text>
                 )}
+                {/* The same forms as the header pencils, offered where the plan ends. */}
+                {!isPastOrToday &&
+                  canManageLessons &&
+                  editingLessonId !== lesson.id &&
+                  editingActivitiesLessonId !== lesson.id && (
+                    <Group className="screen-only" justify="flex-end">
+                      <Button
+                        leftSection={<IconPencil size={16} />}
+                        onClick={() =>
+                          canEditLesson
+                            ? setEditingLessonId(lesson.id)
+                            : setEditingActivitiesLessonId(lesson.id)
+                        }
+                      >
+                        {isPlanned ? 'Edit plan' : 'Plan lesson'}
+                      </Button>
+                    </Group>
+                  )}
                 {editingLessonId === lesson.id && (
                   <ScrollIntoViewOnOpen>
                     <EditLessonForm
