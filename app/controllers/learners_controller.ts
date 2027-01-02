@@ -1,6 +1,8 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Learner from '#models/learner'
+import School from '#models/school'
+import { stageCatalog } from '#services/stage_catalog'
 import LearnerProfileTransformer from '#transformers/learner_profile_transformer'
 import StageInstructorService from '#services/stage_instructor_service'
 import { summarizePlans } from '#services/enrollment_plan_summary'
@@ -61,8 +63,10 @@ export default class LearnersController {
       (currentEnrollment?.plans ?? []).map((plan) => plan.id)
     )
 
+    const school = await School.findOrFail(schoolId)
     return inertia.render('learners/show', {
       profile: LearnerProfileTransformer.transform(learner, stageInstructors, planSummaries),
+      catalog: await stageCatalog(school),
     })
   }
 

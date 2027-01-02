@@ -17,15 +17,22 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { IconCalendar, IconMail, IconPhone } from '@tabler/icons-react'
+import { IconCalendar, IconMail, IconPhone, IconStairs, IconUserMinus } from '@tabler/icons-react'
+import { useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import PlanUsage from '~/components/plans/plan_usage'
 import { urlFor } from '~/client'
-import { Guard } from '~/utils/permissions'
+import { Guard, useCan } from '~/utils/permissions'
+import {
+  AssignStagesDrawer,
+  WithdrawModal,
+  type CatalogProgram,
+} from '~/components/enrolment/learner_placement'
 
 type PageProps = InertiaProps<{
   profile: Data.LearnerProfile
+  catalog: CatalogProgram[]
 }>
 
 function formatMoney(amount: number, currency: string) {
@@ -84,10 +91,32 @@ function SectionHeader({ title, action }: { title: string; action?: React.ReactN
   )
 }
 
-export default function LearnerShow({ profile }: PageProps) {
+export default function LearnerShow({ profile, catalog }: PageProps) {
   const { learner, guardian, currentEnrollment, pathway, skills } = profile
   const lessons = currentEnrollment?.lessons ?? []
   const classInfo = currentEnrollment?.class
+  const [assigning, setAssigning] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
+  // Placing and withdrawing act on a learner who is still enrolled.
+  const enrolled = Boolean(currentEnrollment) && !learner.offboarded
+  const canPlace = useCan('enrolment.place') && enrolled
+  const canWithdraw = useCan('learner.offboard') && enrolled
+  const placement = currentEnrollment
+    ? {
+        id: learner.id,
+        enrollmentId: currentEnrollment.id,
+        name: learner.name,
+        age: learner.age,
+        signupLevel: currentEnrollment.signupLevel,
+        plan: currentEnrollment.plan
+          ? {
+              name: currentEnrollment.plan.name,
+              price: formatMoney(currentEnrollment.plan.price, currentEnrollment.plan.currency),
+            }
+          : null,
+        stages: currentEnrollment.stages,
+      }
+    : null
 
   return (
     <Container size="xl" py="xl">
@@ -234,12 +263,26 @@ export default function LearnerShow({ profile }: PageProps) {
                         </div>
                       )}
                       <div>
-                        <Text size="sm" fw={700} mb="xs">
-                          Assigned stages
-                          {currentEnrollment.stageLevelName
-                            ? ` · ${currentEnrollment.stageLevelName}`
-                            : ''}
-                        </Text>
+                        <Group justify="space-between" gap="sm" mb="xs">
+                          <Text size="sm" fw={700}>
+                            Assigned stages
+                            {currentEnrollment.stageLevelName
+                              ? ` · ${currentEnrollment.stageLevelName}`
+                              : ''}
+                          </Text>
+                          {canPlace && (
+                            <Button
+                              variant="subtle"
+                              size="compact-sm"
+                              leftSection={<IconStairs size={16} />}
+                              onClick={() => setAssigning(true)}
+                            >
+                              {currentEnrollment.stages.length > 0
+                                ? 'Edit stages'
+                                : 'Assign stages'}
+                            </Button>
+                          )}
+                        </Group>
                         {currentEnrollment.stages.length > 0 ? (
                           <Group gap={6} wrap="wrap">
                             {currentEnrollment.stages.map((stage, index) => (
@@ -518,7 +561,40 @@ export default function LearnerShow({ profile }: PageProps) {
             </Stack>
           </Grid.Col>
         </Grid>
+
+        {canWithdraw && (
+          <Card withBorder padding="lg" radius="lg">
+            <Group justify="space-between" gap="md" wrap="wrap">
+              <div>
+                <Text fw={700}>Withdraw learner</Text>
+                <Text size="sm" c="dimmed">
+                  Takes {learner.name} off their class and every lesson from today. You can undo
+                  it from their sign-up.
+                </Text>
+              </div>
+              <Button
+                variant="outline"
+                color="red"
+                leftSection={<IconUserMinus size={16} />}
+                onClick={() => setWithdrawing(true)}
+              >
+                Withdraw learner
+              </Button>
+            </Group>
+          </Card>
+        )}
       </Stack>
+
+      <AssignStagesDrawer
+        learner={placement}
+        catalog={catalog}
+        opened={assigning}
+        onClose={() => setAssigning(false)}
+      />
+      <WithdrawModal
+        learner={withdrawing ? { id: learner.id, name: learner.name } : null}
+        onClose={() => setWithdrawing(false)}
+      />
     </Container>
   )
 }

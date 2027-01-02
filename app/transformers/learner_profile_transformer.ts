@@ -18,6 +18,7 @@ export type LearnerProfile = {
     medicalInfo: string
     swimmingExperience: string | null
     residentialLocation: string
+    offboarded: boolean
   }
   guardian: {
     name: string
@@ -31,7 +32,15 @@ export type LearnerProfile = {
     levelName: string
     stageName: string
     stageLevelName: string | null
-    stages: Array<{ name: string; status: string }>
+    stages: Array<{
+      levelStageId: number
+      name: string
+      levelId: number | null
+      levelName: string | null
+      position: number
+      status: 'upcoming' | 'current' | 'completed'
+    }>
+    signupLevel: { id: number; name: string }
     leadInstructor: string | null
     assistantInstructors: string[]
     class: {
@@ -187,9 +196,10 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
             concludedAt: DateTime | null
           }>
           enrollmentStages?: Array<{
-            status: string
+            levelStageId: number
+            status: 'upcoming' | 'current' | 'completed'
             position: number
-            levelStage?: { name: string; level?: { name: string } }
+            levelStage?: { name: string; levelId: number; level?: { name: string } }
           }>
         }
       | undefined
@@ -213,6 +223,7 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
         medicalInfo: this.resource.medicalInfo,
         swimmingExperience: this.resource.swimmingExperience,
         residentialLocation: this.resource.residentialLocation,
+        offboarded: Boolean(this.resource.offboardedAt),
       },
       guardian: preloaded.signup
         ? {
@@ -232,9 +243,18 @@ export default class LearnerProfileTransformer extends BaseTransformer<Learner> 
             stageLevelName:
               (currentPreloaded?.enrollmentStages ?? [])[0]?.levelStage?.level?.name ?? null,
             stages: (currentPreloaded?.enrollmentStages ?? []).map((stage) => ({
+              levelStageId: stage.levelStageId,
               name: stage.levelStage?.name ?? 'Stage',
+              levelId: stage.levelStage?.levelId ?? null,
+              levelName: stage.levelStage?.level?.name ?? null,
+              position: stage.position,
               status: stage.status,
             })),
+            // The level the learner signed up for, where Assign stages starts.
+            signupLevel: {
+              id: currentEnrollment.levelId,
+              name: currentPreloaded?.level?.name ?? '',
+            },
             leadInstructor: this.currentStageInstructors.lead,
             assistantInstructors: this.currentStageInstructors.assistants,
             class: swimmingClass

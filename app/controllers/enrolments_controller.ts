@@ -3,8 +3,8 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import Enrollment from '#models/enrollment'
 import Membership from '#models/membership'
-import Program from '#models/program'
 import School from '#models/school'
+import { stageCatalog } from '#services/stage_catalog'
 import SwimYear from '#models/swim_year'
 import LearnerEnrolmentService from '#services/learner_enrolment_service'
 import EnrollmentStageService from '#services/enrollment_stage_service'
@@ -110,20 +110,6 @@ export default class EnrolmentsController {
       })
     }
 
-    // The school's curriculum catalog for the Program → Level → Stage picker.
-    const programs = await Program.query()
-      .withScopes((scopes) => scopes.forOrganisation(school.organisationId))
-      .withScopes((scopes) => scopes.active())
-      .preload('levels', (levelQuery) =>
-        levelQuery
-          .preload('schoolLevelSettings', (settingsQuery) =>
-            settingsQuery.where('schoolId', school.id)
-          )
-          .preload('stages', (stagesQuery) => stagesQuery.orderBy('position'))
-          .orderBy('id')
-      )
-      .orderBy('name')
-
     const enrollments = await enrollmentsQuery
     const planSummaries = await summarizePlans(
       school.id,
@@ -136,21 +122,7 @@ export default class EnrolmentsController {
     return inertia.render('enrolment/index', {
       schoolName: school.name,
       swimYear: { id: swimYear.id, name: swimYear.name },
-      catalog: programs.map((program) => ({
-        id: program.id,
-        name: program.name,
-        levels: program.levels
-          .filter((level) => (level.schoolLevelSettings?.[0]?.available ?? true) !== false)
-          .map((level) => ({
-            id: level.id,
-            name: level.name,
-            stages: (level.stages ?? []).map((stage) => ({
-              id: stage.id,
-              name: stage.name,
-              position: stage.position,
-            })),
-          })),
-      })),
+      catalog: await stageCatalog(school),
       learners: enrollments.map((enrollment) => ({
         id: enrollment.learnerId,
         enrollmentId: enrollment.id,
@@ -222,7 +194,7 @@ export default class EnrolmentsController {
       }
       throw error
     }
-    return response.redirect().toRoute('enrolment.index')
+    return response.redirect().back()
   }
 
   /** Remove all of a learner's stage assignments (undo). */
@@ -245,7 +217,7 @@ export default class EnrolmentsController {
       }
       throw error
     }
-    return response.redirect().toRoute('enrolment.index')
+    return response.redirect().back()
   }
 
   /** Mark the learner's current stage complete and advance to the next. */
