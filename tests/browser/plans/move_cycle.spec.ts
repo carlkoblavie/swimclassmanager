@@ -89,31 +89,6 @@ test.group('Mid-cycle purchases', (group) => {
     return truncate
   })
 
-  test('"Move to next cycle" on the learner page moves the plan and its payment', async ({
-    visit,
-    route,
-    browserContext,
-    assert,
-  }) => {
-    const { manager, next, learner, plan } = await setup()
-    await browserContext.loginAs(manager)
-
-    const page = await visit(route('learners.show', { id: learner.id }))
-    await page.assertVisible(page.getByText('Cycle Two · Half'))
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Move to next cycle' }).click()
-
-    await page.assertVisible(page.getByText('Plan moved to Cycle Three.').first())
-    await page.assertVisible(page.getByText('Cycle Three · Half'))
-    await plan.refresh()
-    assert.equal(plan.termId, next.id)
-    const payments = await TermPayment.query().where('enrollmentId', plan.enrollmentId)
-    assert.deepEqual(
-      payments.map((payment) => payment.termId),
-      [next.id]
-    )
-  })
-
   test('make-up lessons can be scheduled past the class’s lessons for the cycle', async ({
     visit,
     route,

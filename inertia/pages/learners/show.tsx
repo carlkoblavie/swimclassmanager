@@ -1,9 +1,7 @@
 import { Link } from '@adonisjs/inertia/react'
-import { router } from '@inertiajs/react'
 import {
   Anchor,
   Avatar,
-  Badge,
   Box,
   Button,
   Card,
@@ -22,8 +20,7 @@ import { useState } from 'react'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 import PlanUsage from '~/components/plans/plan_usage'
-import { urlFor } from '~/client'
-import { Guard, useCan } from '~/utils/permissions'
+import { useCan } from '~/utils/permissions'
 import {
   AssignStagesDrawer,
   WithdrawModal,
@@ -49,7 +46,7 @@ function paymentLabel(status: 'paid' | 'part_paid' | 'pending') {
 }
 
 function lessonStatusColor(status: 'upcoming' | 'taught') {
-  return status === 'taught' ? 'teal' : 'gray'
+  return status === 'taught' ? 'teal.7' : 'dimmed'
 }
 
 function SummaryCell({
@@ -220,38 +217,12 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
                             Plan lessons
                           </Text>
                           <Stack gap="xs">
-                            {currentEnrollment.plans.map((plan, index) => (
+                            {currentEnrollment.plans.map((plan) => (
                               <div key={plan.id}>
                                 <Group justify="space-between" gap="xs">
                                   <Text size="sm" fw={600}>
                                     {plan.cycleName} · {plan.name}
                                   </Text>
-                                  {/* Only the latest plan can move on: a later one holds the next cycle. */}
-                                  {index === 0 && (
-                                    <Guard for="enrolment.place">
-                                      <Button
-                                        size="compact-xs"
-                                        variant="subtle"
-                                        onClick={() => {
-                                          if (
-                                            confirm(
-                                              `Move ${plan.name} and its payment from ${plan.cycleName} to the next cycle?`
-                                            )
-                                          ) {
-                                            router.patch(
-                                              urlFor('enrollment_plans.move_cycle', {
-                                                id: plan.id,
-                                              }),
-                                              {},
-                                              { preserveScroll: true }
-                                            )
-                                          }
-                                        }}
-                                      >
-                                        Move to next cycle
-                                      </Button>
-                                    </Guard>
-                                  )}
                                 </Group>
                                 <PlanUsage
                                   usage={{ name: plan.name, ...plan.usage }}
@@ -284,24 +255,30 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
                           )}
                         </Group>
                         {currentEnrollment.stages.length > 0 ? (
-                          <Group gap={6} wrap="wrap">
+                          <Text size="sm">
                             {currentEnrollment.stages.map((stage, index) => (
-                              <Badge
-                                key={`${stage.name}-${index}`}
-                                color={
-                                  stage.status === 'completed'
-                                    ? 'teal'
-                                    : stage.status === 'current'
-                                      ? 'blue'
-                                      : 'gray'
-                                }
-                                variant={stage.status === 'current' ? 'filled' : 'light'}
-                                radius="sm"
-                              >
-                                {stage.name}
-                              </Badge>
+                              <span key={`${stage.name}-${index}`}>
+                                {index > 0 && (
+                                  <Text span c="dimmed">
+                                    {' · '}
+                                  </Text>
+                                )}
+                                <Text
+                                  span
+                                  fw={stage.status === 'current' ? 700 : 500}
+                                  c={
+                                    stage.status === 'completed'
+                                      ? 'teal.7'
+                                      : stage.status === 'current'
+                                        ? 'blue.7'
+                                        : 'gray.7'
+                                  }
+                                >
+                                  {stage.name}
+                                </Text>
+                              </span>
                             ))}
-                          </Group>
+                          </Text>
                         ) : (
                           <Text c="dimmed" size="sm">
                             Not assigned to any stages yet.
@@ -366,9 +343,9 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
                       </Group>
                       <Group gap="xl">
                         <Text c="dimmed">{lesson.durationMinutes} min</Text>
-                        <Badge variant="light" color={lessonStatusColor(lesson.status)}>
+                        <Text size="sm" fw={600} c={lessonStatusColor(lesson.status)}>
                           {lesson.status === 'taught' ? 'Taught' : 'Upcoming'}
-                        </Badge>
+                        </Text>
                       </Group>
                     </Group>
                   ))
@@ -568,8 +545,8 @@ export default function LearnerShow({ profile, catalog }: PageProps) {
               <div>
                 <Text fw={700}>Withdraw learner</Text>
                 <Text size="sm" c="dimmed">
-                  Takes {learner.name} off their class and every lesson from today. You can undo
-                  it from their sign-up.
+                  Takes {learner.name} off their class and every lesson from today. You can undo it
+                  from their sign-up.
                 </Text>
               </div>
               <Button
