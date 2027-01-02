@@ -8,7 +8,15 @@ import {
   findLearners,
   viewLessons,
 } from '#services/agent_read_tools'
-import { BULK_LIMIT, addPlans, assignStages, listPlans } from '#services/agent_write_tools'
+import {
+  BULK_LIMIT,
+  addPlans,
+  assignStages,
+  listPlans,
+  pauseLearners,
+  resumeLearners,
+  withdrawLearners,
+} from '#services/agent_write_tools'
 
 /** A tool result as JSON text plus structured content; refusals come back as tool errors. */
 async function reply(run: () => Promise<Record<string, unknown>>) {
@@ -213,6 +221,88 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
               throughStage: item.through_stage,
             })),
           },
+          input.confirmation_id
+        )
+      )
+  )
+
+  server.registerTool(
+    'pause_learner',
+    {
+      title: 'Pause learners',
+      description:
+        "Pause learners' enrolments, as Pause does on the Enrolment page (administrators only). " +
+        'Paused learners leave registers, rosters and the Dashboard but keep their plan, stages, ' +
+        'credits and debt. reason and resume_on (a date like 2027-02-15) are optional; the date is a ' +
+        `reminder only. Enrolment ids come from find_learners, at most ${BULK_LIMIT}. ` +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        enrolment_ids: z.array(z.number().int().positive()).min(1).max(BULK_LIMIT),
+        reason: z.string().max(500).optional(),
+        resume_on: z.string().max(10).optional(),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (input) =>
+      reply(() =>
+        pauseLearners(
+          grant,
+          { enrolmentIds: input.enrolment_ids, reason: input.reason, resumeOn: input.resume_on },
+          input.confirmation_id
+        )
+      )
+  )
+
+  server.registerTool(
+    'resume_learner',
+    {
+      title: 'Resume learners',
+      description:
+        'Resume paused learners, putting them back on registers, rosters and the Dashboard ' +
+        `(administrators only). Enrolment ids come from find_learners with status "paused", at most ${BULK_LIMIT}. ` +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        enrolment_ids: z.array(z.number().int().positive()).min(1).max(BULK_LIMIT),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (input) =>
+      reply(() =>
+        resumeLearners(grant, { enrolmentIds: input.enrolment_ids }, input.confirmation_id)
+      )
+  )
+
+  server.registerTool(
+    'withdraw_learner',
+    {
+      title: 'Withdraw learners',
+      description:
+        'Withdraw (offboard) learners who are leaving the school, as Withdraw learner does on the ' +
+        'website (administrators only). They leave every class and their lessons from today on; ' +
+        'anything they owe stays on Finance; Undo offboarding on the website reverses it. The preview ' +
+        'shows what each still owes and how many upcoming lessons they come off; say both to the ' +
+        `member. Learner ids come from find_learners, at most ${BULK_LIMIT}; reason is optional. ` +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        learner_ids: z.array(z.number().int().positive()).min(1).max(BULK_LIMIT),
+        reason: z.string().max(500).optional(),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async (input) =>
+      reply(() =>
+        withdrawLearners(
+          grant,
+          { learnerIds: input.learner_ids, reason: input.reason },
           input.confirmation_id
         )
       )

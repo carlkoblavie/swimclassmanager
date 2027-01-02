@@ -12,7 +12,9 @@ import Program from '#models/program'
 import type Membership from '#models/membership'
 import { AgentToolError } from '#services/agent_read_tools'
 import CustomerPurchaseService from '#services/customer_purchase_service'
+import EnrollmentPauseService from '#services/enrollment_pause_service'
 import EnrollmentStageService from '#services/enrollment_stage_service'
+import LearnerEnrolmentService from '#services/learner_enrolment_service'
 import FinanceService, { formatMoney } from '#services/finance_service'
 import PlanCatalogLookup from '#services/plan_catalog_lookup'
 import { permissions } from '#start/permissions'
@@ -565,4 +567,295 @@ export async function addPlans(
     })
   }
   return { done, skipped }
+}
+
+/** One learner in a batch change: what the preview shows, why it's skipped, or how to run it. */
+type BatchItem = {
+  view: { learner: string | null } & Record<string, unknown>
+  skip?: string
+  run: () => Promise<void>
+}
+
+/**
+ * The preview-then-confirm flow for tools that change learners one at a time. Without a
+ * confirmation id it returns the preview; with one it plans again (the website may have
+ * changed things since), runs what is still allowed, and writes one action log line.
+ */
+async function confirmedBatch(options: {
+  grant: AgentGrant
+  tool: string
+  request: unknown
+  confirmationId?: string
+  plan: () => Promise<BatchItem[]>
+  verb: string
+  previewNote: string
+}) {
+  const { grant, tool, request, confirmationId, plan, verb } = options
+  if (!confirmationId) {
+    const items = await plan()
+    const changes = items.filter((item) => !item.skip).map((item) => item.view)
+    const skipped = items
+      .filter((item) => item.skip)
+      .map((item) => ({ ...item.view, reason: item.skip }))
+    const preview = { preview: true, changes, skipped, whatHappens: options.previewNote }
+    if (changes.length === 0) {
+      return { ...preview, note: 'Nothing to change, so no confirmation.' }
+    }
+    return {
+      ...preview,
+      confirmationId: await issuePreview(grant, tool, request),
+      expiresInMinutes: PREVIEW_MINUTES,
+      instruction: CONFIRM_INSTRUCTION,
+    }
+  }
+
+  await redeemPreview(grant, tool, request, confirmationId)
+  const done: BatchItem['view'][] = []
+  const skipped: Array<BatchItem['view'] & { reason: string }> = []
+  for (const item of await plan()) {
+    if (item.skip) {
+      skipped.push({ ...item.view, reason: item.skip })
+      continue
+    }
+    try {
+      await item.run()
+      done.push(item.view)
+    } catch (error) {
+      if (!(error instanceof EnrollmentException)) throw error
+      skipped.push({ ...item.view, reason: error.message })
+    }
+  }
+  if (done.length > 0) {
+    await AgentAction.create({
+      agentGrantId: grant.id,
+      membershipId: grant.membership.id,
+      tool,
+      summary: `${verb}: ${done.map((item) => item.learner).join(', ')}`,
+    })
+  }
+  return { done, skipped }
+}
+
+async function requirePermission(
+  membership: Membership,
+  key: 'enrolment.pause' | 'learner.offboard',
+  message: string
+) {
+  const access = await permissions.createAccessFor(membership)
+  if (!access.permissions().includes(key)) {
+    throw new AgentToolError(message)
+  }
+}
+
+function uniqueIds(ids: number[], what: string) {
+  const unique = [...new Set(ids)]
+  if (unique.length > BULK_LIMIT) {
+    throw new AgentToolError(`${what} at most ${BULK_LIMIT} learners at a time.`)
+  }
+  return unique.toSorted((a, b) => a - b)
+}
+
+/** The school's enrolments with these ids, with what a pause or resume preview names. */
+function enrolmentsForPause(schoolId: number, ids: number[]) {
+  return Enrollment.query()
+    .where('schoolId', schoolId)
+    .whereIn('id', ids)
+    .preload('learner')
+    .preload('level')
+    .preload('enrollmentStages', (stageQuery) =>
+      stageQuery.preload('levelStage').orderBy('position')
+    )
+}
+
+function pauseView(enrolmentId: number, enrollment: Enrollment | undefined) {
+  return {
+    enrolmentId,
+    learner: enrollment
+      ? `${enrollment.learner.firstName} ${enrollment.learner.lastName}`.trim()
+      : null,
+    level: enrollment?.level?.name ?? null,
+    stages: (enrollment?.enrollmentStages ?? [])
+      .map((stage) => stage.levelStage?.name)
+      .filter(Boolean),
+  }
+}
+
+export type PauseRequest = { enrolmentIds: number[]; reason?: string; resumeOn?: string }
+
+/** pause_learner: pauses enrolments as Pause does on the Enrolment page (admins only). */
+export async function pauseLearners(
+  grant: AgentGrant,
+  request: PauseRequest,
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  await requirePermission(
+    membership,
+    'enrolment.pause',
+    'Only an administrator can pause learners.'
+  )
+  const ids = uniqueIds(request.enrolmentIds, 'Pause')
+  const reason = request.reason?.trim() || null
+  const resumeOn = request.resumeOn ? DateTime.fromISO(request.resumeOn) : null
+  if (resumeOn && (!resumeOn.isValid || resumeOn < DateTime.now().startOf('day'))) {
+    throw new AgentToolError('resume_on must be a date from today onwards, like 2027-02-15.')
+  }
+  const service = new EnrollmentPauseService()
+  return confirmedBatch({
+    grant,
+    tool: 'pause_learner',
+    request: { ids, reason, resumeOn: resumeOn?.toISODate() ?? null },
+    confirmationId,
+    verb: `Paused${reason ? ` (${reason})` : ''}${resumeOn ? ` until ${resumeOn.toFormat('d LLL yyyy')}` : ''}`,
+    previewNote:
+      'Paused learners leave registers, class rosters and the Dashboard, and no attendance ' +
+      'alerts are raised for them. They keep their plan, stages, credits and anything they owe. ' +
+      `${resumeOn ? `The return date, ${resumeOn.toFormat('d LLL yyyy')}, is a reminder only: ` : ''}` +
+      'nobody is resumed automatically, and credits still expire at the end of the swim year.',
+    plan: async () => {
+      const enrollments = await enrolmentsForPause(membership.schoolId, ids)
+      return ids.map((id): BatchItem => {
+        const enrollment = enrollments.find((candidate) => candidate.id === id)
+        const view = pauseView(id, enrollment)
+        const run = async () => {
+          await service.pause(membership.schoolId, {
+            enrollmentId: id,
+            reason,
+            resumeOn: resumeOn?.toISODate() ?? null,
+          })
+        }
+        if (!enrollment) return { view, run, skip: 'No enrolment with this id at this school.' }
+        if (
+          enrollment.status !== EnrollmentStatus.ACTIVE &&
+          enrollment.status !== EnrollmentStatus.PENDING
+        ) {
+          return { view, run, skip: `Not enrolled (${enrollment.status}).` }
+        }
+        if (enrollment.pausedAt) return { view, run, skip: 'Already paused.' }
+        return { view, run }
+      })
+    },
+  })
+}
+
+/** resume_learner: brings paused learners back onto registers and the Dashboard. */
+export async function resumeLearners(
+  grant: AgentGrant,
+  request: { enrolmentIds: number[] },
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  await requirePermission(
+    membership,
+    'enrolment.pause',
+    'Only an administrator can resume learners.'
+  )
+  const ids = uniqueIds(request.enrolmentIds, 'Resume')
+  const service = new EnrollmentPauseService()
+  return confirmedBatch({
+    grant,
+    tool: 'resume_learner',
+    request: { ids },
+    confirmationId,
+    verb: 'Resumed',
+    previewNote:
+      'Resumed learners go back on their registers, class rosters and the Dashboard, with the ' +
+      'plan, stages and credits they had.',
+    plan: async () => {
+      const enrollments = await enrolmentsForPause(membership.schoolId, ids)
+      return ids.map((id): BatchItem => {
+        const enrollment = enrollments.find((candidate) => candidate.id === id)
+        const view = {
+          ...pauseView(id, enrollment),
+          pausedSince: enrollment?.pausedAt?.toFormat('d LLL yyyy') ?? null,
+          ...(enrollment?.pauseReason ? { pauseReason: enrollment.pauseReason } : {}),
+        }
+        const run = async () => {
+          await service.resume(membership.schoolId, id)
+        }
+        if (!enrollment) return { view, run, skip: 'No enrolment with this id at this school.' }
+        if (!enrollment.pausedAt) return { view, run, skip: 'Not paused.' }
+        return { view, run }
+      })
+    },
+  })
+}
+
+/**
+ * withdraw_learner: offboards learners leaving the school, as Withdraw learner does on the
+ * website (admins only). Their debt stays on Finance, and Undo offboarding reverses it.
+ */
+export async function withdrawLearners(
+  grant: AgentGrant,
+  request: { learnerIds: number[]; reason?: string },
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  await requirePermission(
+    membership,
+    'learner.offboard',
+    'Only an administrator can withdraw learners.'
+  )
+  const ids = uniqueIds(request.learnerIds, 'Withdraw')
+  const reason = request.reason?.trim() || null
+  const service = new LearnerEnrolmentService()
+  return confirmedBatch({
+    grant,
+    tool: 'withdraw_learner',
+    request: { ids, reason },
+    confirmationId,
+    verb: `Withdrew${reason ? ` (${reason})` : ''}`,
+    previewNote:
+      'Withdrawn learners leave every class list, register and the Dashboard, and come off ' +
+      'their lessons from today on. Past lessons, attendance and notes stay. Anything they owe ' +
+      "stays owed and shows under Finance's Withdrawn filter. When nobody else on the family's " +
+      'sign-up is staying, the sign-up closes. Undo offboarding on the website reverses it.',
+    plan: async () => {
+      const learners = await Learner.query()
+        .whereIn('id', ids)
+        .whereHas('signup', (signupQuery) => signupQuery.where('schoolId', membership.schoolId))
+        .preload('signup', (signupQuery) => signupQuery.preload('learners'))
+        .preload('enrollments', (enrollmentQuery) =>
+          enrollmentQuery
+            .whereIn('status', [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING])
+            .preload('level')
+            .preload('lessons', (lessonQuery) =>
+              lessonQuery.where('date', '>=', DateTime.now().toISODate()!)
+            )
+        )
+      const lines = learners.length
+        ? await new FinanceService().learnerLines(
+            membership.schoolId,
+            learners.map((learner) => learner.id)
+          )
+        : []
+      return ids.map((id): BatchItem => {
+        const learner = learners.find((candidate) => candidate.id === id)
+        const owes = lines
+          .filter((line) => line.learnerId === id)
+          .reduce((total, line) => total + line.balance, 0)
+        const familyStaying = learner?.signup.learners.filter(
+          (other) => !other.offboardedAt && !ids.includes(other.id)
+        )
+        const view = {
+          learnerId: id,
+          learner: learner ? `${learner.firstName} ${learner.lastName}`.trim() : null,
+          family: learner?.signup.contactName ?? null,
+          levels: (learner?.enrollments ?? []).map((enrollment) => enrollment.level?.name),
+          upcomingLessonsRemoved: (learner?.enrollments ?? []).reduce(
+            (total, enrollment) => total + enrollment.lessons.length,
+            0
+          ),
+          stillOwes: formatMoney(owes),
+          ...(familyStaying?.length === 0 ? { familySignupCloses: true } : {}),
+        }
+        const run = async () => {
+          await service.offboard(membership.schoolId, id, reason)
+        }
+        if (!learner) return { view, run, skip: 'No learner with this id at this school.' }
+        if (learner.offboardedAt) return { view, run, skip: 'Already withdrawn.' }
+        return { view, run }
+      })
+    },
+  })
 }

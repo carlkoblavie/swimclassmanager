@@ -8,6 +8,7 @@ import { SwimmingClassFactory } from '#database/factories/swimming_class_factory
 import ClassLesson from '#models/class_lesson'
 import Enrollment from '#models/enrollment'
 import EnrollmentStage from '#models/enrollment_stage'
+import Learner from '#models/learner'
 import LevelStage from '#models/level_stage'
 import Plan from '#models/plan'
 import Purchase from '#models/purchase'
@@ -18,7 +19,13 @@ import AgentGrant from '#models/agent_grant'
 import Membership from '#models/membership'
 import AgentAuthService from '#services/agent_auth_service'
 import { AgentToolError } from '#services/agent_read_tools'
-import { addPlans, assignStages } from '#services/agent_write_tools'
+import {
+  addPlans,
+  assignStages,
+  pauseLearners,
+  resumeLearners,
+  withdrawLearners,
+} from '#services/agent_write_tools'
 import StageInstructor from '#models/stage_instructor'
 import { findLearners, viewLessons } from '#services/agent_read_tools'
 import {
@@ -32,6 +39,7 @@ import {
 } from '#tests/helpers'
 import { ClassInstructorRole } from '#values/class_instructor_role'
 import { EnrollmentStageStatus } from '#values/enrollment_stage_status'
+import { EnrollmentStatus } from '#values/enrollment_status'
 import { RoleName } from '#values/role'
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
@@ -381,5 +389,78 @@ test.group('Agent write tools', (group) => {
     assert.lengthOf(again.changes, 0)
     assert.equal(again.skipped[0].reason, `Already has a plan for ${term.name}.`)
     assert.lengthOf(await TermPayment.query().where('enrollmentId', enrollment.id), 1)
+  })
+
+  test('pause, resume and withdraw preview first; withdrawing drops upcoming lessons only', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const membership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { swimYear, term } = await seedSwimYear(school)
+    const linked = await seedLinkedLevel(school, { stageNames: ['Starter'] })
+    const swimmingClass = await SwimmingClassFactory.merge({
+      schoolId: school.id,
+      termId: term.id,
+      levelId: linked.level.id,
+      levelStageId: linked.levelStages[0].id,
+      curriculumClassId: linked.curriculumClasses[0][0].id,
+    }).create()
+    const today = DateTime.now().setZone('Africa/Accra').startOf('day')
+    const [past, upcoming] = await Promise.all(
+      [-7, 7].map((days) =>
+        ClassLesson.create({
+          swimmingClassId: swimmingClass.id,
+          termId: term.id,
+          date: today.plus({ days }),
+        })
+      )
+    )
+    const { learner, enrollment } = await seedEnrolledChild({
+      school,
+      levelId: linked.level.id,
+      swimYearId: swimYear.id,
+      termId: term.id,
+      firstName: 'Ama',
+    })
+    await enrollment.related('lessons').attach([past.id, upcoming.id])
+    const grant = await grantFor(membership)
+    type Preview = { changes: Array<Record<string, unknown>>; confirmationId: string }
+
+    const pauseRequest = {
+      enrolmentIds: [enrollment.id],
+      resumeOn: today.plus({ days: 30 }).toISODate()!,
+    }
+    const pause = (await pauseLearners(grant, pauseRequest)) as Preview
+    await enrollment.refresh()
+    assert.isNull(enrollment.pausedAt)
+    await pauseLearners(grant, pauseRequest, pause.confirmationId)
+    await enrollment.refresh()
+    assert.isNotNull(enrollment.pausedAt)
+    assert.equal(enrollment.resumeOn?.toISODate(), pauseRequest.resumeOn)
+
+    const resume = (await resumeLearners(grant, { enrolmentIds: [enrollment.id] })) as Preview
+    await resumeLearners(grant, { enrolmentIds: [enrollment.id] }, resume.confirmationId)
+    await enrollment.refresh()
+    assert.isNull(enrollment.pausedAt)
+
+    const withdrawRequest = { learnerIds: [learner.id], reason: 'Moving away' }
+    const withdraw = (await withdrawLearners(grant, withdrawRequest)) as Preview
+    assert.equal(withdraw.changes[0].upcomingLessonsRemoved, 1)
+    const beforeWithdraw = await Learner.findOrFail(learner.id)
+    assert.isNull(beforeWithdraw.offboardedAt)
+    await withdrawLearners(grant, withdrawRequest, withdraw.confirmationId)
+    await enrollment.refresh()
+    assert.equal(enrollment.status, EnrollmentStatus.WITHDRAWN)
+    const booked = await enrollment.related('lessons').query()
+    assert.deepEqual(
+      booked.map((lesson) => lesson.id),
+      [past.id]
+    )
+    const logged = await AgentAction.query().orderBy('id')
+    assert.deepEqual(
+      logged.map((row) => row.tool),
+      ['pause_learner', 'resume_learner', 'withdraw_learner']
+    )
   })
 })
