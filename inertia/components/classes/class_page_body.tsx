@@ -1182,7 +1182,7 @@ export default function ClassPageBody({
                             : setEditingActivitiesLessonId(lesson.id)
                         }
                       >
-                        {isPlanned ? 'Edit plan' : 'Plan activities'}
+                        {isPlanned ? 'Edit activities' : 'Plan activities'}
                       </Button>
                     </Group>
                   )}
