@@ -8,7 +8,7 @@ import {
   findLearners,
   viewLessons,
 } from '#services/agent_read_tools'
-import { BULK_LIMIT, assignStages } from '#services/agent_write_tools'
+import { BULK_LIMIT, addPlans, assignStages, listPlans } from '#services/agent_write_tools'
 
 /** A tool result as JSON text plus structured content; refusals come back as tool errors. */
 async function reply(run: () => Promise<Record<string, unknown>>) {
@@ -66,6 +66,8 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
       description:
         "Search this swim year's learners and their families, as the Enrolment page lists them. " +
         'query matches learner or parent names, the parent email, or a phone number in any format. ' +
+        'Learners on a sign-up without a plan this swim year, such as imported ones, have status "no_plan" ' +
+        'and no enrolment id; add_plan puts them on a plan. ' +
         'Filter by level name, status, needs_stages (on a plan but no stages yet) or owes (still owes money, ' +
         'only for members who see Finance). Withdrawn learners appear only with status "withdrawn". ' +
         `Returns at most ${FIND_LIMIT} learners; "more" counts the rest, so narrow the search when it is above 0. ` +
@@ -73,7 +75,7 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
       inputSchema: {
         query: z.string().max(100).optional(),
         level: z.string().max(100).optional(),
-        status: z.enum(['pending', 'active', 'paused', 'withdrawn']).optional(),
+        status: z.enum(['no_plan', 'pending', 'active', 'paused', 'withdrawn']).optional(),
         needs_stages: z.boolean().optional(),
         owes: z.boolean().optional(),
       },
@@ -152,6 +154,64 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
             enrolmentIds: input.enrolment_ids,
             throughStage: input.through_stage,
             reassign: input.reassign ?? false,
+          },
+          input.confirmation_id
+        )
+      )
+  )
+
+  server.registerTool(
+    'list_plans',
+    {
+      title: 'List plans',
+      description:
+        'The plans on sale (as on the website), each with its plan id, level, program, price, lessons ' +
+        "per cycle and the level's stages in order, and the cycle add_plan bills. Use it to pick a " +
+        'plan id for add_plan.',
+      annotations: { readOnlyHint: true },
+    },
+    async () => reply(() => listPlans(membership))
+  )
+
+  server.registerTool(
+    'add_plan',
+    {
+      title: 'Add plan',
+      description:
+        'Put learners on a plan, as Add plan does in the Sign-ups drawer. This is "assign level": the ' +
+        "plan sets the learner's level and bills their family on its invoice for the cycle (no email " +
+        'goes to parents). A returning learner renews on their own level. Optionally pass ' +
+        "through_stage to also assign the level's stages from the first through that one, for learners " +
+        `without stages. Learner ids come from find_learners, plan ids from list_plans; at most ${BULK_LIMIT} ` +
+        'learners. Call it first without confirmation_id: it changes nothing and returns a preview ' +
+        'with prices, family totals, warnings such as debt from earlier cycles, and a confirmation_id. ' +
+        'Show the member the preview and wait for their yes in the chat, then call it again with the ' +
+        'same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        learners: z
+          .array(
+            z.object({
+              learner_id: z.number().int().positive(),
+              plan_id: z.string().min(1).max(60),
+              through_stage: z.string().min(1).max(100).optional(),
+            })
+          )
+          .min(1)
+          .max(BULK_LIMIT),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async (input) =>
+      reply(() =>
+        addPlans(
+          grant,
+          {
+            learners: input.learners.map((item) => ({
+              learnerId: item.learner_id,
+              planId: item.plan_id,
+              throughStage: item.through_stage,
+            })),
           },
           input.confirmation_id
         )

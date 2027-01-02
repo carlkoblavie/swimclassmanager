@@ -6,19 +6,27 @@ import { UserFactory } from '#database/factories/user_factory'
 import { DateTime } from 'luxon'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import ClassLesson from '#models/class_lesson'
+import Enrollment from '#models/enrollment'
 import EnrollmentStage from '#models/enrollment_stage'
+import LevelStage from '#models/level_stage'
+import Plan from '#models/plan'
+import Purchase from '#models/purchase'
+import Signup from '#models/signup'
+import TermPayment from '#models/term_payment'
 import AgentAction from '#models/agent_action'
 import AgentGrant from '#models/agent_grant'
 import Membership from '#models/membership'
 import AgentAuthService from '#services/agent_auth_service'
 import { AgentToolError } from '#services/agent_read_tools'
-import { assignStages } from '#services/agent_write_tools'
+import { addPlans, assignStages } from '#services/agent_write_tools'
 import StageInstructor from '#models/stage_instructor'
 import { findLearners, viewLessons } from '#services/agent_read_tools'
 import {
   joinSchool,
   seedEnrolledChild,
   seedLinkedLevel,
+  putLevelsOnSale,
+  seedCurriculum,
   seedRoles,
   seedSwimYear,
 } from '#tests/helpers'
@@ -212,6 +220,15 @@ test.group('Agent read tools', (group) => {
   })
 })
 
+/** A connection for the member, loaded the way the MCP endpoint loads it. */
+async function grantFor(membership: Membership) {
+  await new AgentAuthService().createTestToken(membership)
+  return AgentGrant.query()
+    .where('membershipId', membership.id)
+    .preload('membership', (memberQuery) => memberQuery.preload('roles').preload('school'))
+    .firstOrFail()
+}
+
 test.group('Agent write tools', (group) => {
   group.each.setup(async () => {
     const truncate = await testUtils.db().truncate()
@@ -246,11 +263,7 @@ test.group('Agent write tools', (group) => {
       startedAt: null,
       completedAt: null,
     })
-    await new AgentAuthService().createTestToken(membership)
-    const grant = await AgentGrant.query()
-      .where('membershipId', membership.id)
-      .preload('membership', (memberQuery) => memberQuery.preload('roles').preload('school'))
-      .firstOrFail()
+    const grant = await grantFor(membership)
     const request = {
       enrolmentIds: [ama.enrollment.id, kojo.enrollment.id],
       throughStage: 'improver',
@@ -301,5 +314,72 @@ test.group('Agent write tools', (group) => {
 
     await assert.rejects(() => assignStages(grant, request, confirmationId), AgentToolError)
     assert.lengthOf(await AgentAction.query().where('tool', 'assign_stages'), 1)
+  })
+
+  test('add_plan previews the bill, then puts an imported learner on the plan with stages, once', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const membership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    const { term } = await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    const [firstStage] = await LevelStage.query().where('levelId', level.id).orderBy('position')
+    // Like an imported family: a learner on the sign-up, but no plan or invoice.
+    const signup = await Signup.create({
+      schoolId: school.id,
+      contactName: 'Akua Boateng',
+      contactEmail: 'akua@example.com',
+      contactPhone: '0244000222',
+      whatsapp: null,
+    })
+    const efua = await signup.related('learners').create({
+      firstName: 'Efua',
+      lastName: 'Boateng',
+      dateOfBirth: DateTime.fromISO('2018-02-03'),
+      gender: 'Female',
+      nationality: 'Ghanaian',
+      residentialLocation: 'Accra',
+      medicalInfo: 'None',
+    })
+    const grant = await grantFor(membership)
+    const request = {
+      learners: [{ learnerId: efua.id, planId: plan.publicId, throughStage: firstStage.name }],
+    }
+
+    type Item = { learner: string; stages?: string[]; reason?: string }
+    const preview = (await addPlans(grant, request)) as {
+      changes: Item[]
+      confirmationId: string
+    }
+    assert.deepEqual(
+      preview.changes.map((item) => [item.learner, item.stages]),
+      [['Efua Boateng', [firstStage.name]]]
+    )
+    assert.isNull(await Enrollment.findBy('learnerId', efua.id))
+    assert.isNull(await Purchase.findBy('signupId', signup.id))
+
+    await addPlans(grant, request, preview.confirmationId)
+    const enrollment = await Enrollment.findByOrFail('learnerId', efua.id)
+    assert.equal(enrollment.levelId, level.id)
+    const payment = await TermPayment.findByOrFail('enrollmentId', enrollment.id)
+    assert.equal(payment.termId, term.id)
+    const purchase = await Purchase.findByOrFail('signupId', signup.id)
+    assert.equal(purchase.totalAmount, payment.amount)
+    assert.isNull(purchase.invoiceSentAt)
+    const stages = await EnrollmentStage.query().where('enrollmentId', enrollment.id)
+    assert.deepEqual(
+      stages.map((row) => row.levelStageId),
+      [firstStage.id]
+    )
+
+    // The confirmation is spent, and a new preview says she already has this cycle's plan.
+    await assert.rejects(() => addPlans(grant, request, preview.confirmationId), AgentToolError)
+    const again = (await addPlans(grant, request)) as { changes: Item[]; skipped: Item[] }
+    assert.lengthOf(again.changes, 0)
+    assert.equal(again.skipped[0].reason, `Already has a plan for ${term.name}.`)
+    assert.lengthOf(await TermPayment.query().where('enrollmentId', enrollment.id), 1)
   })
 })

@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import ClassLesson from '#models/class_lesson'
 import Enrollment from '#models/enrollment'
+import Learner from '#models/learner'
 import LessonAttendance from '#models/lesson_attendance'
 import type Membership from '#models/membership'
 import SwimYear from '#models/swim_year'
@@ -22,7 +23,7 @@ export const FIND_LIMIT = 25
 /** The longest span view_lessons covers in one call. */
 export const LESSON_SPAN_DAYS = 31
 
-export type LearnerStatusFilter = 'pending' | 'active' | 'paused' | 'withdrawn'
+export type LearnerStatusFilter = 'no_plan' | 'pending' | 'active' | 'paused' | 'withdrawn'
 
 export type FindLearnersInput = {
   query?: string
@@ -105,11 +106,33 @@ export async function findLearners(membership: Membership, input: FindLearnersIn
     .orderBy('createdAt', 'desc')
     .orderBy('id', 'desc')
 
+  // Learners on a sign-up with no enrolment this swim year, such as imported ones, have no plan
+  // yet. Instructors never see them: they aren't on anyone's stage.
+  const planless =
+    ownOnly || input.needsStages || input.level || (input.status && input.status !== 'no_plan')
+      ? []
+      : await Learner.query()
+          .whereHas('signup', (signupQuery) => signupQuery.where('schoolId', schoolId))
+          .whereNull('offboardedAt')
+          .whereDoesntHave('enrollments', (enrollmentQuery) =>
+            enrollmentQuery
+              .where('swimYearId', swimYear.id)
+              .whereNot('status', EnrollmentStatus.CANCELLED)
+          )
+          .preload('signup')
+          .orderBy('id', 'desc')
+  const rows = [
+    ...(input.status === 'no_plan' ? [] : enrollments).map((enrollment) => ({
+      learner: enrollment.learner,
+      enrollment: enrollment as Enrollment | null,
+    })),
+    ...planless.map((learner) => ({ learner, enrollment: null as Enrollment | null })),
+  ]
+
   const words = (input.query ?? '').toLowerCase().split(/\s+/).filter(Boolean)
   const queryPhone = phoneKey(input.query)
   const level = input.level?.trim().toLowerCase()
-  const matches = enrollments.filter((enrollment) => {
-    const { learner } = enrollment
+  const matches = rows.filter(({ learner, enrollment }) => {
     const signup = learner.signup
     if (words.length > 0) {
       const phoneMatch =
@@ -120,6 +143,7 @@ export async function findLearners(membership: Membership, input: FindLearnersIn
         .toLowerCase()
       if (!phoneMatch && !words.every((word) => text.includes(word))) return false
     }
+    if (!enrollment) return true
     if (level && !enrollment.level?.name.toLowerCase().includes(level)) return false
     if (input.status === 'paused' && !enrollment.pausedAt) return false
     if (
@@ -140,7 +164,7 @@ export async function findLearners(membership: Membership, input: FindLearnersIn
   if (seesMoney && matches.length > 0) {
     const lines = await new FinanceService().learnerLines(
       schoolId,
-      matches.map((enrollment) => enrollment.learnerId)
+      matches.map((row) => row.learner.id)
     )
     for (const line of lines) {
       balances.set(line.learnerId, (balances.get(line.learnerId) ?? 0) + line.balance)
@@ -148,26 +172,27 @@ export async function findLearners(membership: Membership, input: FindLearnersIn
   }
   const filtered =
     seesMoney && input.owes
-      ? matches.filter((enrollment) => (balances.get(enrollment.learnerId) ?? 0) > 0)
+      ? matches.filter((row) => (balances.get(row.learner.id) ?? 0) > 0)
       : matches
 
-  const learners = filtered.slice(0, FIND_LIMIT).map((enrollment) => {
-    const { learner } = enrollment
+  const learners = filtered.slice(0, FIND_LIMIT).map(({ learner, enrollment }) => {
     const signup = learner.signup
-    const plan = currentCyclePlan(enrollment.plans ?? [], enrollment.termId)
+    const plan = enrollment ? currentCyclePlan(enrollment.plans ?? [], enrollment.termId) : null
     const born = learner.dateOfBirth
     const age =
       born && born.year > 1900 ? Math.floor(DateTime.now().diff(born, 'years').years) : null
     return {
       learnerId: learner.id,
-      enrolmentId: enrollment.id,
+      enrolmentId: enrollment?.id ?? null,
       name: `${learner.firstName} ${learner.lastName}`.trim(),
       age,
-      level: enrollment.level?.name ?? null,
-      status: enrollment.pausedAt ? 'paused' : enrollment.status,
-      pausedUntil: enrollment.pausedAt ? (enrollment.resumeOn?.toISODate() ?? null) : null,
+      level: enrollment?.level?.name ?? null,
+      status: !enrollment ? 'no_plan' : enrollment.pausedAt ? 'paused' : enrollment.status,
+      pausedUntil: enrollment?.pausedAt ? (enrollment.resumeOn?.toISODate() ?? null) : null,
       plan: plan ? plan.plan.name : null,
-      stages: enrollment.enrollmentStages.map((stage) => stage.levelStage?.name).filter(Boolean),
+      stages: (enrollment?.enrollmentStages ?? [])
+        .map((stage) => stage.levelStage?.name)
+        .filter(Boolean),
       family: signup
         ? {
             signupId: signup.id,

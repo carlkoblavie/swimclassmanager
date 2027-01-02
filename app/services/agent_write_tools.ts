@@ -1,13 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto'
+import app from '@adonisjs/core/services/app'
 import { DateTime } from 'luxon'
+import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import EnrollmentException from '#exceptions/enrollment_exception'
 import AgentAction from '#models/agent_action'
 import type AgentGrant from '#models/agent_grant'
 import AgentPreview from '#models/agent_preview'
 import Enrollment from '#models/enrollment'
+import Learner from '#models/learner'
+import Program from '#models/program'
 import type Membership from '#models/membership'
 import { AgentToolError } from '#services/agent_read_tools'
+import CustomerPurchaseService from '#services/customer_purchase_service'
 import EnrollmentStageService from '#services/enrollment_stage_service'
+import FinanceService, { formatMoney } from '#services/finance_service'
+import PlanCatalogLookup from '#services/plan_catalog_lookup'
 import { permissions } from '#start/permissions'
 import { EnrollmentStatus } from '#values/enrollment_status'
 import { RoleName } from '#values/role'
@@ -264,6 +271,296 @@ export async function assignStages(
       tool: 'assign_stages',
       summary: `${done.some((item) => item.action === 'reassign') ? 'Assigned or reassigned' : 'Assigned'} stages: ${done
         .map((item) => `${item.learner} → ${item.stages.join(', ')}`)
+        .join('; ')}`,
+    })
+  }
+  return { done, skipped }
+}
+
+/** The plans the website sells and the cycle Add plan would bill, for list_plans. */
+export async function listPlans(membership: Membership) {
+  const school = membership.school
+  const [entries, cycle] = await Promise.all([
+    new PlanCatalogLookup().sellableEntries(school),
+    planCycleOrNull(school),
+  ])
+  const programs = await Program.query().whereIn('id', [
+    ...new Set(entries.map((entry) => entry.level.programId)),
+  ])
+  return {
+    billsFor: cycle ? `${cycle.term.name}, ${cycle.swimYear.name}` : null,
+    plans: entries.map((entry) => ({
+      planId: entry.publicId,
+      plan: entry.plan.name,
+      level: entry.level.name,
+      program: programs.find((program) => program.id === entry.level.programId)?.name ?? null,
+      price: formatMoney(entry.fee),
+      lessonsPerCycle: entry.lessonsPerCycle,
+      stages: (entry.level.stages ?? []).map((stage) => stage.name),
+    })),
+  }
+}
+
+async function planCycleOrNull(school: Membership['school']) {
+  try {
+    const purchases = await app.container.make(CustomerPurchaseService)
+    return await purchases.planCycle(school)
+  } catch (error) {
+    if (error instanceof CustomerPurchaseException) return null
+    throw error
+  }
+}
+
+export type AddPlanRequest = {
+  learners: Array<{ learnerId: number; planId: string; throughStage?: string }>
+}
+
+type PlanItem = {
+  learnerId: number
+  learner: string | null
+  signupId: number | null
+  family: string | null
+  planId: string
+  plan: string | null
+  level: string | null
+  price: string | null
+  fee: number
+  renewal: boolean
+  stages: string[]
+  stageIds: number[]
+  warnings: string[]
+  action: 'add' | 'skip'
+  reason?: string
+}
+
+/**
+ * Works out what add_plan would do for each learner, with the website's Add plan rules: the
+ * plan must be on sale, a learner gets one plan per cycle, a returning learner renews on their
+ * own level, and withdrawn learners need Undo offboarding first. Stages, when asked for, run
+ * from the level's first through the named one, and only for learners without stages yet.
+ */
+async function planAddPlans(membership: Membership, request: AddPlanRequest) {
+  const access = await permissions.createAccessFor(membership)
+  if (!access.permissions().includes('signup.view')) {
+    throw new AgentToolError('Your role cannot add plans.')
+  }
+  const school = membership.school
+  const cycle = await planCycleOrNull(school)
+  if (!cycle) {
+    throw new AgentToolError('There is no cycle left this swim year to bill a plan for.')
+  }
+  const learnerIds = request.learners.map((item) => item.learnerId)
+  const [entries, learners] = await Promise.all([
+    new PlanCatalogLookup().resolve(
+      school,
+      request.learners.map((item) => item.planId)
+    ),
+    Learner.query()
+      .whereIn('id', learnerIds)
+      .whereHas('signup', (signupQuery) => signupQuery.where('schoolId', school.id))
+      .preload('signup', (signupQuery) => signupQuery.preload('learners'))
+      .preload('enrollments', (enrollmentQuery) =>
+        enrollmentQuery
+          .where('swimYearId', cycle.swimYear.id)
+          .whereNot('status', EnrollmentStatus.CANCELLED)
+          .preload('level')
+          .preload('termPayments')
+          .preload('enrollmentStages')
+      ),
+  ])
+  // What each family still owes from earlier cycles, as a warning in the preview.
+  const familyLearnerIds = [
+    ...new Set(learners.flatMap((learner) => learner.signup.learners.map((other) => other.id))),
+  ]
+  const lines = familyLearnerIds.length
+    ? await new FinanceService().learnerLines(school.id, familyLearnerIds)
+    : []
+
+  const items = request.learners.map((asked): PlanItem => {
+    const learner = learners.find((candidate) => candidate.id === asked.learnerId)
+    const entry = entries.get(asked.planId)
+    const base: PlanItem = {
+      learnerId: asked.learnerId,
+      learner: learner ? `${learner.firstName} ${learner.lastName}`.trim() : null,
+      signupId: learner?.signupId ?? null,
+      family: learner?.signup.contactName ?? null,
+      planId: asked.planId,
+      plan: entry?.plan.name ?? null,
+      level: entry?.level.name ?? null,
+      price: entry ? formatMoney(entry.fee) : null,
+      fee: entry?.fee ?? 0,
+      renewal: false,
+      stages: [],
+      stageIds: [],
+      warnings: [],
+      action: 'add',
+    }
+    const skip = (reason: string): PlanItem => ({ ...base, action: 'skip', reason })
+    if (!learner) return skip('No learner with this id at this school.')
+    if (!entry) return skip('No plan on sale with this id. Use list_plans for the plans on sale.')
+    if (learner.offboardedAt) {
+      return skip('This learner has withdrawn. Undo offboarding on the website first.')
+    }
+    const enrollment = learner.enrollments[0]
+    if (enrollment?.termPayments.some((payment) => payment.termId === cycle.term.id)) {
+      return skip(`Already has a plan for ${cycle.term.name}.`)
+    }
+    if (enrollment && enrollment.levelId !== entry.level.id) {
+      return skip(
+        `Is on ${enrollment.level.name}, so renew them on a ${enrollment.level.name} plan.`
+      )
+    }
+    const item = { ...base, renewal: Boolean(enrollment) }
+    if (asked.throughStage) {
+      const stages = entry.level.stages ?? []
+      const through = stages.findIndex(
+        (stage) => normalise(stage.name) === normalise(asked.throughStage!)
+      )
+      if (through === -1) {
+        return skip(
+          `${entry.level.name} has no stage called "${asked.throughStage}". Its stages, in order: ${stages.map((stage) => stage.name).join(', ') || 'none'}.`
+        )
+      }
+      if (enrollment && enrollment.enrollmentStages.length > 0) {
+        item.warnings.push('Already has stages, so they stay as they are.')
+      } else {
+        item.stages = stages.slice(0, through + 1).map((stage) => stage.name)
+        item.stageIds = stages.slice(0, through + 1).map((stage) => stage.id)
+      }
+    }
+    const earlier = lines
+      .filter(
+        (line) =>
+          line.signupId === learner.signupId && line.termId !== cycle.term.id && line.balance > 0
+      )
+      .reduce((total, line) => total + line.balance, 0)
+    if (earlier > 0) {
+      item.warnings.push(`The family still owes ${formatMoney(earlier)} from earlier cycles.`)
+    }
+    return item
+  })
+  return { cycle, items }
+}
+
+function describePlan(item: PlanItem) {
+  return {
+    learnerId: item.learnerId,
+    learner: item.learner,
+    family: item.family,
+    plan: item.plan,
+    level: item.level,
+    price: item.price,
+    ...(item.renewal ? { renewal: true } : {}),
+    ...(item.stages.length ? { stages: item.stages } : {}),
+    ...(item.warnings.length ? { warnings: [...new Set(item.warnings)] } : {}),
+    ...(item.reason ? { reason: item.reason } : {}),
+  }
+}
+
+/**
+ * add_plan: puts learners on plans, which sets their level and bills their family on its invoice
+ * for the cycle, as Add plan does in the Sign-ups drawer, then assigns any stages asked for. No
+ * invoice is emailed. Previews first, like assign_stages.
+ */
+export async function addPlans(
+  grant: AgentGrant,
+  request: AddPlanRequest,
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  const byLearner = new Map(request.learners.map((item) => [item.learnerId, item]))
+  if (byLearner.size !== request.learners.length) {
+    throw new AgentToolError('Each learner can appear only once.')
+  }
+  if (byLearner.size > BULK_LIMIT) {
+    throw new AgentToolError(`Add plans for at most ${BULK_LIMIT} learners at a time.`)
+  }
+  const normalised = request.learners
+    .map((item) => [item.learnerId, item.planId, normalise(item.throughStage ?? '')])
+    .toSorted((a, b) => Number(a[0]) - Number(b[0]))
+
+  if (!confirmationId) {
+    const { cycle, items } = await planAddPlans(membership, request)
+    const changes = items.filter((item) => item.action === 'add')
+    const totals = new Map<string, number>()
+    for (const item of changes) {
+      const key = item.family ?? 'Unknown family'
+      totals.set(key, (totals.get(key) ?? 0) + item.fee)
+    }
+    const preview = {
+      preview: true,
+      cycle: `${cycle.term.name}, ${cycle.swimYear.name}`,
+      changes: changes.map(describePlan),
+      skipped: items.filter((item) => item.action === 'skip').map(describePlan),
+      familyTotals: [...totals].map(([family, total]) => ({ family, adds: formatMoney(total) })),
+      billing:
+        "Each family's plans join its open invoice for this cycle if it hasn't been sent, else a new invoice. No email goes to parents.",
+    }
+    if (changes.length === 0) {
+      return { ...preview, note: 'Nothing to change, so no confirmation.' }
+    }
+    return {
+      ...preview,
+      confirmationId: await issuePreview(grant, 'add_plan', normalised),
+      expiresInMinutes: PREVIEW_MINUTES,
+      instruction: CONFIRM_INSTRUCTION,
+    }
+  }
+
+  await redeemPreview(grant, 'add_plan', normalised, confirmationId)
+  // Plan again: something may have changed on the website since the preview.
+  const { cycle, items } = await planAddPlans(membership, request)
+  const purchases = await app.container.make(CustomerPurchaseService)
+  const stagesService = new EnrollmentStageService()
+  const done: ReturnType<typeof describePlan>[] = []
+  const skipped = items.filter((item) => item.action === 'skip').map(describePlan)
+  const families = new Map<number, PlanItem[]>()
+  for (const item of items.filter((candidate) => candidate.action === 'add')) {
+    families.set(item.signupId!, [...(families.get(item.signupId!) ?? []), item])
+  }
+  for (const [signupId, familyItems] of families) {
+    try {
+      await purchases.addPlans(
+        membership.school,
+        signupId,
+        familyItems.map((item) => ({ learnerId: item.learnerId, planPublicId: item.planId }))
+      )
+    } catch (error) {
+      if (!(error instanceof CustomerPurchaseException)) throw error
+      skipped.push(...familyItems.map((item) => ({ ...describePlan(item), reason: error.message })))
+      continue
+    }
+    for (const item of familyItems) {
+      if (item.stageIds.length > 0) {
+        const enrollment = await Enrollment.query()
+          .where('learnerId', item.learnerId)
+          .where('swimYearId', cycle.swimYear.id)
+          .whereNot('status', EnrollmentStatus.CANCELLED)
+          .firstOrFail()
+        try {
+          await stagesService.assignStages(membership.school, {
+            enrollmentId: enrollment.id,
+            levelStageIds: item.stageIds,
+          })
+        } catch (error) {
+          if (!(error instanceof EnrollmentException)) throw error
+          item.warnings.push(`Plan added, but stages were not assigned: ${error.message}`)
+          item.stages = []
+        }
+      }
+      done.push(describePlan(item))
+    }
+  }
+  if (done.length > 0) {
+    await AgentAction.create({
+      agentGrantId: grant.id,
+      membershipId: membership.id,
+      tool: 'add_plan',
+      summary: `Added ${cycle.term.name} plans: ${done
+        .map(
+          (item) =>
+            `${item.learner} → ${item.level} · ${item.plan} (${item.price})${item.stages ? `, stages ${item.stages.join(', ')}` : ''}`
+        )
         .join('; ')}`,
     })
   }
