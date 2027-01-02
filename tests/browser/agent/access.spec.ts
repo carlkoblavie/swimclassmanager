@@ -30,10 +30,11 @@ import {
   resumeLearners,
   reviewLessonPlans,
   signUpLearners,
+  updateFamilies,
   withdrawLearners,
 } from '#services/agent_write_tools'
 import StageInstructor from '#models/stage_instructor'
-import { findLearners, viewLessons } from '#services/agent_read_tools'
+import { findLearners, viewLessons, weekAhead } from '#services/agent_read_tools'
 import {
   joinSchool,
   seedEnrolledChild,
@@ -626,5 +627,104 @@ test.group('Agent write tools', (group) => {
         }),
       /already signed up/
     )
+  })
+
+  test('week_ahead lists families with placeholder details, and update_family fills them in once', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const membership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { level } = await seedCurriculum({ organisationId: school.organisationId })
+    await putLevelsOnSale(school.organisationId)
+    await seedSwimYear(school)
+    const plan = await Plan.query().where('levelId', level.id).firstOrFail()
+    const grant = await grantFor(membership)
+    const family = (name: string, phone: string, email: string, first: string) => ({
+      contactName: name,
+      contactEmail: email,
+      contactPhone: phone,
+      learners: [
+        { firstName: first, lastName: 'Ansah', gender: 'Female' as const, planId: plan.publicId },
+      ],
+    })
+    for (const request of [
+      family('TBC (Ansah family)', '0200000001', 'tbc.ansah@example.com', 'Efua'),
+      family('Kwame Ansah', '0241112222', 'kwame@gmail.com', 'Adjoa'),
+    ]) {
+      const preview = (await signUpLearners(grant, request)) as { confirmationId: string }
+      await signUpLearners(grant, request, preview.confirmationId)
+    }
+    const placeholder = await Signup.query()
+      .where('contactEmail', 'tbc.ansah@example.com')
+      .preload('learners')
+      .firstOrFail()
+    const other = await Signup.query()
+      .where('contactEmail', 'kwame@gmail.com')
+      .preload('learners')
+      .firstOrFail()
+
+    const before = (await weekAhead(membership, {})) as any
+    const listed = before.familiesWithMissingDetails.families.find(
+      (row: any) => row.signupId === placeholder.id
+    )
+    assert.deepEqual(listed.missing, ['parent name', 'email'])
+    assert.include(listed.learners[0].missing, 'date of birth')
+    assert.include(
+      before.learnersWithoutStages.learners.map((row: any) => row.name),
+      'Efua Ansah'
+    )
+
+    const request = {
+      families: [
+        {
+          signupId: placeholder.id,
+          contact: { contactName: 'Akua Ansah', contactEmail: 'Akua.Ansah@gmail.com' },
+          learners: [
+            {
+              learnerId: placeholder.learners[0].id,
+              dateOfBirth: '2017-05-02',
+              nationality: 'Ghanaian',
+            },
+            // Adjoa belongs to the other Ansah family, so this family's change is refused.
+          ],
+        },
+        {
+          signupId: other.id,
+          learners: [{ learnerId: placeholder.learners[0].id, firstName: 'X' }],
+        },
+      ],
+    }
+    const preview = (await updateFamilies(grant, request)) as any
+    assert.deepEqual(preview.changes[0].contact['parent name'], {
+      from: 'TBC (Ansah family)',
+      to: 'Akua Ansah',
+    })
+    assert.deepEqual(Object.keys(preview.changes[0].learners[0].changes), ['date of birth'])
+    assert.match(preview.skipped[0].reason, /not on this family/)
+    await placeholder.refresh()
+    assert.equal(placeholder.contactName, 'TBC (Ansah family)')
+
+    await updateFamilies(grant, request, preview.confirmationId)
+    await placeholder.refresh()
+    const efua = await Learner.findOrFail(placeholder.learners[0].id)
+    assert.equal(placeholder.contactName, 'Akua Ansah')
+    assert.equal(placeholder.contactEmail, 'akua.ansah@gmail.com')
+    assert.equal(efua.dateOfBirth.toISODate(), '2017-05-02')
+    const adjoa = await Learner.findOrFail(other.learners[0].id)
+    assert.equal(adjoa.firstName, 'Adjoa')
+    const after = (await weekAhead(membership, {})) as any
+    // Where they live and medical information were never given, so those are still missing.
+    const still = after.familiesWithMissingDetails.families.find(
+      (row: any) => row.signupId === placeholder.id
+    )
+    assert.deepEqual(still.missing, [])
+    assert.deepEqual(still.learners[0].missing, ['where they live', 'medical information'])
+    await assert.rejects(
+      () => updateFamilies(grant, request, preview.confirmationId),
+      /already used/
+    )
+    const action = await AgentAction.query().where('tool', 'update_family').firstOrFail()
+    assert.include(action.summary, 'Akua Ansah')
   })
 })

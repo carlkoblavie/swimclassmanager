@@ -2,12 +2,14 @@ import { DateTime } from 'luxon'
 import ClassLesson from '#models/class_lesson'
 import Enrollment from '#models/enrollment'
 import Learner from '#models/learner'
+import Signup from '#models/signup'
 import LessonAttendance from '#models/lesson_attendance'
 import type Membership from '#models/membership'
 import SwimYear from '#models/swim_year'
 import FinanceService, { formatMoney } from '#services/finance_service'
 import { currentCyclePlan } from '#services/enrollment_plan_summary'
 import {
+  absenceStreaks,
   currentStageEnrollments,
   instructorStageIds,
   viewerOf,
@@ -363,5 +365,151 @@ export async function viewLessons(membership: Membership, input: ViewLessonsInpu
     to: single ? null : to.toISODate(),
     scope: ownOnly ? 'your lessons' : 'all lessons',
     lessons: result,
+  }
+}
+
+/** Values the sign-up import and sign_up_learner use when a detail wasn't given. */
+const PLACEHOLDER = /^(tbc|not given)\b/i
+const isPlaceholder = (value: string | null | undefined) => !value || PLACEHOLDER.test(value.trim())
+const isPlaceholderEmail = (value: string | null | undefined) =>
+  !value || /^tbc\./i.test(value) || /@example\.com$/i.test(value)
+
+/**
+ * Families whose sign-up still has placeholder details, such as imported ones: TBC contact
+ * fields, example.com emails, and learners with TBC details or an unknown date of birth.
+ */
+export async function incompleteFamilies(schoolId: number) {
+  const signups = await Signup.query()
+    .where('schoolId', schoolId)
+    .whereHas('learners', (learnerQuery) => learnerQuery.whereNull('offboardedAt'))
+    .preload('learners', (learnerQuery) => learnerQuery.whereNull('offboardedAt').orderBy('id'))
+    .orderBy('id')
+  return signups
+    .map((signup) => {
+      const missing = [
+        isPlaceholder(signup.contactName) && 'parent name',
+        isPlaceholder(signup.contactPhone) && 'phone',
+        Boolean(signup.whatsapp) && isPlaceholder(signup.whatsapp) && 'WhatsApp',
+        isPlaceholderEmail(signup.contactEmail) && 'email',
+      ].filter((field): field is string => Boolean(field))
+      const learners = signup.learners
+        .map((learner) => ({
+          learnerId: learner.id,
+          name: `${learner.firstName} ${learner.lastName}`.trim(),
+          missing: [
+            learner.age === null && 'date of birth',
+            isPlaceholder(learner.nationality) && 'nationality',
+            isPlaceholder(learner.residentialLocation) && 'where they live',
+            isPlaceholder(learner.medicalInfo) && 'medical information',
+          ].filter((field): field is string => Boolean(field)),
+        }))
+        .filter((learner) => learner.missing.length > 0)
+      return {
+        signupId: signup.id,
+        parent: signup.contactName,
+        phone: signup.contactPhone,
+        email: signup.contactEmail,
+        missing,
+        learners,
+      }
+    })
+    .filter((family) => family.missing.length > 0 || family.learners.length > 0)
+}
+
+/**
+ * Everything to sort out before the coming lessons, in one call: lessons without an approved
+ * plan, learners with no plan or no stages, families who owe, learners missing lessons in a
+ * row, and families with placeholder details. Each part shows only to roles that see it on the
+ * website, and instructors see only their own lessons and learners.
+ */
+export async function weekAhead(membership: Membership, input: { from?: string; to?: string }) {
+  const held = await heldPermissions(membership)
+  const schoolId = membership.schoolId
+  const { ownOnly } = viewerOf(membership)
+  const lessons = await viewLessons(membership, input)
+  const unplanned = lessons.lessons
+    .filter((lesson) => lesson.planStatus !== 'approved')
+    .map((lesson) => ({
+      lessonId: lesson.lessonId,
+      day: lesson.day,
+      time: lesson.time,
+      className: lesson.className,
+      instructors: lesson.instructors,
+      planStatus: lesson.planStatus,
+      enrolled: lesson.enrolled,
+      ...('sentBackNote' in lesson ? { sentBackNote: lesson.sentBackNote } : {}),
+    }))
+
+  const sees = held.includes('enrolment.view')
+  const list = async (filter: FindLearnersInput, withBalance = false) => {
+    const found = await findLearners(membership, filter)
+    return {
+      count: found.learners.length + found.more,
+      learners: found.learners.map((learner) => ({
+        learnerId: learner.learnerId,
+        enrolmentId: learner.enrolmentId,
+        name: learner.name,
+        level: learner.level,
+        family: learner.family?.parent ?? null,
+        ...(withBalance && 'owes' in learner ? { owes: learner.owes } : {}),
+      })),
+    }
+  }
+
+  const ownStageIds = ownOnly ? await instructorStageIds(schoolId, membership.id) : []
+  const enrolled = sees
+    ? await Enrollment.query()
+        .where('schoolId', schoolId)
+        .whereNotIn('status', [EnrollmentStatus.CANCELLED, EnrollmentStatus.WITHDRAWN])
+        .whereNull('pausedAt')
+        .if(ownOnly, (query) =>
+          query.whereHas('enrollmentStages', (stageQuery) =>
+            stageQuery.whereIn('levelStageId', ownStageIds)
+          )
+        )
+        .preload('learner')
+    : []
+  const streaks = await absenceStreaks(
+    [...new Set(enrolled.map((enrollment) => enrollment.learnerId))],
+    schoolId
+  )
+  const absences = [...streaks]
+    .map(([learnerId, streak]) => {
+      const learner = enrolled.find((enrollment) => enrollment.learnerId === learnerId)!.learner
+      return {
+        learnerId,
+        name: `${learner.firstName} ${learner.lastName}`.trim(),
+        missedInARow: streak.missed,
+      }
+    })
+    .sort((a, b) => b.missedInARow - a.missedInARow || a.name.localeCompare(b.name))
+
+  const families =
+    held.includes('signup.view') && !ownOnly ? await incompleteFamilies(schoolId) : null
+
+  return {
+    from: lessons.from,
+    to: lessons.to,
+    scope: lessons.scope,
+    lessonsWithoutApprovedPlan: unplanned,
+    ...(sees && !ownOnly
+      ? {
+          learnersWithoutPlan: await list({ status: 'no_plan' }),
+          learnersWithoutStages: await list({ needsStages: true }),
+        }
+      : {}),
+    ...(held.includes('finance.view') ? { learnersWhoOwe: await list({ owes: true }, true) } : {}),
+    ...(sees ? { missingLessonsInARow: absences } : {}),
+    ...(families
+      ? {
+          familiesWithMissingDetails: {
+            count: families.length,
+            families: families.slice(0, FIND_LIMIT),
+          },
+        }
+      : {}),
+    note:
+      `Lists show at most ${FIND_LIMIT} learners or families; count is the full number. ` +
+      'Fix items with add_plan, assign_stages, review_lesson_plan and update_family, each confirmed in the chat.',
   }
 }

@@ -7,6 +7,7 @@ import {
   LESSON_SPAN_DAYS,
   findLearners,
   viewLessons,
+  weekAhead,
 } from '#services/agent_read_tools'
 import {
   BULK_LIMIT,
@@ -17,6 +18,7 @@ import {
   resumeLearners,
   reviewLessonPlans,
   signUpLearners,
+  updateFamilies,
   withdrawLearners,
 } from '#services/agent_write_tools'
 
@@ -416,6 +418,106 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
               nationality: learner.nationality,
               residentialLocation: learner.lives_in,
               medicalInfo: learner.medical_info,
+            })),
+          },
+          input.confirmation_id
+        )
+      )
+  )
+
+  server.registerTool(
+    'week_ahead',
+    {
+      title: 'Get ready for the week',
+      description:
+        'Everything to sort out before the coming lessons, in one call. Use it when the member asks ' +
+        'to get ready for the week, what needs doing, or what is outstanding. Between from and to ' +
+        '(default today and the next 6 days) it lists lessons without an approved plan; then ' +
+        'learners with no plan this swim year, learners on a plan without stages, learners who owe ' +
+        '(only for members who see Finance), learners who missed their latest lessons in a row, and ' +
+        'families whose sign-up still has placeholder details (TBC, example.com emails, unknown ' +
+        'dates of birth). Sum it up for the member with counts first, then offer to fix items one ' +
+        'group at a time with add_plan, assign_stages, review_lesson_plan or update_family. ' +
+        'Teachers see only their own lessons and learners.',
+      inputSchema: {
+        from: z.string().max(10).optional(),
+        to: z.string().max(10).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) => reply(() => weekAhead(membership, { from: input.from, to: input.to }))
+  )
+
+  server.registerTool(
+    'update_family',
+    {
+      title: 'Update family details',
+      description:
+        "Correct families' contact details and their learners' details, as Edit does in the " +
+        'Sign-ups drawer, for example to replace TBC placeholders from a list the member pastes. ' +
+        'Get signup and learner ids from week_ahead (familiesWithMissingDetails) or find_learners, ' +
+        'and match names carefully: ask the member when a name could be more than one learner. ' +
+        'Pass only the fields to change; dates of birth look like 2016-04-21. ' +
+        `At most ${BULK_LIMIT} families at a time. The preview shows each field from and to, and warns ` +
+        'when another family already has the phone or email. ' +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        families: z
+          .array(
+            z.object({
+              signup_id: z.number().int().positive(),
+              parent_name: z.string().min(1).max(120).optional(),
+              parent_email: z.string().min(3).max(254).optional(),
+              parent_phone: z.string().min(7).max(40).optional(),
+              whatsapp: z.string().min(7).max(40).optional(),
+              learners: z
+                .array(
+                  z.object({
+                    learner_id: z.number().int().positive(),
+                    first_name: z.string().min(1).max(80).optional(),
+                    last_name: z.string().min(1).max(80).optional(),
+                    date_of_birth: z.string().max(10).optional(),
+                    gender: z.enum(['Male', 'Female']).optional(),
+                    nationality: z.string().min(1).max(80).optional(),
+                    lives_in: z.string().min(1).max(200).optional(),
+                    medical_info: z.string().min(1).max(2000).optional(),
+                  })
+                )
+                .max(10)
+                .optional(),
+            })
+          )
+          .min(1)
+          .max(BULK_LIMIT),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (input) =>
+      reply(() =>
+        updateFamilies(
+          grant,
+          {
+            families: input.families.map((family) => ({
+              signupId: family.signup_id,
+              contact: {
+                contactName: family.parent_name,
+                contactEmail: family.parent_email,
+                contactPhone: family.parent_phone,
+                whatsapp: family.whatsapp,
+              },
+              learners: (family.learners ?? []).map((learner) => ({
+                learnerId: learner.learner_id,
+                firstName: learner.first_name,
+                lastName: learner.last_name,
+                dateOfBirth: learner.date_of_birth,
+                gender: learner.gender,
+                nationality: learner.nationality,
+                residentialLocation: learner.lives_in,
+                medicalInfo: learner.medical_info,
+              })),
             })),
           },
           input.confirmation_id

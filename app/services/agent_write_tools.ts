@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import app from '@adonisjs/core/services/app'
+import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import CustomerPurchaseException from '#exceptions/customer_purchase_exception'
 import EnrollmentException from '#exceptions/enrollment_exception'
@@ -1236,3 +1237,195 @@ export async function signUpLearners(
 }
 
 const phoneDigits = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '').slice(-9)
+
+const CONTACT_FIELDS = {
+  contactName: 'parent name',
+  contactPhone: 'phone',
+  whatsapp: 'WhatsApp',
+  contactEmail: 'email',
+} as const
+const LEARNER_FIELDS = {
+  firstName: 'first name',
+  lastName: 'last name',
+  dateOfBirth: 'date of birth',
+  gender: 'gender',
+  nationality: 'nationality',
+  residentialLocation: 'where they live',
+  medicalInfo: 'medical information',
+} as const
+
+export type FamilyUpdate = {
+  signupId: number
+  contact?: Partial<Record<keyof typeof CONTACT_FIELDS, string>>
+  learners?: Array<{ learnerId: number } & Partial<Record<keyof typeof LEARNER_FIELDS, string>>>
+}
+
+const shown = (value: unknown) =>
+  value instanceof DateTime ? (value.year <= 1900 ? 'unknown' : value.toISODate()) : (value ?? '')
+
+/** The fields of `current` that `wanted` changes, as { field: { from, to } }. */
+function changesOf<T extends Record<string, string>>(
+  labels: T,
+  current: Record<string, unknown>,
+  wanted: Partial<Record<keyof T, string>>
+) {
+  const changes: Record<string, { from: string; to: string }> = {}
+  for (const [key, label] of Object.entries(labels)) {
+    const to = wanted[key as keyof T]?.trim()
+    if (to === undefined || to === '') continue
+    const from = String(shown(current[key]))
+    if (from !== to) changes[label] = { from, to }
+  }
+  return changes
+}
+
+/**
+ * update_family: corrects a family's contact details and its learners' details, as Edit does in
+ * the Sign-ups drawer. Only the fields passed change; blank ones are ignored.
+ */
+export async function updateFamilies(
+  grant: AgentGrant,
+  request: { families: FamilyUpdate[] },
+  confirmationId?: string
+) {
+  const membership = grant.membership
+  const access = await permissions.createAccessFor(membership)
+  if (!access.permissions().includes('signup.view')) {
+    throw new AgentToolError('Your role cannot edit family details.')
+  }
+  const signupIds = [...new Set(request.families.map((family) => family.signupId))]
+  if (signupIds.length !== request.families.length) {
+    throw new AgentToolError('List each family once, with all its changes together.')
+  }
+  if (signupIds.length > BULK_LIMIT) {
+    throw new AgentToolError(`Update at most ${BULK_LIMIT} families at a time.`)
+  }
+  for (const family of request.families) {
+    const email = family.contact?.contactEmail?.trim()
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new AgentToolError(`${email} is not an email address.`)
+    }
+    for (const learner of family.learners ?? []) {
+      if (learner.dateOfBirth) {
+        const born = DateTime.fromISO(learner.dateOfBirth)
+        if (!born.isValid || born > DateTime.now() || born.year <= 1900) {
+          throw new AgentToolError(
+            `date_of_birth must be a real past date like 2016-04-21 (learner ${learner.learnerId}).`
+          )
+        }
+      }
+      if (learner.gender && !['Male', 'Female'].includes(learner.gender)) {
+        throw new AgentToolError('gender must be Male or Female.')
+      }
+    }
+  }
+
+  return confirmedBatch({
+    grant,
+    tool: 'update_family',
+    request,
+    confirmationId,
+    verb: 'Updated family details',
+    previewNote:
+      'Only the fields listed change, on the family and learner records the website shows. ' +
+      'No email goes to the family.',
+    // Log the family under the name it has now, so a TBC placeholder reads as the real name.
+    logLine: (view) => {
+      const renamed = (view.contact as Record<string, { to: string }> | undefined)?.['parent name']
+      return `${renamed?.to ?? view.family} (${(view.fields as string[]).join(', ')})`
+    },
+    plan: async () => {
+      const signups = await Signup.query()
+        .where('schoolId', membership.schoolId)
+        .whereIn('id', signupIds)
+        .preload('learners')
+      const others = await Signup.query()
+        .where('schoolId', membership.schoolId)
+        .whereNotIn('id', signupIds)
+        .select('id', 'contactName', 'contactPhone', 'whatsapp', 'contactEmail')
+      return request.families.map((family): BatchItem => {
+        const signup = signups.find((candidate) => candidate.id === family.signupId)
+        const contact = signup
+          ? changesOf(CONTACT_FIELDS, signup.$attributes, family.contact ?? {})
+          : {}
+        const learnerChanges = (family.learners ?? []).map((wanted) => {
+          const learner = signup?.learners.find((candidate) => candidate.id === wanted.learnerId)
+          return {
+            wanted,
+            learner,
+            changes: learner ? changesOf(LEARNER_FIELDS, learner.$attributes, wanted) : {},
+          }
+        })
+        const fields = [
+          ...Object.keys(contact),
+          ...learnerChanges.flatMap((item) => Object.keys(item.changes)),
+        ]
+        const warnings: string[] = []
+        const phone = family.contact?.contactPhone ?? family.contact?.whatsapp
+        const email = family.contact?.contactEmail?.trim().toLowerCase()
+        for (const other of others) {
+          if (
+            (phone &&
+              phoneDigits(phone).length >= 7 &&
+              [other.contactPhone, other.whatsapp].some(
+                (value) => phoneDigits(value) === phoneDigits(phone)
+              )) ||
+            (email && other.contactEmail.toLowerCase() === email)
+          ) {
+            warnings.push(
+              `Family ${other.id} (${other.contactName}) already has this phone or email.`
+            )
+          }
+        }
+        const view = {
+          signupId: family.signupId,
+          family: signup?.contactName ?? null,
+          fields,
+          ...(Object.keys(contact).length ? { contact } : {}),
+          learners: learnerChanges
+            .filter((item) => item.learner && Object.keys(item.changes).length)
+            .map((item) => ({
+              learnerId: item.learner!.id,
+              name: `${item.learner!.firstName} ${item.learner!.lastName}`.trim(),
+              changes: item.changes,
+            })),
+          ...(warnings.length ? { warnings } : {}),
+        }
+        const run = async () => {
+          await db.transaction(async (trx) => {
+            if (Object.keys(contact).length) {
+              signup!.useTransaction(trx)
+              for (const key of Object.keys(CONTACT_FIELDS) as Array<keyof typeof CONTACT_FIELDS>) {
+                const value = family.contact?.[key]?.trim()
+                if (value) signup![key] = key === 'contactEmail' ? value.toLowerCase() : value
+              }
+              await signup!.save()
+            }
+            for (const item of learnerChanges) {
+              if (!item.learner || Object.keys(item.changes).length === 0) continue
+              item.learner.useTransaction(trx)
+              for (const key of Object.keys(LEARNER_FIELDS) as Array<keyof typeof LEARNER_FIELDS>) {
+                const value = item.wanted[key]?.trim()
+                if (!value) continue
+                if (key === 'dateOfBirth') item.learner.dateOfBirth = DateTime.fromISO(value)
+                else item.learner[key] = value
+              }
+              await item.learner.save()
+            }
+          })
+        }
+        if (!signup) return { view, run, skip: 'No family with this signup id at this school.' }
+        const strangers = learnerChanges.filter((item) => !item.learner)
+        if (strangers.length) {
+          return {
+            view,
+            run,
+            skip: `Learner ${strangers.map((item) => item.wanted.learnerId).join(', ')} is not on this family.`,
+          }
+        }
+        if (fields.length === 0) return { view, run, skip: 'Nothing differs from what is saved.' }
+        return { view, run }
+      })
+    },
+  })
+}
