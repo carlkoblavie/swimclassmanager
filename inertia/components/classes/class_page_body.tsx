@@ -7,6 +7,7 @@ import {
   Card,
   Divider,
   Group,
+  Menu,
   Stack,
   Table,
   Text,
@@ -14,7 +15,15 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core'
-import { IconCalendar, IconPencil, IconPrinter, IconTrash } from '@tabler/icons-react'
+import {
+  IconCalendar,
+  IconDots,
+  IconListCheck,
+  IconPencil,
+  IconPrinter,
+  IconTarget,
+  IconTrash,
+} from '@tabler/icons-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
@@ -1298,17 +1307,36 @@ export default function ClassPageBody({
                         {status.label}
                       </Text>
                       {canManageLessons && (
-                        <Tooltip label="Edit lesson">
-                          <ActionIcon
-                            variant="subtle"
-                            color="blue"
-                            aria-label={`Edit ${lesson.date.formatted}`}
-                            onClick={() => setDrawerLessonId(lesson.id)}
-                            style={{ flexShrink: 0 }}
-                          >
-                            <IconPencil size={16} />
-                          </ActionIcon>
-                        </Tooltip>
+                        <Menu position="bottom-end" withinPortal>
+                          <Menu.Target>
+                            <ActionIcon
+                              variant="subtle"
+                              color="gray"
+                              aria-label={`More actions for ${lesson.date.formatted}`}
+                              style={{ flexShrink: 0 }}
+                            >
+                              <IconDots size={18} />
+                            </ActionIcon>
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Item
+                              leftSection={<IconTarget size={16} />}
+                              onClick={() => setDrawerLessonId(lesson.id)}
+                            >
+                              Update skills and goals
+                            </Menu.Item>
+                            {/* Opens the lesson with its edit form, activities first. Taught
+                                lessons can't be planned. */}
+                            {lesson.date.raw > todayIso() && (
+                              <Menu.Item
+                                leftSection={<IconListCheck size={16} />}
+                                onClick={() => router.visit(hrefFor({ editLessonId: lesson.id }))}
+                              >
+                                Plan lesson
+                              </Menu.Item>
+                            )}
+                          </Menu.Dropdown>
+                        </Menu>
                       )}
                     </Group>
                   )
