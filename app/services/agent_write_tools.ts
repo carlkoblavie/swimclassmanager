@@ -973,8 +973,6 @@ export async function reviewLessonPlans(
 
 const NOT_GIVEN = 'Not given'
 const DEFAULT_NATIONALITY = 'Ghanaian'
-/** A date of birth the app shows as "Age unknown". */
-const UNKNOWN_BIRTH = '1900-01-01'
 
 export type SignUpRequest = {
   contactName: string
@@ -986,7 +984,7 @@ export type SignUpRequest = {
     firstName: string
     lastName: string
     gender: 'Male' | 'Female'
-    dateOfBirth?: string
+    dateOfBirth: string
     planId: string
     throughStage?: string
     nationality?: string
@@ -1023,16 +1021,14 @@ export async function signUpLearners(
   const placeholders: string[] = []
   const learners = request.learners.map((learner) => {
     const name = `${learner.firstName.trim()} ${learner.lastName.trim()}`
-    let dateOfBirth = learner.dateOfBirth?.trim() || UNKNOWN_BIRTH
-    if (dateOfBirth !== UNKNOWN_BIRTH) {
-      const born = DateTime.fromISO(dateOfBirth)
-      if (!born.isValid || born > DateTime.now()) {
-        throw new AgentToolError(`${name}'s date of birth must be a past date like 2018-03-01.`)
-      }
-      dateOfBirth = born.toISODate()!
-    } else {
-      placeholders.push(`${name}: date of birth (shows as Age unknown)`)
+    // Age decides the class a learner joins, so sign-ups need a real date of birth.
+    const born = DateTime.fromISO(learner.dateOfBirth.trim())
+    if (!born.isValid || born > DateTime.now() || born.year <= 1900) {
+      throw new AgentToolError(
+        `${name}'s date of birth is required: ask the member for it, as a past date like 2018-03-01.`
+      )
     }
+    const dateOfBirth = born.toISODate()!
     const filled = (value: string | undefined, label: string) => {
       if (value?.trim()) return value.trim()
       placeholders.push(`${name}: ${label}`)
@@ -1134,10 +1130,7 @@ export async function signUpLearners(
     learners: planned.map((learner) => ({
       name: learner.name,
       gender: learner.gender,
-      age:
-        learner.dateOfBirth === UNKNOWN_BIRTH
-          ? 'Age unknown'
-          : Math.floor(DateTime.now().diff(DateTime.fromISO(learner.dateOfBirth), 'years').years),
+      age: Math.floor(DateTime.now().diff(DateTime.fromISO(learner.dateOfBirth), 'years').years),
       plan: learner.entry.plan.name,
       level: learner.entry.level.name,
       price: formatMoney(learner.entry.fee),

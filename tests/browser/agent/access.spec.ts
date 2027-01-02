@@ -585,6 +585,7 @@ test.group('Agent write tools', (group) => {
           firstName: 'Kofi',
           lastName: 'Mensah',
           gender: 'Male' as const,
+          dateOfBirth: '2018-03-01',
           planId: plan.publicId,
           throughStage: firstStage.name,
         },
@@ -595,7 +596,7 @@ test.group('Agent write tools', (group) => {
       placeholders: string[]
       confirmationId: string
     }
-    assert.include(preview.placeholders, 'Kofi Mensah: date of birth (shows as Age unknown)')
+    assert.include(preview.placeholders, 'Kofi Mensah: medical information')
     assert.notInclude(preview.placeholders, 'Kofi Mensah: nationality')
     assert.isNull(await Signup.findBy('contactEmail', 'ama@example.com'))
 
@@ -605,7 +606,7 @@ test.group('Agent write tools', (group) => {
       .preload('learners')
       .firstOrFail()
     const [kofi] = signup.learners
-    assert.equal(kofi.dateOfBirth.year, 1900)
+    assert.equal(kofi.dateOfBirth.toISODate(), '2018-03-01')
     assert.equal(kofi.nationality, 'Ghanaian')
     const enrollment = await Enrollment.findByOrFail('learnerId', kofi.id)
     assert.equal(enrollment.levelId, level.id)
@@ -615,6 +616,18 @@ test.group('Agent write tools', (group) => {
     assert.deepEqual(
       stages.map((row) => row.levelStageId),
       [firstStage.id]
+    )
+
+    // A sign-up needs a real date of birth, not the import's 1900 placeholder.
+    await assert.rejects(
+      () =>
+        signUpLearners(grant, {
+          ...request,
+          contactEmail: 'new@example.com',
+          contactPhone: '0207770000',
+          learners: [{ ...request.learners[0], dateOfBirth: '1900-01-01' }],
+        }),
+      /date of birth is required/
     )
 
     // The same phone in another format is the same family.
@@ -645,7 +658,13 @@ test.group('Agent write tools', (group) => {
       contactEmail: email,
       contactPhone: phone,
       learners: [
-        { firstName: first, lastName: 'Ansah', gender: 'Female' as const, planId: plan.publicId },
+        {
+          firstName: first,
+          lastName: 'Ansah',
+          gender: 'Female' as const,
+          dateOfBirth: '2017-01-01',
+          planId: plan.publicId,
+        },
       ],
     })
     for (const request of [
@@ -659,6 +678,10 @@ test.group('Agent write tools', (group) => {
       .where('contactEmail', 'tbc.ansah@example.com')
       .preload('learners')
       .firstOrFail()
+    // Imported learners get a 1900 placeholder date of birth, shown as Age unknown.
+    await Learner.query()
+      .where('id', placeholder.learners[0].id)
+      .update({ date_of_birth: '1900-01-01' })
     const other = await Signup.query()
       .where('contactEmail', 'kwame@gmail.com')
       .preload('learners')

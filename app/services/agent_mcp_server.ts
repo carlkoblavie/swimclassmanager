@@ -365,8 +365,9 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
         'learner goes on a plan (plan_id from list_plans) and the family gets one pending invoice for ' +
         'the cycle; no email goes to the parent. Optionally assign stages with through_stage, as in ' +
         "add_plan. Ask the member for the parent name, phone and email and each learner's name, " +
-        'gender and plan. Nationality defaults to Ghanaian; date of birth, where they live and medical ' +
-        'information are optional and get placeholders the preview lists. If a family with the same phone or email ' +
+        'gender, date of birth (required, like 2018-03-01) and plan. Nationality defaults to ' +
+        'Ghanaian; where they live and medical information are optional and get placeholders the ' +
+        'preview lists. If a family with the same phone or email ' +
         'exists it is refused: use add_plan for learners already signed up, and pass ' +
         'different_family true only when the member confirms it is another family. ' +
         'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
@@ -384,7 +385,7 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
               first_name: z.string().min(1).max(80),
               last_name: z.string().min(1).max(80),
               gender: z.enum(['Male', 'Female']),
-              date_of_birth: z.string().max(10).optional(),
+              date_of_birth: z.string().min(10).max(10),
               plan_id: z.string().min(1).max(60),
               through_stage: z.string().min(1).max(100).optional(),
               nationality: z.string().max(80).optional(),
