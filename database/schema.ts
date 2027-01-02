@@ -34,6 +34,39 @@ export class AgentActionSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class AgentPreviewSchema extends BaseModel {
+  static $columns = [
+    'agentGrantId',
+    'createdAt',
+    'expiresAt',
+    'id',
+    'publicId',
+    'requestHash',
+    'tool',
+    'updatedAt',
+    'usedAt',
+  ] as const
+  $columns = AgentPreviewSchema.$columns
+  @column()
+  declare agentGrantId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare publicId: string
+  @column()
+  declare requestHash: string
+  @column()
+  declare tool: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column.dateTime()
+  declare usedAt: DateTime | null
+}
+
 export class AgentClientSchema extends BaseModel {
   static $columns = ['clientId', 'createdAt', 'id', 'name', 'redirectUris', 'updatedAt'] as const
   $columns = AgentClientSchema.$columns

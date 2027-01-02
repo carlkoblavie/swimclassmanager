@@ -7,7 +7,12 @@ import { DateTime } from 'luxon'
 import { SwimmingClassFactory } from '#database/factories/swimming_class_factory'
 import ClassLesson from '#models/class_lesson'
 import EnrollmentStage from '#models/enrollment_stage'
+import AgentAction from '#models/agent_action'
+import AgentGrant from '#models/agent_grant'
 import Membership from '#models/membership'
+import AgentAuthService from '#services/agent_auth_service'
+import { AgentToolError } from '#services/agent_read_tools'
+import { assignStages } from '#services/agent_write_tools'
 import StageInstructor from '#models/stage_instructor'
 import { findLearners, viewLessons } from '#services/agent_read_tools'
 import {
@@ -25,8 +30,9 @@ const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
 
 test.group('Agent access', (group) => {
   group.each.setup(async () => {
-    await testUtils.db().truncate()
+    const truncate = await testUtils.db().truncate()
     await seedRoles()
+    return truncate
   })
 
   test('an admin connects an assistant with OAuth, it calls a tool over MCP, and disconnecting ends it', async ({
@@ -122,8 +128,9 @@ test.group('Agent access', (group) => {
 
 test.group('Agent read tools', (group) => {
   group.each.setup(async () => {
-    await testUtils.db().truncate()
+    const truncate = await testUtils.db().truncate()
     await seedRoles()
+    return truncate
   })
 
   test('find learners by any phone format, and teachers see only their own learners and lessons', async ({
@@ -202,5 +209,97 @@ test.group('Agent read tools', (group) => {
 
     const all = await viewLessons(await asMember(adminMembership), {})
     assert.sameMembers(names(all.lessons), ['Starter class', 'Improver class'])
+  })
+})
+
+test.group('Agent write tools', (group) => {
+  group.each.setup(async () => {
+    const truncate = await testUtils.db().truncate()
+    await seedRoles()
+    return truncate
+  })
+
+  test('assign_stages previews first and runs only once, on a confirmation for the same request', async ({
+    assert,
+  }) => {
+    const admin = await UserFactory.apply('completed').create()
+    const school = await SchoolFactory.merge({ createdByUserId: admin.id }).create()
+    const membership = await joinSchool(admin, school, RoleName.ADMINISTRATOR)
+    const { swimYear, term } = await seedSwimYear(school)
+    const linked = await seedLinkedLevel(school, { stageNames: ['Starter', 'Improver'] })
+    const [starter] = linked.levelStages
+    const enrol = (firstName: string) =>
+      seedEnrolledChild({
+        school,
+        levelId: linked.level.id,
+        swimYearId: swimYear.id,
+        termId: term.id,
+        firstName,
+      })
+    const ama = await enrol('Ama')
+    const kojo = await enrol('Kojo')
+    await EnrollmentStage.create({
+      enrollmentId: kojo.enrollment.id,
+      levelStageId: starter.id,
+      position: 0,
+      status: EnrollmentStageStatus.CURRENT,
+      startedAt: null,
+      completedAt: null,
+    })
+    await new AgentAuthService().createTestToken(membership)
+    const grant = await AgentGrant.query()
+      .where('membershipId', membership.id)
+      .preload('membership', (memberQuery) => memberQuery.preload('roles').preload('school'))
+      .firstOrFail()
+    const request = {
+      enrolmentIds: [ama.enrollment.id, kojo.enrollment.id],
+      throughStage: 'improver',
+      reassign: false,
+    }
+    const amaStages = () =>
+      EnrollmentStage.query().where('enrollmentId', ama.enrollment.id).orderBy('position')
+
+    type Item = { learner: string | null; stages: string[] }
+    const preview = (await assignStages(grant, request)) as {
+      changes: Item[]
+      skipped: Item[]
+      confirmationId: string
+    }
+    assert.deepEqual(
+      preview.changes.map((item) => [item.learner, item.stages]),
+      [['Ama Mensah', ['Starter', 'Improver']]]
+    )
+    // Kojo already has a stage, and stages are assigned once.
+    assert.deepEqual(
+      preview.skipped.map((item) => item.learner),
+      ['Kojo Mensah']
+    )
+    assert.lengthOf(await amaStages(), 0)
+    const { confirmationId } = preview
+
+    // A confirmation can't run a different request.
+    await assert.rejects(
+      () => assignStages(grant, { ...request, throughStage: 'Starter' }, confirmationId),
+      AgentToolError
+    )
+    assert.lengthOf(await amaStages(), 0)
+
+    const done = (await assignStages(grant, request, confirmationId)) as { done: Item[] }
+    assert.deepEqual(
+      done.done.map((item) => item.learner),
+      ['Ama Mensah']
+    )
+    const assigned = await amaStages()
+    assert.deepEqual(
+      assigned.map((row) => [row.levelStageId, row.status]),
+      [
+        [linked.levelStages[0].id, EnrollmentStageStatus.CURRENT],
+        [linked.levelStages[1].id, EnrollmentStageStatus.UPCOMING],
+      ]
+    )
+    assert.lengthOf(await AgentAction.query().where('tool', 'assign_stages'), 1)
+
+    await assert.rejects(() => assignStages(grant, request, confirmationId), AgentToolError)
+    assert.lengthOf(await AgentAction.query().where('tool', 'assign_stages'), 1)
   })
 })

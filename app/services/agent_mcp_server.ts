@@ -8,6 +8,7 @@ import {
   findLearners,
   viewLessons,
 } from '#services/agent_read_tools'
+import { BULK_LIMIT, assignStages } from '#services/agent_write_tools'
 
 /** A tool result as JSON text plus structured content; refusals come back as tool errors. */
 async function reply(run: () => Promise<Record<string, unknown>>) {
@@ -119,6 +120,41 @@ export function buildAgentServer(grant: AgentGrant): McpServer {
           lessonId: input.lesson_id,
           planStatus: input.plan_status,
         })
+      )
+  )
+
+  server.registerTool(
+    'assign_stages',
+    {
+      title: 'Assign stages',
+      description:
+        "Assign learners' stages, as Assign stages does on the Enrolment page. Stages are assigned in " +
+        "order, so name the last stage: each learner gets their level's stages from the first through " +
+        `through_stage. Pass enrolment ids from find_learners, at most ${BULK_LIMIT}. ` +
+        'Stages are assigned once: learners who already have stages are skipped unless the member is ' +
+        'an administrator and explicitly asked to reassign, then pass reassign true. ' +
+        'Call it first without confirmation_id: it changes nothing and returns a preview and a ' +
+        'confirmation_id. Show the member the preview and wait for their yes in the chat, then call it ' +
+        'again with the same arguments and confirmation_id to make the change.',
+      inputSchema: {
+        enrolment_ids: z.array(z.number().int().positive()).min(1).max(BULK_LIMIT),
+        through_stage: z.string().min(1).max(100),
+        reassign: z.boolean().optional(),
+        confirmation_id: z.string().max(60).optional(),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (input) =>
+      reply(() =>
+        assignStages(
+          grant,
+          {
+            enrolmentIds: input.enrolment_ids,
+            throughStage: input.through_stage,
+            reassign: input.reassign ?? false,
+          },
+          input.confirmation_id
+        )
       )
   )
 
